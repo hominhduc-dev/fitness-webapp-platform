@@ -39,6 +39,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.106.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@prisma/client": "6.19.3",
     "@supabase/supabase-js": "2.116.0",
     "@types/web-push": "^3.6.4",
