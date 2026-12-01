@@ -78,6 +78,8 @@ describe("Exercise Pool", () => {
     render(<ExerciseStatsButton {...detailProps} />)
     fireEvent.click(screen.getByRole("button", { name: messages.en.exercisePool.statsFor(profile.name) }))
     expect(screen.getByText(messages.en.exercisePool.noDetail)).toBeInTheDocument()
+    // An empty panel has to say what fills it, not just that it is empty.
+    expect(screen.getByText(messages.en.exercisePool.noDetailHint)).toBeInTheDocument()
     expect(screen.queryByRole("alert")).toBeNull()
   })
 
@@ -98,6 +100,7 @@ describe("Exercise Pool", () => {
     fireEvent.click(screen.getByRole("button", { name: messages.en.exercisePool.statsFor(profile.name) }))
     expect(screen.getByText("Newer workout")).toBeInTheDocument()
     expect(screen.getByText(messages.en.exercisePool.noChart)).toBeInTheDocument()
+    expect(screen.getByText(messages.en.exercisePool.noChartHint)).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: messages.en.exercisePool.next }))
     expect(screen.getByText("Older workout")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: messages.en.exercisePool.next })).toBeDisabled()

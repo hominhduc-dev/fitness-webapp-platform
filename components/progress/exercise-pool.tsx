@@ -1,14 +1,14 @@
 "use client"
 
-import { useState } from "react"
-import { ChartNoAxesCombined } from "lucide-react"
+import { useId, useState } from "react"
+import { ChartNoAxesCombined, X } from "lucide-react"
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 
 import { useLocale } from "@/components/providers/locale-provider"
 import { Badge } from "@/components/ui/badge"
+import { BottomSheet, BottomSheetBody, BottomSheetHeader } from "@/components/ui/bottom-sheet"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ApiError } from "@/lib/auth/api"
 import {
@@ -35,12 +35,25 @@ function usePoolFormat(unit: WeightUnit, timeZone: string) {
   }
 }
 
-function PoolState({ loading, message, retry }: { loading?: boolean; message: string; retry?: () => void }) {
+/**
+ * Empty, loading and error states for the pool.
+ *
+ * `hint` is what turns "there is nothing here" into something the trainee can
+ * act on: the pool fills itself from logged sets, so an empty panel should say
+ * which action fills it rather than leaving a dead end.
+ */
+function PoolState({ hint, loading, message, retry }: {
+  hint?: string
+  loading?: boolean
+  message: string
+  retry?: () => void
+}) {
   const { messages } = useLocale()
 
   return (
     <div className="space-y-3 rounded-2xl border border-border bg-card p-5" role={retry ? "alert" : "status"}>
       <p className="text-sm text-muted-foreground">{message}</p>
+      {hint && <p className="text-sm text-foreground">{hint}</p>}
       {loading && <Skeleton className="h-16 w-full" />}
       {retry && <Button variant="outline" className="min-h-11" onClick={retry}>{messages.exercisePool.retry}</Button>}
     </div>
@@ -122,7 +135,12 @@ function History({ data, offset, unit, timeZone, onPage }: {
                   </LineChart>
                 </ResponsiveContainer>
               </div>
-            ) : <p className="text-sm text-muted-foreground">{copy.noChart}</p>}
+            ) : (
+              <div className="space-y-1">
+                <p className="text-sm text-muted-foreground">{copy.noChart}</p>
+                <p className="text-sm text-foreground">{copy.noChartHint}</p>
+              </div>
+            )}
             <ul className="divide-y divide-border">
               {data.sessions.map((session, index) => (
                 <li key={`${session.startedAt}-${index}`} className="space-y-2 py-3 text-sm">
@@ -169,7 +187,7 @@ function History({ data, offset, unit, timeZone, onPage }: {
               ))}
             </ul>
           </>
-        ) : <p className="text-sm text-muted-foreground">{copy.noHistory}</p>}
+        ) : <PoolState message={copy.noHistory} hint={copy.noHistoryHint} />}
         {(offset > 0 || end < data.total) && (
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" className="min-h-11" disabled={offset === 0} onClick={() => onPage(Math.max(0, offset - EXERCISE_POOL_HISTORY_PAGE_SIZE))}>
@@ -198,7 +216,7 @@ function ExerciseStats({ variationId, unit, timeZone }: {
   const history = useVariationHistory(variationId, { limit: EXERCISE_POOL_HISTORY_PAGE_SIZE, offset })
   const missingProfile = profile.error instanceof ApiError && profile.error.status === 404
 
-  if (missingProfile) return <PoolState message={copy.noDetail} />
+  if (missingProfile) return <PoolState message={copy.noDetail} hint={copy.noDetailHint} />
 
   return (
     <>
@@ -221,28 +239,51 @@ export function ExerciseStatsButton({ variationId, name, unit, profile, classNam
 }) {
   const { messages } = useLocale()
   const copy = messages.exercisePool
+  const [open, setOpen] = useState(false)
+  const titleId = useId()
 
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(variationId)) return null
 
   const timeZone = getBrowserTimeZone() ?? "UTC"
+  const close = () => setOpen(false)
+
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button type="button" size="icon" variant="ghost" className={cn("size-11 shrink-0", className)} aria-label={copy.statsFor(name)} title={copy.stats}>
-          <ChartNoAxesCombined aria-hidden="true" className="size-5" />
-        </Button>
-      </DialogTrigger>
-      <DialogContent overlayClassName="z-[100]" className="z-[105] max-h-[85dvh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{name}</DialogTitle>
-          <DialogDescription>{copy.stats}</DialogDescription>
-        </DialogHeader>
-        {profile === undefined ? (
-          <ExerciseStats variationId={variationId} unit={unit} timeZone={timeZone} />
-        ) : profile ? (
-          <ProfileStats profile={profile} unit={unit} timeZone={timeZone} />
-        ) : <PoolState message={copy.noDetail} />}
-      </DialogContent>
-    </Dialog>
+    <>
+      <Button
+        type="button"
+        size="icon"
+        variant="ghost"
+        className={cn("size-11 shrink-0", className)}
+        aria-label={copy.statsFor(name)}
+        title={copy.stats}
+        onClick={() => setOpen(true)}
+      >
+        <ChartNoAxesCombined aria-hidden="true" className="size-5" />
+      </Button>
+      {open && (
+        // A sheet rather than a centred dialog: the panel is read-mostly and
+        // long, and on a phone it should rise from the thumb rather than land in
+        // the middle. `BottomSheet` becomes a centred dialog from `sm` anyway,
+        // and owns the dvh sizing, home-indicator inset and scroll lock.
+        <BottomSheet onClose={close} labelledBy={titleId} overlayClassName="z-[100]">
+          <BottomSheetHeader>
+            <div className="min-w-0">
+              <h2 id={titleId} className="truncate text-base font-semibold">{name}</h2>
+              <p className="text-sm text-muted-foreground">{copy.stats}</p>
+            </div>
+            <Button type="button" size="icon" variant="ghost" className="size-11 shrink-0" aria-label={copy.close} onClick={close}>
+              <X aria-hidden="true" className="size-5" />
+            </Button>
+          </BottomSheetHeader>
+          <BottomSheetBody className="space-y-4">
+            {profile === undefined ? (
+              <ExerciseStats variationId={variationId} unit={unit} timeZone={timeZone} />
+            ) : profile ? (
+              <ProfileStats profile={profile} unit={unit} timeZone={timeZone} />
+            ) : <PoolState message={copy.noDetail} hint={copy.noDetailHint} />}
+          </BottomSheetBody>
+        </BottomSheet>
+      )}
+    </>
   )
 }
