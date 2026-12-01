@@ -444,7 +444,7 @@ Token của thẻ nằm trong `exercise-group-grid.module.css`. Nền thẻ lấ
 - `touch-action: manipulation` trên interactive controls; pinch zoom của trang vẫn bật.
 - Dùng `100dvh`/`100svh`, không dựa vào `100vh` cho full-screen mobile.
 
-- `/chat` là màn hình mobile toàn viewport: ẩn shell header và resume chip, giữ bottom nav và dành khoảng trống dưới composer; khi focus ô nhập trong Chat hoặc Agent thì ẩn nav và bỏ khoảng trống dành cho nav, tự có back link theo role; header/composer có safe area, chiều cao và offset theo `visualViewport` khi bàn phím thay đổi. Desktop giữ shell và panel như bình thường. Message area cuộn riêng với overscroll containment.
+- `/chat` là màn hình mobile toàn viewport: ẩn shell header, resume chip và cả bottom nav suốt thời gian màn mở (`body:has([data-chat-page]) .mobile-liquid-glass-root`), nên composer chỉ chừa `env(safe-area-inset-bottom)` chứ không chừa chỗ cho nav; lối ra là back link theo role; header/composer có safe area, chiều cao và offset theo `visualViewport` khi bàn phím thay đổi. Desktop giữ shell và panel như bình thường. Message area cuộn riêng với overscroll containment.
 
 ## 9. Navigation theo role
 
