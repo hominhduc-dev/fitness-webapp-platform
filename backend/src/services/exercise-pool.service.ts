@@ -15,7 +15,7 @@ import {
   buildVariationProfile,
   type ExercisePoolLogRecord,
 } from "./fitness-data/shared/exercise-pool"
-import { assertTrainee, ensurePrisma } from "./fitness-data/shared/guards"
+import { assertCoach, assertCoachOwnsTrainee, assertTrainee, ensurePrisma } from "./fitness-data/shared/guards"
 
 /**
  * The trainee's exercise pool, read straight from their workout history.
@@ -56,6 +56,14 @@ async function getExercisePoolForCurrentTrainee(profile: SerializedProfile) {
   assertTrainee(profile)
 
   return { exercises: buildExercisePool(await loadPoolLogs(profile.id)) }
+}
+
+/** A coach may ground a program in the history of a trainee they coach. */
+async function getExercisePoolForCoachTrainee(profile: SerializedProfile, traineeId: string) {
+  assertCoach(profile)
+  await assertCoachOwnsTrainee(profile.id, traineeId)
+
+  return { exercises: buildExercisePool(await loadPoolLogs(traineeId)) }
 }
 
 /** One exercise's performance profile, addressed by variation id. */
@@ -153,6 +161,7 @@ async function groundGeneratedWeights(
 }
 
 export {
+  getExercisePoolForCoachTrainee,
   getExercisePoolForCurrentTrainee,
   getVariationHistoryForCurrentTrainee,
   getVariationProfileForCurrentTrainee,

@@ -44,12 +44,15 @@ type AddExerciseModalProps = {
   currentVariationId?: string
   /** Variation ids already in the routine — rendered as "added" and non-pickable. */
   existingVariationIds: string[]
-  onPick: (option: ExerciseVariationOption) => void
+  /** Omit selection callbacks to browse the library without adding an exercise. */
+  onPick?: (option: ExerciseVariationOption) => void
   /** When supplied, stage multiple selections until the user confirms. */
   onPickMany?: (options: ExerciseVariationOption[]) => void
   onClose: () => void
   title?: string
   loading?: boolean
+  error?: string
+  mobileSheet?: boolean
   /** Optional footer slot (e.g. a "Create custom exercise" action). */
   footer?: ReactNode
   /**
@@ -69,6 +72,7 @@ type AddExerciseModalProps = {
 }
 
 type ExerciseScope = "all" | "mine"
+const MOBILE_SEARCH_PAGE_SIZE = 40
 
 /** The edit form's starting values, from the option the picker lists. */
 function toExerciseFormItem(option: ExerciseVariationOption): AdminExerciseItem {
@@ -108,6 +112,8 @@ export function AddExerciseModal({
   onClose,
   title,
   loading = false,
+  error,
+  mobileSheet = false,
   footer,
   createExercise,
   draftExercise,
@@ -158,6 +164,7 @@ export function AddExerciseModal({
   const [equipment, setEquipment] = useState("all")
   const [activityType, setActivityType] = useState<"all" | ExerciseActivityType>("all")
   const [showFilters, setShowFilters] = useState(false)
+  const [resultLimit, setResultLimit] = useState(MOBILE_SEARCH_PAGE_SIZE)
   const inputRef = useRef<HTMLInputElement>(null)
   const currentRef = useRef<HTMLButtonElement>(null)
   const existingSet = useMemo(() => new Set(existingVariationIds), [existingVariationIds])
@@ -198,11 +205,11 @@ export function AddExerciseModal({
       }
 
   useEffect(() => {
-    inputRef.current?.focus()
+    if (!mobileSheet) inputRef.current?.focus()
     requestAnimationFrame(() => {
       currentRef.current?.scrollIntoView({ block: "center" })
     })
-  }, [])
+  }, [mobileSheet])
 
 
   const NONE_EQUIPMENT = "__none__"
@@ -258,7 +265,7 @@ export function AddExerciseModal({
     setCreating(false)
     setQuery("")
     if (onPickMany) setSelectedIds((current) => (current.includes(id) ? current : [...current, id]))
-    else onPick(option)
+    else onPick?.(option)
   }
 
   async function handleCreateExercise(data: ExerciseSaveData) {
@@ -270,7 +277,7 @@ export function AddExerciseModal({
       setCreating(false)
       setQuery("")
       if (onPickMany) setSelectedIds((current) => [...current, option.id])
-      else onPick(option)
+      else onPick?.(option)
     } catch (error) {
       toast({ title: error instanceof Error ? error.message : messages.workoutPage.createExerciseError, tone: "error" })
     } finally {
@@ -321,7 +328,10 @@ export function AddExerciseModal({
       <DialogContent
         showCloseButton={false}
         overlayClassName="z-[95]"
-        className="z-[100] flex max-h-[82vh] w-full max-w-[480px] flex-col overflow-hidden p-0"
+        className={cn(
+          "z-[100] flex max-h-[82vh] w-full max-w-[480px] flex-col overflow-hidden p-0",
+          mobileSheet && "mobile-sheet-rise max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-h-[min(780px,calc(100dvh-0.75rem-env(safe-area-inset-top)))] max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-t-2xl max-md:rounded-b-none max-md:pb-[env(safe-area-inset-bottom)]",
+        )}
       >
         <DialogHeader className="sr-only">
           <DialogTitle>{title ?? messages.workoutPage.addExercise}</DialogTitle>
@@ -408,6 +418,8 @@ export function AddExerciseModal({
             <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
               {messages.workoutPage.loadingExercises}
             </div>
+          ) : error && exercises.length === 0 ? (
+            <p role="alert" className="px-[22px] py-12 text-center text-sm text-destructive-text">{error}</p>
           ) : visible.length === 0 ? (
             <>
               <div className="flex items-center justify-center px-[22px] py-12 text-center text-sm text-muted-foreground">
@@ -425,12 +437,22 @@ export function AddExerciseModal({
               </p>
             ) : null}
             {
-            visible.map((exercise, index) => {
+            (mobileSheet ? visible.slice(0, resultLimit) : visible).map((exercise, index) => {
               const added = existingSet.has(exercise.id)
               const selected = selectedIds.includes(exercise.id)
               const isCurrent = exercise.id === currentVariationId
               // Only the coach's own, not yet shared: once shared, other coaches rely on it.
               const canEdit = Boolean(updateExercise && exercise.canManage && isOwnExercise(exercise))
+              const details = (
+                <div className="min-w-0 flex-1">
+                  <p className={cn("truncate text-sm font-medium", isCurrent ? "text-primary" : "text-foreground")}>{exercise.displayName ?? exercise.name}</p>
+                  <p className="mt-0.5 font-mono text-micro uppercase tracking-[0.08em] text-muted-foreground">
+                    {exercise.muscleGroup}
+                    {exercise.equipment ? ` · ${exercise.equipment}` : ""}
+                    {!exercise.isDefault && exercise.variationName ? ` · ${exercise.variationName}` : ""}
+                  </p>
+                </div>
+              )
               return (
                 // The thumbnail is its own button (it opens the GIF/video), so it
                 // sits beside the pick button rather than inside it.
@@ -444,6 +466,7 @@ export function AddExerciseModal({
                   )}
                 >
                 <ExerciseThumbnail media={exercise.media} name={exercise.displayName ?? exercise.name} previewable />
+                {onPick || onPickMany ? (
                 <button
                   ref={isCurrent ? currentRef : undefined}
                   type="button"
@@ -455,7 +478,7 @@ export function AddExerciseModal({
                       setSelectedIds((previous) => previous.includes(exercise.id)
                         ? previous.filter((id) => id !== exercise.id)
                         : [...previous, exercise.id])
-                    } else onPick(exercise)
+                    } else onPick?.(exercise)
                   }}
                   className={cn(
                     "flex min-w-0 flex-1 items-center gap-3 py-3 text-left",
@@ -463,14 +486,7 @@ export function AddExerciseModal({
                     added && "cursor-default",
                   )}
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className={cn("truncate text-sm font-medium", isCurrent ? "text-primary" : "text-foreground")}>{exercise.displayName ?? exercise.name}</p>
-                    <p className="mt-0.5 font-mono text-micro uppercase tracking-[0.08em] text-muted-foreground">
-                      {exercise.muscleGroup}
-                      {exercise.equipment ? ` · ${exercise.equipment}` : ""}
-                      {!exercise.isDefault && exercise.variationName ? ` · ${exercise.variationName}` : ""}
-                    </p>
-                  </div>
+                  {details}
                   {selected ? (
                     <Check aria-hidden className="size-5 shrink-0 text-primary" />
                   ) : isCurrent ? (
@@ -481,6 +497,7 @@ export function AddExerciseModal({
                     <span className="text-lg leading-none text-muted-foreground">+</span>
                   )}
                 </button>
+                ) : <div className="min-w-0 flex-1 py-3 pr-[22px]">{details}</div>}
                 {canEdit ? (
                   <button
                     type="button"
@@ -495,6 +512,16 @@ export function AddExerciseModal({
                 </div>
               )
             })}
+            {mobileSheet && visible.length > resultLimit ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="min-h-11 w-full"
+                onClick={() => setResultLimit((limit) => limit + MOBILE_SEARCH_PAGE_SIZE)}
+              >
+                {messages.shell.moreExerciseResults}
+              </Button>
+            ) : null}
             {!query.trim() && createButton ? <div className="border-t border-border">{createButton}</div> : null}
             </>
           )}

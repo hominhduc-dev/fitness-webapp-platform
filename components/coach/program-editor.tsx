@@ -1688,6 +1688,7 @@ export function ProgramEditor({
         savedDraft={builderUnsavedDraft ? builderSavedDraft ?? EMPTY_ROUTINE_DRAFT : undefined}
         onDraftChange={handleRoutineDraftChange}
         onSaveDraft={(draft) => handleBuilderSave(draftToRoutine(draft))}
+        statsTraineeId={adjustForTraineeId ?? (selectedTraineeIds.length === 1 ? selectedTraineeIds[0] : undefined)}
         allowCreateExercise
       />
 

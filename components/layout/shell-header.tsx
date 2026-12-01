@@ -1,8 +1,9 @@
 "use client"
 
 import Link from "next/link"
-import { LogOut, Settings, User, X } from "lucide-react"
-import { Fragment, Suspense, useEffect, useState } from "react"
+import { Dumbbell, LogOut, Plus, Settings, User, Utensils, X } from "lucide-react"
+import dynamic from "next/dynamic"
+import { Fragment, Suspense, useEffect, useRef, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import type { AppRole } from "@/lib/auth/types"
 import { BrandLogo } from "@/components/ui/brand-logo"
@@ -23,6 +24,33 @@ import {
   type ShellNavItem,
 } from "@/components/layout/shell-nav"
 import { cn } from "@/lib/utils"
+import { useExercises } from "@/lib/queries/exercises"
+
+const loadExerciseModal = () =>
+  import("@/components/exercises/add-exercise-modal").then((module) => module.AddExerciseModal)
+const loadFoodDatabase = () =>
+  import("@/components/meals/meals-client").then((module) => module.MealsClient)
+const AddExerciseModal = dynamic(loadExerciseModal)
+const FoodDatabase = dynamic(loadFoodDatabase)
+
+function ExerciseSearch({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { messages } = useLocale()
+  const exercises = useExercises()
+
+  if (!open) return null
+
+  return (
+    <AddExerciseModal
+      exercises={exercises.data ?? []}
+      existingVariationIds={[]}
+      loading={exercises.isPending}
+      error={exercises.isError ? messages.shell.exerciseSearchError : undefined}
+      mobileSheet
+      onClose={onClose}
+      title={messages.shell.exerciseSearch}
+    />
+  )
+}
 
 const ROLE_BADGE: Partial<Record<AppRole, string>> = {
   admin: "Admin",
@@ -83,6 +111,8 @@ function NavItems({
 /* ------------------------------------------------------------------ */
 /** The floating nav's column gap (`gap-0.5`), in px. */
 const NAV_GAP_PX = 2
+const QUICK_ACTION_CLASS = "flex min-h-16 min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl px-1 py-1.5 text-center text-xs font-medium leading-tight hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+const QUICK_ACTION_ICON_CLASS = "grid size-8 shrink-0 place-items-center rounded-full bg-muted"
 
 function MobileNavLinkList({
   items,
@@ -155,21 +185,54 @@ export function ShellHeader({ role = "trainee" }: { role?: AppRole }) {
   const router = useRouter()
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
+  const [quickActionsOpen, setQuickActionsOpen] = useState(false)
+  const [exerciseSearchOpen, setExerciseSearchOpen] = useState(false)
+  const [foodDatabaseOpen, setFoodDatabaseOpen] = useState(false)
+  const quickActionsArea = useRef<HTMLDivElement>(null)
+  const quickActionsTrigger = useRef<HTMLButtonElement>(null)
   const [isSigningOut, setIsSigningOut] = useState(false)
 
   // Auto-close when the route changes (e.g. after clicking a nav link)
   useEffect(() => {
     setOpen(false)
+    setQuickActionsOpen(false)
+    setExerciseSearchOpen(false)
+    setFoodDatabaseOpen(false)
   }, [pathname])
 
   useEffect(() => {
     function handleOpenMobileMore() {
+      setQuickActionsOpen(false)
       setOpen(true)
     }
 
     window.addEventListener("yeahbuddy:open-mobile-more", handleOpenMobileMore)
     return () => window.removeEventListener("yeahbuddy:open-mobile-more", handleOpenMobileMore)
   }, [])
+
+  useEffect(() => {
+    if (!quickActionsOpen) return
+
+    function dismissOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !quickActionsArea.current?.contains(event.target)) {
+        setQuickActionsOpen(false)
+      }
+    }
+
+    function dismissWithEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return
+      event.preventDefault()
+      setQuickActionsOpen(false)
+      quickActionsTrigger.current?.focus()
+    }
+
+    document.addEventListener("pointerdown", dismissOutside)
+    document.addEventListener("keydown", dismissWithEscape)
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside)
+      document.removeEventListener("keydown", dismissWithEscape)
+    }
+  }, [quickActionsOpen])
 
   // Build nav items per role
   // For admin, exclude /profile from the nav list — it's shown in the footer section
@@ -188,19 +251,15 @@ export function ShellHeader({ role = "trainee" }: { role?: AppRole }) {
     { href: "/trackweight", label: messages.progressPage.title },
   ]
   const profileName = profile?.name ?? profile?.email ?? "YeahBuddy"
-  // The trainee nav keeps Weekly Schedule in the center under the shorter
-  // product label "Routine" so the five mobile destinations stay stable.
   const primaryItems = role === "trainee"
     ? (() => {
         const traineeItems = getTraineeNavItems(messages, { compactLabels: true })
-        const scheduleItem = traineeItems[4]
 
         return [
           traineeItems[0],
-          traineeItems[1],
-          { ...scheduleItem, label: messages.shell.routine },
-          traineeItems[2],
+          { ...traineeItems[4], label: messages.shell.routine },
           traineeItems[3],
+          traineeItems[2],
         ]
       })()
     : role === "admin"
@@ -291,18 +350,89 @@ export function ShellHeader({ role = "trainee" }: { role?: AppRole }) {
         </div>
       </header>
 
-      <div className={cn("mobile-liquid-glass-root fixed bottom-[var(--mobile-nav-offset)] left-1/2 z-50 w-[calc(100%-2rem)] max-w-[390px] -translate-x-1/2 md:hidden")}>
-        <div aria-hidden="true" className="mobile-liquid-glass-scene pointer-events-none absolute inset-0 rounded-full" />
-        <nav
-          className="mobile-floating-nav glass-surface relative w-full rounded-[1.75rem] border px-1.5 py-1.5"
-        >
-          <Suspense
-            fallback={<MobileNavLinkList items={primaryItems} onSelect={() => setOpen(false)} open={open} pathname={pathname} section={null} />}
-          >
-            <MobileNavLinks items={primaryItems} onSelect={() => setOpen(false)} open={open} pathname={pathname} />
-          </Suspense>
-        </nav>
+      <div className="mobile-liquid-glass-root fixed bottom-[var(--mobile-nav-offset)] left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-[390px] -translate-x-1/2 items-stretch gap-2 md:hidden">
+        <div className="relative min-w-0 flex-1">
+          <div aria-hidden="true" className="mobile-liquid-glass-scene pointer-events-none absolute inset-0 rounded-full" />
+          <nav className={cn("mobile-floating-nav glass-surface relative w-full border p-1.5", role === "trainee" ? "rounded-full" : "rounded-[1.75rem]")}>
+            <Suspense
+              fallback={<MobileNavLinkList items={primaryItems} onSelect={() => setOpen(false)} open={open} pathname={pathname} section={null} />}
+            >
+              <MobileNavLinks items={primaryItems} onSelect={() => setOpen(false)} open={open} pathname={pathname} />
+            </Suspense>
+          </nav>
+        </div>
+        {role === "trainee" ? (
+          <div ref={quickActionsArea} className="flex shrink-0 items-center">
+            <button
+              ref={quickActionsTrigger}
+              type="button"
+              aria-controls="mobile-quick-actions"
+              aria-expanded={quickActionsOpen}
+              aria-label={quickActionsOpen ? messages.shell.closeQuickActions : messages.dashboard.quickActions}
+              onClick={() => {
+                setOpen(false)
+                if (!quickActionsOpen) {
+                  void loadExerciseModal().catch(() => {})
+                  void loadFoodDatabase().catch(() => {})
+                }
+                setQuickActionsOpen((value) => !value)
+              }}
+              className="mobile-floating-nav glass-surface relative grid size-14 place-items-center rounded-full border text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus aria-hidden="true" className={cn("size-6 transition-transform duration-200 motion-reduce:transition-none", quickActionsOpen && "rotate-45")} strokeWidth={1.8} />
+            </button>
+            {quickActionsOpen ? (
+              <div
+                id="mobile-quick-actions"
+                role="group"
+                aria-label={messages.dashboard.quickActions}
+                className="glass-sheet absolute inset-x-0 bottom-full mb-2.5 grid grid-cols-3 gap-1 rounded-3xl border p-2 shadow-xl motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickActionsOpen(false)
+                    setFoodDatabaseOpen(true)
+                  }}
+                  className={QUICK_ACTION_CLASS}
+                >
+                  <span className={QUICK_ACTION_ICON_CLASS}>
+                    <Utensils aria-hidden="true" className="size-5" strokeWidth={1.7} />
+                  </span>
+                  {messages.shell.foodDatabase}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickActionsOpen(false)
+                    setExerciseSearchOpen(true)
+                  }}
+                  className={QUICK_ACTION_CLASS}
+                >
+                  <span className={QUICK_ACTION_ICON_CLASS}>
+                    <Dumbbell aria-hidden="true" className="size-5" strokeWidth={1.7} />
+                  </span>
+                  {messages.shell.exerciseSearch}
+                </button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
+      {quickActionsOpen || exerciseSearchOpen ? (
+        <ExerciseSearch open={exerciseSearchOpen} onClose={() => {
+          setExerciseSearchOpen(false)
+          requestAnimationFrame(() => quickActionsTrigger.current?.focus())
+        }} />
+      ) : null}
+      {foodDatabaseOpen ? (
+        <Suspense fallback={null}>
+          <FoodDatabase onCloseFoodDatabase={() => {
+            setFoodDatabaseOpen(false)
+            requestAnimationFrame(() => quickActionsTrigger.current?.focus())
+          }} />
+        </Suspense>
+      ) : null}
 
       {/* ── Dropdown ── */}
       {open ? (

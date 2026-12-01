@@ -3,6 +3,10 @@ import { z } from "zod"
 const HISTORY_PAGE_DEFAULT = 20
 const HISTORY_PAGE_MAX = 100
 
+const exercisePoolQuerySchema = z.object({
+  traineeId: z.string().uuid().optional(),
+})
+
 /**
  * The pool is addressed strictly by variation id. An exercise id would merge a
  * barbell bench with a dumbbell bench, and a name would break the moment a coach
@@ -23,5 +27,5 @@ const historyQuerySchema = z.object({
 
 type HistoryQuery = z.infer<typeof historyQuerySchema>
 
-export { historyQuerySchema, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX, variationIdSchema }
+export { exercisePoolQuerySchema, historyQuerySchema, HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX, variationIdSchema }
 export type { HistoryQuery }

@@ -2,6 +2,7 @@ import { ApiError } from "@/lib/auth/api"
 import { buildExerciseDisplayName } from "@/lib/exercise-display"
 import { getApiBaseUrl } from "@/lib/supabase/config"
 import { getTimeZoneHeaders } from "@/lib/time-zone"
+import { DEFAULT_VARIATION_HISTORY_PAGE, type ExercisePool, type VariationHistory, type VariationHistoryPage, type VariationPerformanceProfile } from "@/lib/fitness/exercise-pool"
 import { muscleGroupToSlugs } from "@/lib/fitness/muscle-map"
 import type { IntensityTag, SetIntensityAssignment } from "@/lib/workout/intensity-tag"
 import type { ActiveWorkoutSession, StoredWorkoutSession } from "@/lib/workout/session-storage"
@@ -1917,6 +1918,35 @@ async function fetchWorkoutLogDetail(accessToken: string, logId: string): Promis
     { cache: "no-store" },
   )
   return mapWorkoutLog(response.log)
+}
+
+export async function fetchExercisePool(accessToken: string, traineeId?: string): Promise<ExercisePool> {
+  const query = traineeId ? `?${new URLSearchParams({ traineeId })}` : ""
+  const response = await request<ApiEnvelope<ExercisePool>>(`/api/exercise-pool${query}`, accessToken, { cache: "no-store" })
+  return response.data
+}
+
+export async function fetchVariationProfile(accessToken: string, variationId: string): Promise<VariationPerformanceProfile> {
+  const response = await request<ApiEnvelope<VariationPerformanceProfile>>(
+    `/api/exercise-pool/${encodeURIComponent(variationId)}`,
+    accessToken,
+    { cache: "no-store" },
+  )
+  return response.data
+}
+
+export async function fetchVariationHistory(
+  accessToken: string,
+  variationId: string,
+  page: VariationHistoryPage = DEFAULT_VARIATION_HISTORY_PAGE,
+): Promise<VariationHistory> {
+  const params = new URLSearchParams({ limit: String(page.limit), offset: String(page.offset) })
+  const response = await request<ApiEnvelope<VariationHistory>>(
+    `/api/exercise-pool/${encodeURIComponent(variationId)}/history?${params}`,
+    accessToken,
+    { cache: "no-store" },
+  )
+  return response.data
 }
 
 async function fetchWorkouts(accessToken: string): Promise<WorkoutCollection> {

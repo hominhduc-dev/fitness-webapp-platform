@@ -539,6 +539,8 @@ function usablePortion(food: NutritionFood, portion: LastFoodPortions[string] | 
 }
 
 function AddFoodModal({
+  status,
+  flush,
   foods,
   getCategoryLabel,
   getMealLabel,
@@ -557,6 +559,8 @@ function AddFoodModal({
   submitting,
 }: {
   defaultNameLanguage: FoodNameLanguage
+  flush: boolean
+  status?: { message: string; error?: boolean }
   foods: NutritionFood[]
   /** Opens with this food already picked, e.g. from an insight suggestion. */
   initialFoodId?: string | null
@@ -783,10 +787,16 @@ function AddFoodModal({
   return (
     <BottomSheet
       ariaLabel={labels.logFood}
-      className="meal-food-sheet glass-surface h-full max-h-[min(780px,100%)] border-border/80 bg-card shadow-[var(--glass-shadow)] sm:h-auto sm:max-w-[540px]"
-      overlayClassName="z-[70]"
+      className={cn("meal-food-sheet glass-surface h-full max-h-[min(780px,100%)] border-border/80 bg-card shadow-[var(--glass-shadow)] sm:h-auto sm:max-w-[540px]", flush && "mobile-sheet-rise")}
+      overlayClassName={cn("z-[70]", flush && "mobile-sheet-overlay")}
       onClose={onClose}
+      variant={flush ? "flush" : "floating"}
     >
+      {status ? (
+        <p role={status.error ? "alert" : "status"} className={cn("shrink-0 px-4 py-2 text-sm", status.error ? "text-destructive-text" : "text-muted-foreground")}>
+          {status.message}
+        </p>
+      ) : null}
       {creating ? (
         <CreateFoodForm
           draft={draft}
@@ -1040,7 +1050,13 @@ function AddFoodModal({
   )
 }
 
-export function MealsClient({ initialData }: { initialData?: MealsClientInitialData } = {}) {
+export function MealsClient({
+  initialData,
+  onCloseFoodDatabase,
+}: {
+  initialData?: MealsClientInitialData
+  onCloseFoodDatabase?: () => void
+} = {}) {
   const { session } = useAuth()
   const { locale, messages } = useLocale()
   const searchParams = useSearchParams()
@@ -1054,7 +1070,9 @@ export function MealsClient({ initialData }: { initialData?: MealsClientInitialD
   const [showNutritionDetails, setShowNutritionDetails] = useState(false)
   const [initialFoodId, setInitialFoodId] = useState<string | null>(null)
   const selectedDateKey = formatDateKey(selectedDate)
-  const requestedMeal = searchParams.get("meal")
+  const requestedMeal = onCloseFoodDatabase ? null : searchParams.get("meal")
+  const showFoodDatabase = Boolean(onCloseFoodDatabase) || searchParams.get("foodDatabase") === "1"
+  const activeMeal = addTo ?? (showFoodDatabase ? mealTypeForNow() : null)
   const highlightedMeal = MEAL_META.some((meta) => meta.type === requestedMeal) ? requestedMeal as MealType : null
 
   const dayQuery = useNutritionDay(selectedDateKey, {
@@ -1188,15 +1206,27 @@ export function MealsClient({ initialData }: { initialData?: MealsClientInitialD
     return mealLabels[mealType]
   }
 
+  function closeFoodModal() {
+    setAddTo(null)
+    setInitialFoodId(null)
+    if (onCloseFoodDatabase) {
+      onCloseFoodDatabase()
+    } else if (showFoodDatabase) {
+      const url = new URL(window.location.href)
+      url.searchParams.delete("foodDatabase")
+      window.history.replaceState(null, "", url)
+    }
+  }
+
   async function handleAddFood(input: { amountUnit: "g" | "ml" | "serving"; amountValue: number; food: NutritionFood }) {
-    if (!session?.access_token || !addTo) {
+    if (!session?.access_token || !activeMeal) {
       return
     }
 
-    const mealType = addTo
+    const mealType = activeMeal
     const dateKey = selectedDateKey
     setIsSubmitting(true)
-    setAddTo(null)
+    if (!onCloseFoodDatabase) closeFoodModal()
     setError(null)
     try {
       await addItem.mutateAsync({
@@ -1206,6 +1236,7 @@ export function MealsClient({ initialData }: { initialData?: MealsClientInitialD
         foodId: input.food.id,
         mealType,
       })
+      onCloseFoodDatabase?.()
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : messages.meals.addFoodError)
     } finally {
@@ -1259,6 +1290,39 @@ export function MealsClient({ initialData }: { initialData?: MealsClientInitialD
       setIsSubmitting(false)
     }
   }
+
+  const foodError = error ?? foodsQuery.error?.message
+  const foodStatus = showFoodDatabase
+    ? foodError
+      ? { message: foodError, error: true }
+      : foodsQuery.isPending
+        ? { message: messages.common.loading }
+        : undefined
+    : undefined
+  const foodModal = activeMeal ? (
+    <AddFoodModal
+      flush={showFoodDatabase}
+      status={foodStatus}
+      defaultNameLanguage={locale === "en" ? "en" : "vi"}
+      foods={foods}
+      initialFoodId={initialFoodId}
+      lastPortions={nutritionDay.lastPortions ?? {}}
+      getCategoryLabel={getCategoryLabel}
+      getMealLabel={getMealLabel}
+      labels={modalLabels}
+      mealType={activeMeal}
+      recentFoods={nutritionDay.recentFoods}
+      submitting={isSubmitting}
+      onAdd={(input) => void handleAddFood(input)}
+      onClose={closeFoodModal}
+      onCreateFood={handleCreateFood}
+      onLookupFood={(query) => lookupFood.mutateAsync({ locale: locale === "en" ? "en" : "vi", query })}
+      onMealTypeChange={setAddTo}
+      onUpdateFood={handleUpdateFood}
+    />
+  ) : null
+
+  if (onCloseFoodDatabase) return foodModal
 
   if (isLoading && !canUseClientData && !initialData) {
     return <MealsLoadingState />
@@ -1435,29 +1499,7 @@ export function MealsClient({ initialData }: { initialData?: MealsClientInitialD
         </section>
       ) : null}
 
-      {addTo ? (
-        <AddFoodModal
-          defaultNameLanguage={locale === "en" ? "en" : "vi"}
-          foods={foods}
-          initialFoodId={initialFoodId}
-          lastPortions={nutritionDay.lastPortions ?? {}}
-          getCategoryLabel={getCategoryLabel}
-          getMealLabel={getMealLabel}
-          labels={modalLabels}
-          mealType={addTo}
-          recentFoods={nutritionDay.recentFoods}
-          submitting={isSubmitting}
-          onAdd={(input) => void handleAddFood(input)}
-          onClose={() => {
-            setAddTo(null)
-            setInitialFoodId(null)
-          }}
-          onCreateFood={handleCreateFood}
-          onLookupFood={(query) => lookupFood.mutateAsync({ locale: locale === "en" ? "en" : "vi", query })}
-          onMealTypeChange={setAddTo}
-          onUpdateFood={handleUpdateFood}
-        />
-      ) : null}
+      {foodModal}
 
       {showAIMealPlan && session?.access_token ? (
         <MealPlanGenerator

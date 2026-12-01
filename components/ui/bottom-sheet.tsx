@@ -44,7 +44,7 @@ const VARIANT_PANEL = {
 function useSheetSideEffects(onClose: () => void) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.defaultPrevented) {
         onClose()
       }
     }

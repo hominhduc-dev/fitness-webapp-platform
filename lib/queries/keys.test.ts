@@ -37,6 +37,10 @@ describe("query keys", () => {
       [queryKeys.coach.all, queryKeys.coach.workoutLogs("t1", { weekStart: "2026-09-07" })],
       [queryKeys.progress.all, queryKeys.progress.calendar(2026, 3)],
       [queryKeys.progress.all, queryKeys.progress.weightEntries(30)],
+      [queryKeys.progress.all, queryKeys.progress.exercisePool.list()],
+      [queryKeys.progress.all, queryKeys.progress.exercisePool.traineeList("t1")],
+      [queryKeys.progress.all, queryKeys.progress.exercisePool.profile("v1")],
+      [queryKeys.progress.all, queryKeys.progress.exercisePool.history("v1", { limit: 20, offset: 0 })],
       [queryKeys.workouts.all, queryKeys.workouts.detail("w1")],
       [queryKeys.exercises.all, queryKeys.exercises.library()],
       [queryKeys.meals.all, queryKeys.meals.nutritionDay("2026-09-12")],
@@ -52,5 +56,18 @@ describe("query keys", () => {
     expect(queryKeys.progress.weightEntries(30)).toEqual(
       queryKeys.progress.weightEntries({ days: 30 }),
     )
+  })
+
+  it("keeps separate pages of variation history in separate cache entries", () => {
+    const historyKey = queryKeys.progress.exercisePool.history
+    expect(historyKey("v1", { limit: 20, offset: 0 })).not.toEqual(
+      historyKey("v1", { limit: 20, offset: 20 }),
+    )
+  })
+
+  it("keeps each coach-selected trainee pool apart from the actor's own pool", () => {
+    const pool = queryKeys.progress.exercisePool
+    expect(pool.traineeList("t1")).not.toEqual(pool.list())
+    expect(pool.traineeList("t1")).not.toEqual(pool.traineeList("t2"))
   })
 })

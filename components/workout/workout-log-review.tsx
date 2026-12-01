@@ -4,9 +4,11 @@ import { ArrowDownNarrowWide, CheckCircle2, ChevronDown, ChevronUp, Edit3, Trend
 import { useState } from "react"
 
 import { ExerciseThumbnail } from "@/components/exercises/exercise-thumbnail"
+import { ExerciseStatsButton } from "@/components/progress/exercise-pool"
+import { useAuth } from "@/components/providers/auth-provider"
 import { useLocale } from "@/components/providers/locale-provider"
 import { formatExerciseVariationLabel } from "@/lib/exercise-display"
-import type { CoachUpdate, Workout, WorkoutLog } from "@/lib/types"
+import type { CoachUpdate, ExerciseProgression, Workout, WorkoutLog } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { formatRepTarget } from "@/lib/workout-reps"
 
@@ -94,6 +96,7 @@ function getCoachUpdateMeta(type: CoachUpdate["type"]) {
 
 export function WorkoutLogReview({ log }: { log: WorkoutLog }) {
   const { locale } = useLocale()
+  const { profile } = useAuth()
   const completedSets = countCompletedSets(log)
   const totalSets = countTotalSets(log)
   const totalVolume = log.totalVolume ?? log.exercises.reduce(
@@ -127,25 +130,30 @@ export function WorkoutLogReview({ log }: { log: WorkoutLog }) {
         {log.exercises.map((exercise) => {
           const exerciseVolume = exercise.sets.reduce((sum, set) => sum + (calculateSetVolume(set) ?? 0), 0)
 
+          const exerciseLabel = formatExerciseVariationLabel({
+            displayName: exercise.variation.displayName,
+            exerciseName: exercise.exercise.name,
+            isDefault: exercise.variation.isDefault,
+            variationName: exercise.variation.name,
+          })
+
           return (
             <section key={exercise.id} className="rounded-lg border border-border bg-card">
               <div className="border-b border-border px-3 py-3 sm:px-4">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
                     <h3 className="truncate text-sm font-semibold text-foreground">
-                      {formatExerciseVariationLabel({
-                        displayName: exercise.variation.displayName,
-                        exerciseName: exercise.exercise.name,
-                        isDefault: exercise.variation.isDefault,
-                        variationName: exercise.variation.name,
-                      })}
+                      {exerciseLabel}
                     </h3>
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       {exercise.exercise.muscleGroup}
                       {exercise.restTime ? ` · Rest ${exercise.restTime}s` : ""}
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {profile?.role === "trainee" && exercise.variation.id !== exercise.exercise.id && (
+                      <ExerciseStatsButton variationId={exercise.variation.id} name={exerciseLabel} unit={profile.preferredWeightUnit === "lbs" ? "lbs" : "kg"} />
+                    )}
                     <span className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-micro uppercase tracking-[0.08em] text-muted-foreground">
                       {countCompletedExerciseSets(exercise)}/{exercise.sets.length} sets
                     </span>
@@ -209,7 +217,12 @@ export function WorkoutLogReview({ log }: { log: WorkoutLog }) {
   )
 }
 
-export function WorkoutPlanPreview({ workout }: { workout: Workout }) {
+export function WorkoutPlanPreview({ workout, adjustments, suggestedRir }: {
+  workout: Workout
+  adjustments?: ReadonlyMap<string, { progression: ExerciseProgression; summary: string }>
+  suggestedRir?: number | null
+}) {
+  const { messages } = useLocale()
   const [openUpdateIds, setOpenUpdateIds] = useState<Set<string>>(new Set())
   const toggleUpdate = (exerciseId: string) => {
     setOpenUpdateIds((current) => {
@@ -227,6 +240,8 @@ export function WorkoutPlanPreview({ workout }: { workout: Workout }) {
     <div className="min-h-0 overflow-y-auto px-4 py-4 sm:px-6">
       <div className="space-y-3">
         {workout.exercises.map((exercise) => {
+          const adjustment = adjustments?.get(exercise.id)
+          const targets = new Map(adjustment?.progression.sets.map((set) => [set.setNumber, set]))
           const coachUpdate = exercise.coachUpdate
           const coachUpdateMeta = coachUpdate ? getCoachUpdateMeta(coachUpdate.type) : null
           const CoachUpdateIcon = coachUpdateMeta?.icon
@@ -244,8 +259,7 @@ export function WorkoutPlanPreview({ workout }: { workout: Workout }) {
                 <div className="flex items-start gap-3">
                 {/* Tapping the thumbnail opens the exercise GIF or video. */}
                 <ExerciseThumbnail media={exercise.variation.media} name={exerciseLabel} previewable size="md" />
-                <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <h3 className="truncate text-sm font-semibold text-foreground">
                         {exerciseLabel}
@@ -271,25 +285,22 @@ export function WorkoutPlanPreview({ workout }: { workout: Workout }) {
                         </button>
                       ) : null}
                     </div>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {exercise.exercise.muscleGroup}
-                      {exercise.restTime ? ` · Rest ${exercise.restTime}s` : ""}
-                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                      <span className="text-muted-foreground">
+                        {exercise.exercise.muscleGroup}
+                        {exercise.restTime ? ` · Rest ${exercise.restTime}s` : ""}
+                      </span>
+                      {adjustment && <span className="font-medium text-primary">{adjustment.summary}</span>}
+                      <span className="whitespace-nowrap rounded-sm bg-muted px-1.5 py-0.5 font-mono text-micro uppercase tracking-[0.08em] text-muted-foreground">
+                        {messages.workoutPage.setCount(exercise.sets.length)}
+                      </span>
+                    </div>
                     {coachUpdate && isUpdateOpen && coachUpdateMeta && CoachUpdateIcon ? (
                       <div className={cn("mt-2 flex items-start gap-1.5 rounded-md px-2.5 py-[7px]", coachUpdateMeta.panelBgClassName)}>
                         <CoachUpdateIcon className={cn("mt-px h-[13px] w-[13px] shrink-0", coachUpdateMeta.textClassName)} />
                         <span className="text-xs leading-[1.4] text-foreground">{coachUpdate.text}</span>
                       </div>
                     ) : null}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <span className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-micro uppercase tracking-[0.08em] text-muted-foreground">
-                      {exercise.sets.length} sets
-                    </span>
-                    <span className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-micro uppercase tracking-[0.08em] text-muted-foreground">
-                      Preview
-                    </span>
-                  </div>
                 </div>
                 </div>
               </div>
@@ -305,20 +316,23 @@ export function WorkoutPlanPreview({ workout }: { workout: Workout }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {exercise.sets.map((set) => (
-                      <tr key={set.id} className="border-b border-border/60 last:border-b-0">
-                        <td className="px-3 py-2.5 font-mono text-xs font-medium tnum">{set.setNumber}</td>
-                        <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground tnum">
-                          {formatRepTarget({ reps: set.targetReps, repsMin: set.targetRepsMin })}
-                        </td>
-                        <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground tnum">
-                          {formatMetric(set.weight)}
-                        </td>
-                        <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground tnum">
-                          {formatMetric(set.rir)}
-                        </td>
-                      </tr>
-                    ))}
+                    {exercise.sets.map((set) => {
+                      const target = targets.get(set.setNumber)
+                      return (
+                        <tr key={set.id} className="border-b border-border/60 last:border-b-0">
+                          <td className="px-3 py-2.5 font-mono text-xs font-medium tnum">{set.setNumber}</td>
+                          <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground tnum">
+                            {target?.reps ?? formatRepTarget({ reps: set.targetReps, repsMin: set.targetRepsMin })}
+                          </td>
+                          <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground tnum">
+                            {formatMetric(target?.weight ?? set.weight)}
+                          </td>
+                          <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground tnum">
+                            {set.rir == null && suggestedRir != null ? `~${suggestedRir}` : formatMetric(set.rir)}
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>

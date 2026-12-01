@@ -28,6 +28,7 @@ import { randomUUID } from "node:crypto"
 
 import { AuthServiceError, invalidateProfileContextCache, type SerializedProfile } from "../auth.service"
 import { claimGeneration } from "../ai/acceptance"
+import { notificationCutoff } from "../notifications/notification-retention"
 import { ConflictError } from "../errors"
 import { MEAL_WITH_FOOD_INCLUDE, serializeMealRecord } from "../meal-log.service"
 import {
@@ -9210,11 +9211,13 @@ async function getCoachDashboard(profile: SerializedProfile) {
 async function listNotificationsForUser(profile: SerializedProfile, options?: { limit?: number }) {
   const db = ensurePrisma()
   const take = Math.min(Math.max(options?.limit ?? 20, 1), 50)
+  const createdAt = { gt: notificationCutoff() }
   const notifications = await db.notification.findMany({
     // Newest first, as the notification bell shows them; unread state is per row.
     orderBy: [{ createdAt: "desc" }],
     take,
     where: {
+      createdAt,
       status: {
         not: NotificationStatus.cancelled,
       },
@@ -9223,6 +9226,7 @@ async function listNotificationsForUser(profile: SerializedProfile, options?: { 
   })
   const unreadCount = await db.notification.count({
     where: {
+      createdAt,
       readAt: null,
       status: {
         not: NotificationStatus.cancelled,

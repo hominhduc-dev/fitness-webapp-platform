@@ -1,3 +1,4 @@
+import { notificationCutoff } from "./notification-retention"
 import { MealStatus, NotificationType, UserRole } from "@prisma/client"
 import { randomUUID } from "node:crypto"
 
@@ -41,22 +42,21 @@ import {
 
 type JobResult = { candidates: number; sent: number }
 
-const READ_NOTIFICATION_RETENTION_MS = 48 * 60 * 60 * 1000
 const NOTIFICATION_CLEANUP_BATCH_SIZE = 500
 
-/** Deletes read notifications in bounded batches; PushDelivery rows cascade. */
+/** Deletes expired notifications in bounded batches; PushDelivery rows cascade. */
 async function runNotificationCleanupJob(now: Date) {
   const db = ensurePrisma()
   const expired = await db.notification.findMany({
-    orderBy: { readAt: "asc" },
+    orderBy: { createdAt: "asc" },
     select: { id: true },
     take: NOTIFICATION_CLEANUP_BATCH_SIZE,
-    where: { readAt: { lt: new Date(now.getTime() - READ_NOTIFICATION_RETENTION_MS) } },
+    where: { createdAt: { lte: notificationCutoff(now) } },
   })
   if (expired.length === 0) return { candidates: 0, sent: 0 }
 
   const deleted = await db.notification.deleteMany({ where: { id: { in: expired.map((row) => row.id) } } })
-  logger.info("expired read notifications deleted", { count: deleted.count })
+  logger.info("expired notifications deleted", { count: deleted.count })
   return { candidates: expired.length, sent: 0 }
 }
 

@@ -104,6 +104,18 @@ describe("RoutineExerciseCard", () => {
     expect(props.onFieldChange).toHaveBeenCalledWith("reps", "8-12")
   })
 
+  it("shows historical max load as a placeholder without setting the prescription", () => {
+    const props = renderCard({ weightPlaceholder: "42.5" })
+    const weight = screen.getByLabelText("kg")
+
+    expect(weight).toHaveAttribute("placeholder", "42.5")
+    expect(weight).toHaveValue(null)
+    expect(props.onFieldChange).not.toHaveBeenCalled()
+
+    fireEvent.change(weight, { target: { value: "30" } })
+    expect(props.onFieldChange).toHaveBeenCalledWith("weight", "30")
+  })
+
   it("reports note edits from the compact note input", () => {
     const props = renderCard()
 

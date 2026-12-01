@@ -3,11 +3,12 @@ import { Router } from "express"
 import { validated } from "../middleware/validate"
 import { requireCurrentProfile } from "../services/auth.service"
 import {
+  getExercisePoolForCoachTrainee,
   getExercisePoolForCurrentTrainee,
   getVariationHistoryForCurrentTrainee,
   getVariationProfileForCurrentTrainee,
 } from "../services/exercise-pool.service"
-import { historyQuerySchema, variationIdSchema } from "./exercise-pool.schemas"
+import { exercisePoolQuerySchema, historyQuerySchema, variationIdSchema } from "./exercise-pool.schemas"
 import { getAccessToken, sendData } from "./route.utils"
 
 /**
@@ -17,9 +18,13 @@ import { getAccessToken, sendData } from "./route.utils"
  */
 const exercisePoolRouter = Router()
 
-exercisePoolRouter.get("/", validated({}, async (req, res) => {
+exercisePoolRouter.get("/", validated({ query: exercisePoolQuerySchema }, async (req, res) => {
   const { profile } = await requireCurrentProfile(getAccessToken(req))
-  sendData(res, await getExercisePoolForCurrentTrainee(profile))
+  const { traineeId } = req.query
+  const pool = traineeId
+    ? await getExercisePoolForCoachTrainee(profile, traineeId)
+    : await getExercisePoolForCurrentTrainee(profile)
+  sendData(res, pool)
 }))
 
 exercisePoolRouter.get("/:variationId", validated({ params: variationIdSchema }, async (req, res) => {

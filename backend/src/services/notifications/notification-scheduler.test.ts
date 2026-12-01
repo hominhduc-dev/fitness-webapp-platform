@@ -76,16 +76,16 @@ beforeEach(() => {
 })
 
 describe("runNotificationCleanupJob", () => {
-  it("deletes read notifications older than 48 hours in a bounded batch", async () => {
+  it("deletes notifications at least 24 hours old regardless of read status in a bounded batch", async () => {
     mocks.notificationFindMany.mockResolvedValueOnce([{ id: "old-1" }, { id: "old-2" }])
     mocks.notificationDeleteMany.mockResolvedValueOnce({ count: 2 })
 
     await expect(runNotificationCleanupJob(NOW)).resolves.toEqual({ candidates: 2, sent: 0 })
     expect(mocks.notificationFindMany).toHaveBeenCalledWith({
-      orderBy: { readAt: "asc" },
+      orderBy: { createdAt: "asc" },
       select: { id: true },
       take: 500,
-      where: { readAt: { lt: new Date(NOW.getTime() - 48 * 60 * 60 * 1000) } },
+      where: { createdAt: { lte: new Date(NOW.getTime() - 24 * 60 * 60 * 1000) } },
     })
     expect(mocks.notificationDeleteMany).toHaveBeenCalledWith({ where: { id: { in: ["old-1", "old-2"] } } })
   })

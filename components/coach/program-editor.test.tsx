@@ -70,6 +70,9 @@ vi.mock("@/lib/queries/workouts", () => ({
   useCreateWorkout: () => ({ mutateAsync: vi.fn() }),
   useUpdateWorkout: () => ({ mutateAsync: vi.fn() }),
 }))
+vi.mock("@/lib/queries/exercise-pool", () => ({
+  useExercisePool: () => ({ data: undefined, isError: false, isSuccess: false }),
+}))
 vi.mock("@/components/exercises/add-exercise-modal", () => ({ AddExerciseModal: () => null }))
 vi.mock("@/components/body/muscle-map-pair", () => ({ MuscleMapPair: () => null }))
 vi.mock("@/components/coach/export-program-logs-dialog", () => ({ ExportProgramLogsDialog: () => null }))
