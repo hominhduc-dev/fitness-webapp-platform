@@ -52,4 +52,4 @@ function lowerLoad(previous: number, increment: number, factor: number) {
   return Math.max(0, target < previous ? target : roundTo(previous - increment, increment))
 }
 
-export { lowerLoad, nextLoad, resolveLoadIncrement }
+export { lowerLoad, nextLoad, resolveLoadIncrement, roundTo }

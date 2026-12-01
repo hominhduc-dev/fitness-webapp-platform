@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client"
 
 import { legacyMuscleGroupToSlugs } from "../../domain/muscle-profile"
+import { classifySet, isPerformed, performedReps } from "../../domain/working-set-policy"
 import {
   getSnapshotExerciseId,
   getSnapshotMaxE1RM,
@@ -123,8 +124,12 @@ function muscleTargets(exercise: WorkoutLogSnapshotExercise) {
 
 function hardSets(exercise: WorkoutLogSnapshotExercise) {
   return (exercise.sets ?? []).filter((set) => {
-    if (set?.completed !== true || set.intensityTag === "warmup") return false
-    if (typeof set.actualReps !== "number" || set.actualReps <= 0) return false
+    if (set == null) return false
+    // Shared eligibility. No load requirement: bodyweight work is still volume.
+    if (!isPerformed(set) || classifySet(set) === "warmup") return false
+    if (performedReps(set) == null) return false
+    // Volume's own gate, which records deliberately do not apply: a set left with
+    // more than 4 reps in reserve was not a hard set, whatever it was tagged.
     return typeof set.rir !== "number" || set.rir <= 4
   })
 }

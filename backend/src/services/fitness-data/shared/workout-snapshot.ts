@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client"
 
+import { countsTowardRecords } from "../../../domain/working-set-policy"
 import { getBestE1RMFromSets } from "./e1rm"
 
 /**
@@ -106,13 +107,17 @@ function getSnapshotMuscleGroup(exercise: WorkoutLogSnapshotExercise) {
   return muscleGroup || undefined
 }
 
-/** Heaviest completed set, used for personal records and strength progression. */
+/**
+ * Heaviest record-eligible set, used for personal records and strength progression.
+ *
+ * Eligibility comes from `working-set-policy`, the same rule `getSnapshotMaxE1RM`
+ * applies, so the two can no longer disagree about a session.
+ */
 function getSnapshotMaxWeight(exercise: WorkoutLogSnapshotExercise) {
   let maxWeight: number | undefined
 
   for (const set of exercise.sets ?? []) {
-    // `completed === false` means the trainee skipped it; `undefined` predates the flag.
-    if (set?.completed === false) {
+    if (!countsTowardRecords(set)) {
       continue
     }
 
@@ -128,7 +133,7 @@ function getSnapshotMaxWeight(exercise: WorkoutLogSnapshotExercise) {
   return maxWeight
 }
 
-/** Best estimated 1-rep max across all completed sets in this exercise. */
+/** Best estimated 1-rep max across the record-eligible sets in this exercise. */
 function getSnapshotMaxE1RM(exercise: WorkoutLogSnapshotExercise) {
   return getBestE1RMFromSets(exercise.sets ?? [])
 }

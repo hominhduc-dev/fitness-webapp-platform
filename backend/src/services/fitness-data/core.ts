@@ -78,6 +78,7 @@ import {
 } from "../../domain/muscle-profile"
 import type { MovementPatternValue } from "../../domain/movement-pattern"
 import { findDuplicateExercise } from "../../domain/exercise-name"
+import { RECENT_PERFORMANCE_WINDOW_DAYS } from "../../domain/performance-window"
 import { enrichExerciseSnapshot, type SnapshotMuscleProfile } from "../../domain/workout-muscle-snapshot"
 import { collectSessionChanges } from "../../domain/workout-session-changes"
 import {
@@ -3037,10 +3038,11 @@ function buildPreviousSetPerformanceMap(
 
 /**
  * How far back a carried-over starting weight may come from. The same window the
- * AI assistant reads history over, so the two never disagree about what counts
- * as recent — and old enough numbers simply stop being offered.
+ * AI assistant reads history over and the exercise pool calls recent, so none of
+ * them disagree about what counts as recent — and old enough numbers simply stop
+ * being offered.
  */
-const SEED_PERFORMANCE_LOOKBACK_DAYS = 60
+const SEED_PERFORMANCE_LOOKBACK_DAYS = RECENT_PERFORMANCE_WINDOW_DAYS
 
 /**
  * The trainee's last load for these exercises from anywhere in their recent

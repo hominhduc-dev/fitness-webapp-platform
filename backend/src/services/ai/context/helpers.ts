@@ -10,6 +10,8 @@ export type ContextPrismaClient = NonNullable<typeof prisma>
 export type SnapshotSet = {
   actualReps?: number | null
   completed?: boolean | null
+  /** Carried so the AI context can apply the same set policy as the UI analytics. */
+  intensityTag?: string | null
   rir?: number | null
   setNumber?: number | null
   targetReps?: number | null
@@ -131,6 +133,7 @@ function parseSnapshotSet(value: unknown): SnapshotSet | null {
   return {
     actualReps: toNumber(value.actualReps),
     completed: typeof value.completed === "boolean" ? value.completed : undefined,
+    intensityTag: typeof value.intensityTag === "string" ? value.intensityTag : undefined,
     rir: toNumber(value.rir),
     setNumber: toNumber(value.setNumber),
     targetReps: toNumber(value.targetReps),
