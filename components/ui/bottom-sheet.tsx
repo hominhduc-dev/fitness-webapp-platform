@@ -68,8 +68,13 @@ function useSheetSideEffects(onClose: () => void) {
     openSheets.push(token)
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) {
-        onClose()
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        openSheets.at(-1) === token
+      ) {
+        closeRef.current()
+        event.preventDefault()
       }
     }
 
