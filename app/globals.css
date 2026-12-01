@@ -1787,4 +1787,8 @@ aside.glass-surface::after {
   body:has([data-chat-page]) .mobile-liquid-glass-root {
     display: none;
   }
+
+  [data-chat-page]:has(:is(input, textarea, [contenteditable="true"]):focus) {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
 }

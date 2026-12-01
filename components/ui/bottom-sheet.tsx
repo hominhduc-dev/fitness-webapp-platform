@@ -68,11 +68,9 @@ function useSheetSideEffects(onClose: () => void) {
     openSheets.push(token)
 
     const onKeyDown = (event: KeyboardEvent) => {
-      // `defaultPrevented` keeps interop with layers that handle Escape
-      // themselves, Radix dialogs among them.
-      if (event.key !== "Escape" || event.defaultPrevented) return
-      if (openSheets[openSheets.length - 1] !== token) return
-      closeRef.current()
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        onClose()
+      }
     }
 
     document.addEventListener("keydown", onKeyDown)

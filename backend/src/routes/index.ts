@@ -2,6 +2,7 @@ import { Router } from "express"
 
 import { aiRouter } from "./ai.route"
 import { agentRouter } from "./agent.route"
+import { mcpRouter } from "./mcp.route"
 import { adminRouter } from "./admin.route"
 import { authRouter } from "./auth.route"
 import { coachRouter } from "./coach.route"
@@ -32,6 +33,7 @@ apiRouter.use("/integrations", integrationsRouter)
 apiRouter.use("/auth", authRouter)
 apiRouter.use("/ai", aiRouter)
 apiRouter.use("/agent", agentRouter)
+apiRouter.use("/mcp", mcpRouter)
 apiRouter.use("/admin", adminRouter)
 apiRouter.use("/coach", coachRouter)
 apiRouter.use("/dashboard", dashboardRouter)
