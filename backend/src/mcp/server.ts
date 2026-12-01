@@ -12,7 +12,7 @@ const MAX_OUTPUT_CHARS = 12_000
  * Decides which registry tools an external MCP client may see and call.
  * Draft tools need a running AgentRun (approvals are keyed by runId), so they cannot work here yet.
  */
-export function isExposedOverMcp(definition: AIToolDefinition): boolean {
+export function isExposedOverMcp(_definition: AIToolDefinition): boolean {
   // TODO(human)
   return false
 }
