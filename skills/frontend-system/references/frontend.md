@@ -218,6 +218,8 @@ Không có global Redux/Zustand store. Không thêm global store nếu state ch�
   cùng `BottomSheetHeader/Body/Footer`. Primitive lo sẵn dvh sizing, safe-area đáy, Escape và scroll lock —
   không hand-roll `fixed inset-0` mới. Variant `floating` (overlay ôm inset) và `flush` (sheet chạm mép đáy);
   variant set `--sheet-safe-bottom` nên không call site nào lặp lại `env(safe-area-inset-bottom)`.
+  Sheet lồng sheet được hỗ trợ: scroll lock đếm tham chiếu, còn Escape chỉ đóng sheet trên cùng
+  (stack `openSheets` theo thứ tự mount, bỏ qua khi `event.defaultPrevented` để interop với Radix).
   Cần focus trap thì dùng `ui/dialog` (Radix) thay vì mở rộng primitive này.
 - Dùng `data-slot` cho styling/test ổn định.
 - Dùng `cn()` từ `lib/utils.ts` cho conditional classes.
