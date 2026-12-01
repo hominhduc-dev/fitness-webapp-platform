@@ -1778,9 +1778,13 @@ aside.glass-surface::after {
   .driver-popover .driver-popover-footer button { min-height: 2.5rem; padding: 0.5rem 0.75rem; }
 }
 
-/* Give typing space to the composer in both AI chat tabs on mobile. */
+/* The AI Coach screen owns the whole viewport on mobile.
+   The floating nav used to stay up and only get out of the way while the
+   composer had focus, which left it sitting on the Agent tab's controls the
+   rest of the time. The screen has its own back arrow, so nothing is lost by
+   hiding the nav for as long as the screen is open. */
 @media (width < 48rem) {
-  body:has([data-chat-page] :is(input, textarea, [contenteditable="true"]):focus) .mobile-liquid-glass-root {
+  body:has([data-chat-page]) .mobile-liquid-glass-root {
     display: none;
   }
 

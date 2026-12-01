@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, type ReactNode } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 
 import { useBodyScrollLock } from "@/components/ui/use-body-scroll-lock"
 import { cn } from "@/lib/utils"
@@ -23,6 +23,9 @@ import { cn } from "@/lib/utils"
  * `BottomSheetBody` / `BottomSheetFooter` pad themselves from it. That is why
  * the inset never has to be repeated — or doubled — per sheet.
  *
+ * Escape closes the sheet on top only, so a sheet opened from inside another
+ * does not take the stack down with it (see `openSheets`).
+ *
  * Not included: a focus trap. Sheets that need one should use `ui/dialog`
  * (Radix) rather than growing this.
  */
@@ -41,8 +44,29 @@ const VARIANT_PANEL = {
   flush: "rounded-t-2xl [--sheet-safe-bottom:env(safe-area-inset-bottom)] sm:rounded-2xl sm:[--sheet-safe-bottom:0px]",
 } as const
 
+/**
+ * Every open sheet, in the order they were mounted — so Escape can close the one
+ * on top and leave the rest alone.
+ *
+ * Without this, nested sheets each answered the same keypress: a sheet opened
+ * from inside another (exercise stats over a session's detail sheet) took the
+ * whole stack down with it. Membership is a token minted per mount rather than
+ * the `onClose` callback, because call sites pass inline arrows — keying on those
+ * would reshuffle the order on every re-render of a parent.
+ */
+const openSheets: object[] = []
+
 function useSheetSideEffects(onClose: () => void) {
+  const closeRef = useRef(onClose)
+
   useEffect(() => {
+    closeRef.current = onClose
+  }, [onClose])
+
+  useEffect(() => {
+    const token = {}
+    openSheets.push(token)
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) {
         onClose()
@@ -50,8 +74,13 @@ function useSheetSideEffects(onClose: () => void) {
     }
 
     document.addEventListener("keydown", onKeyDown)
-    return () => document.removeEventListener("keydown", onKeyDown)
-  }, [onClose])
+    return () => {
+      document.removeEventListener("keydown", onKeyDown)
+      const index = openSheets.lastIndexOf(token)
+      if (index !== -1) openSheets.splice(index, 1)
+    }
+    // Mount-only: the stack has to follow mount order, not render order.
+  }, [])
 
   useBodyScrollLock()
 }
