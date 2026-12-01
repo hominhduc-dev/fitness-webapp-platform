@@ -28,6 +28,7 @@ import { randomUUID } from "node:crypto"
 
 import { AuthServiceError, invalidateProfileContextCache, type SerializedProfile } from "../auth.service"
 import { claimGeneration } from "../ai/acceptance"
+import { notificationCutoff } from "../notifications/notification-retention"
 import { ConflictError } from "../errors"
 import { MEAL_WITH_FOOD_INCLUDE, serializeMealRecord } from "../meal-log.service"
 import {
@@ -78,6 +79,7 @@ import {
 } from "../../domain/muscle-profile"
 import type { MovementPatternValue } from "../../domain/movement-pattern"
 import { findDuplicateExercise } from "../../domain/exercise-name"
+import { RECENT_PERFORMANCE_WINDOW_DAYS } from "../../domain/performance-window"
 import { enrichExerciseSnapshot, type SnapshotMuscleProfile } from "../../domain/workout-muscle-snapshot"
 import { collectSessionChanges } from "../../domain/workout-session-changes"
 import {
@@ -3037,10 +3039,11 @@ function buildPreviousSetPerformanceMap(
 
 /**
  * How far back a carried-over starting weight may come from. The same window the
- * AI assistant reads history over, so the two never disagree about what counts
- * as recent — and old enough numbers simply stop being offered.
+ * AI assistant reads history over and the exercise pool calls recent, so none of
+ * them disagree about what counts as recent — and old enough numbers simply stop
+ * being offered.
  */
-const SEED_PERFORMANCE_LOOKBACK_DAYS = 60
+const SEED_PERFORMANCE_LOOKBACK_DAYS = RECENT_PERFORMANCE_WINDOW_DAYS
 
 /**
  * The trainee's last load for these exercises from anywhere in their recent
@@ -9208,11 +9211,13 @@ async function getCoachDashboard(profile: SerializedProfile) {
 async function listNotificationsForUser(profile: SerializedProfile, options?: { limit?: number }) {
   const db = ensurePrisma()
   const take = Math.min(Math.max(options?.limit ?? 20, 1), 50)
+  const createdAt = { gt: notificationCutoff() }
   const notifications = await db.notification.findMany({
     // Newest first, as the notification bell shows them; unread state is per row.
     orderBy: [{ createdAt: "desc" }],
     take,
     where: {
+      createdAt,
       status: {
         not: NotificationStatus.cancelled,
       },
@@ -9221,6 +9226,7 @@ async function listNotificationsForUser(profile: SerializedProfile, options?: { 
   })
   const unreadCount = await db.notification.count({
     where: {
+      createdAt,
       readAt: null,
       status: {
         not: NotificationStatus.cancelled,

@@ -14,6 +14,7 @@ import {
 import { useState } from "react"
 
 import { ExerciseThumbnail } from "@/components/exercises/exercise-thumbnail"
+import { ExerciseStatsButton } from "@/components/progress/exercise-pool"
 import { useLocale } from "@/components/providers/locale-provider"
 import { ExerciseAnimation } from "@/components/workout/exercise-animation"
 import {
@@ -218,17 +219,19 @@ export function SessionExerciseView({
           </div>
         </div>
 
-        {/* Pinned to the first line of the name: a two-line name never pushes it down. */}
-        <a
-          href={`https://www.google.com/search?q=${encodeURIComponent(`${exercise.exercise.name} exercise`)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={messages.workoutPage.searchExercise}
-          title={messages.workoutPage.searchExercise}
-          className="-mr-2 -mt-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground pointer-coarse:size-11"
-        >
-          <Search className="h-5 w-5" />
-        </a>
+        <div className="-mr-2 -mt-1 flex shrink-0 items-center gap-1">
+          <ExerciseStatsButton variationId={exercise.variation.id} name={exerciseLabel} unit={weightUnit} className="text-muted-foreground" />
+          <a
+            href={`https://www.google.com/search?q=${encodeURIComponent(`${exercise.exercise.name} exercise`)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={messages.workoutPage.searchExercise}
+            title={messages.workoutPage.searchExercise}
+            className="flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Search aria-hidden="true" className="size-5" />
+          </a>
+        </div>
       </div>
 
       {/* Exercise note */}
@@ -347,14 +350,16 @@ export function SessionExerciseView({
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={() => onAddSet(exercise.id)}
-          className="flex w-full items-center justify-center gap-1.5 border-t border-border px-4 py-3.5 text-sm font-semibold text-primary transition-colors hover:bg-muted/60"
-        >
-          <Plus className="h-4 w-4" />
-          {messages.workoutPage.addSet}
-        </button>
+        <div className="p-2">
+          <button
+            type="button"
+            onClick={() => onAddSet(exercise.id)}
+            className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-primary/40 px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-muted/60"
+          >
+            <Plus aria-hidden="true" className="h-4 w-4" />
+            {messages.workoutPage.addSet}
+          </button>
+        </div>
       </div>
     </div>
   )

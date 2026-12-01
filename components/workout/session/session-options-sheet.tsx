@@ -1,6 +1,6 @@
 "use client"
 
-import { Check, FileText, Plus, Repeat, SkipForward, Trash2, X, type LucideIcon } from "lucide-react"
+import { FileText, Plus, Repeat, Trash2, X, type LucideIcon } from "lucide-react"
 import { useId, type ReactNode } from "react"
 
 import { SingleChoice } from "@/components/ai/choice-controls"
@@ -53,19 +53,14 @@ interface SessionOptionsSheetProps {
   onClose: () => void
   hasExercise: boolean
   hasNote: boolean
-  canSkip: boolean
-  completedSets: number
-  totalSets: number
   defaultRest: DefaultRestSeconds
   onDefaultRestChange: (seconds: DefaultRestSeconds) => void
   layout: SessionLayout
   onLayoutChange: (layout: SessionLayout) => void
   onSwap: () => void
   onNote: () => void
-  onSkip: () => void
   onRemoveExercise: () => void
   onAddExercise: () => void
-  onFinishEarly: () => void
   onCancelWorkout: () => void
 }
 
@@ -78,19 +73,14 @@ export function SessionOptionsSheet({
   onClose,
   hasExercise,
   hasNote,
-  canSkip,
-  completedSets,
-  totalSets,
   defaultRest,
   onDefaultRestChange,
   layout,
   onLayoutChange,
   onSwap,
   onNote,
-  onSkip,
   onRemoveExercise,
   onAddExercise,
-  onFinishEarly,
   onCancelWorkout,
 }: SessionOptionsSheetProps) {
   const { messages } = useLocale()
@@ -110,7 +100,6 @@ export function SessionOptionsSheet({
           <SheetSection title={copy.optionsCurrentExercise} first>
             <SheetAction icon={Repeat} label={copy.swapExercise} hint={copy.swapExerciseHint} onClick={run(onSwap)} />
             <SheetAction icon={FileText} label={hasNote ? copy.editNote : copy.addNote} onClick={run(onNote)} />
-            {canSkip ? <SheetAction icon={SkipForward} label={copy.skipExercise} onClick={run(onSkip)} /> : null}
             <SheetAction icon={Trash2} label={copy.removeExerciseFromSession} destructive onClick={run(onRemoveExercise)} />
           </SheetSection>
         ) : null}
@@ -150,12 +139,6 @@ export function SessionOptionsSheet({
 
         <SheetSection title={copy.optionsSession}>
           <SheetAction icon={Plus} label={copy.addExercise} onClick={run(onAddExercise)} />
-          <SheetAction
-            icon={Check}
-            label={copy.finishEarly}
-            hint={copy.finishEarlyHint(completedSets, totalSets)}
-            onClick={run(onFinishEarly)}
-          />
           <SheetAction icon={X} label={copy.cancelWorkout} destructive onClick={run(onCancelWorkout)} />
         </SheetSection>
       </BottomSheetBody>

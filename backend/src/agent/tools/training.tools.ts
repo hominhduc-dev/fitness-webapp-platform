@@ -5,6 +5,7 @@ import type { SerializedProfile } from "../../services/auth.service"
 import { getTrainingRecommendationForTrainee } from "../../services/training-recommendation.service"
 import { getVolumeRecoveryForTrainee } from "../../services/volume-recovery/volume-recovery.service"
 import { ensureContextPrisma, parseExerciseSnapshot } from "../../services/ai/context/helpers"
+import { RECENT_PERFORMANCE_WINDOW_DAYS } from "../../domain/performance-window"
 import { buildProgressionContext } from "../../services/ai/context/progression-context"
 import { buildNutritionContext } from "../../services/ai/context/nutrition-context"
 
@@ -70,7 +71,7 @@ export async function executeTrainingReadTool(profile: SerializedProfile, call: 
       break
     }
     case "get_progression_summary":
-      data = { scope: "60 days; up to 80 logs, 6 exercise labels; not plateau diagnosis", summary: (await buildProgressionContext(ensureContextPrisma(), profile, now))?.content ?? null }
+      data = { scope: `${RECENT_PERFORMANCE_WINDOW_DAYS} days; up to 80 logs, 6 exercise labels; not plateau diagnosis`, summary: (await buildProgressionContext(ensureContextPrisma(), profile, now))?.content ?? null }
       break
     case "get_nutrition_summary":
       data = { summary: (await buildNutritionContext(ensureContextPrisma(), profile, now))?.content ?? null }

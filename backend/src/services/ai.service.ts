@@ -30,6 +30,7 @@ import { buildAIChatSystemPrompt, DRAFT_CREATED_REPLY, NEUTRAL_FALLBACK_REPLY } 
 import type { ChatMessage } from "./ai/context/types"
 import { buildDailyWorkoutPrompt } from "./ai/prompts/daily-workout"
 import { buildExerciseCatalogIndex } from "./ai/prompts/shared"
+import { groundGeneratedWeights } from "./exercise-pool.service"
 import { buildProgramPrompt } from "./ai/prompts/workout-program"
 import { normalizeTrainingGoal } from "../domain/training-goal-policy"
 import { AppError, AuthServiceError, TooManyRequestsError } from "./errors"
@@ -357,20 +358,47 @@ async function generateWorkoutProgramForSubject(
       }
     })
 
+    // Load is the one field the model does not get the final say on: it is
+    // re-derived from this trainee's own history, and emptied where that history
+    // cannot support a number (EP-014). The model still owns the exercises, the
+    // sets and the reps.
+    const cells = mappedWorkouts.flatMap((workout, workoutIndex) =>
+      workout.exercises.map((exercise, exerciseIndex) => ({ exercise, exerciseIndex, workoutIndex })))
+    const grounded = await groundGeneratedWeights(subject.id, cells.map(({ exercise }) => ({
+      reps: exercise.reps,
+      rir: exercise.rir,
+      variationId: exercise.variationId,
+      weight: exercise.weight,
+    })))
+    const groundedByCell = new Map(cells.map((cell, index) =>
+      [`${cell.workoutIndex}:${cell.exerciseIndex}`, grounded[index]]))
+    const groundedWorkouts = mappedWorkouts.map((workout, workoutIndex) => ({
+      ...workout,
+      exercises: workout.exercises.map((exercise, exerciseIndex) => ({
+        ...exercise,
+        weight: groundedByCell.get(`${workoutIndex}:${exerciseIndex}`)?.weight ?? undefined,
+      })),
+    }))
+
+    const mappedProgram = {
+      name: aiOutput.name,
+      description: aiOutput.description,
+      difficulty: mapDifficulty(input.experienceLevel),
+      duration: input.durationWeeks,
+      workoutsPerWeek: input.daysPerWeek,
+      workouts: groundedWorkouts,
+    }
+
     await db.aIGeneration.update({
       where: { id: generation.id },
       data: {
         status: AIGenerationStatus.completed,
         output: {
           raw: aiOutput,
-          mapped: {
-            name: aiOutput.name,
-            description: aiOutput.description,
-            difficulty: mapDifficulty(input.experienceLevel),
-            duration: input.durationWeeks,
-            workoutsPerWeek: input.daysPerWeek,
-            workouts: mappedWorkouts,
-          },
+          mapped: mappedProgram,
+          // Kept beside the plan, not inside it: provenance for every weight the
+          // trainee will see, without a column of its own (EP-017).
+          weightGrounding: grounded,
         } as unknown as Prisma.InputJsonValue,
         tokenUsage: response.tokenUsage,
       },
@@ -378,14 +406,7 @@ async function generateWorkoutProgramForSubject(
 
     return {
       generationId: generation.id,
-      program: {
-        name: aiOutput.name,
-        description: aiOutput.description,
-        difficulty: mapDifficulty(input.experienceLevel),
-        duration: input.durationWeeks,
-        workoutsPerWeek: input.daysPerWeek,
-        workouts: mappedWorkouts,
-      },
+      program: mappedProgram,
     }
   } catch (error) {
     await db.aIGeneration.update({
@@ -731,6 +752,15 @@ async function generateDailyWorkout(profile: SerializedProfile, input: GenerateD
       variationId: catalog.resolve(exercise.variationRef, String(raw.kind)),
     }))
 
+    // Same rule as a generated program: the load comes from this trainee's history,
+    // not from the model (EP-013, EP-014).
+    const grounded = await groundGeneratedWeights(profile.id, mappedExercises.map((exercise) => ({
+      reps: exercise.reps,
+      rir: exercise.rir,
+      variationId: exercise.variationId,
+      weight: exercise.weight,
+    })))
+
     const mapped: MappedDailyWorkoutOutput = {
       date: input.date,
       name: getEnglishWorkoutName(raw.kind),
@@ -739,14 +769,17 @@ async function generateDailyWorkout(profile: SerializedProfile, input: GenerateD
       kind: toWorkoutKind(raw.kind),
       duration: input.sessionDuration,
       warmup: raw.warmup,
-      exercises: mappedExercises,
+      exercises: mappedExercises.map((exercise, index) => ({
+        ...exercise,
+        weight: grounded[index]?.weight ?? undefined,
+      })),
     }
     validateWorkoutWorkload([{ duration: input.sessionDuration, exercises: raw.exercises }], input.sessionDuration)
     await db.aIGeneration.update({
       where: { id: generation.id },
       data: {
         status: AIGenerationStatus.completed,
-        output: { mode: "daily", raw, mapped } as unknown as Prisma.InputJsonValue,
+        output: { mode: "daily", raw, mapped, weightGrounding: grounded } as unknown as Prisma.InputJsonValue,
         tokenUsage: response.tokenUsage,
       },
     })

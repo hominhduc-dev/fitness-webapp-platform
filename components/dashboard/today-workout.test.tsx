@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { getMessages } from "@/lib/i18n/messages"
@@ -54,6 +54,27 @@ const recommendation: TrainingRecommendation = {
 afterEach(cleanup)
 
 describe("TodayWorkout", () => {
+  it("opens the displayed workout preview beside the start link", () => {
+    const copy = getMessages("vi")
+    render(<TodayWorkout workout={workout} />)
+
+    expect(screen.getByRole("link", { name: copy.dashboard.startWorkout })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: copy.schedule.previewWorkout }))
+
+    const preview = screen.getByRole("dialog", { name: workout.name })
+    expect(within(preview).getByText("Cable Fly")).toBeInTheDocument()
+  })
+
+  it("links to the displayed workout's program when available", () => {
+    const { rerender } = render(<TodayWorkout workout={{ ...workout, programId: "program-1" }} />)
+    const viewPlan = () => screen.getByRole("link", { name: getMessages("vi").dashboard.viewPlan })
+
+    expect(viewPlan()).toHaveAttribute("href", "/workout/programs/program-1")
+
+    rerender(<TodayWorkout workout={workout} />)
+    expect(viewPlan()).toHaveAttribute("href", "/workout")
+  })
+
   it("shows the coach's plan with today's adjustments folded in", () => {
     state.recommendation = recommendation
     render(<TodayWorkout workout={workout} />)
@@ -66,6 +87,12 @@ describe("TodayWorkout", () => {
     expect(screen.getByText("Giữ nguyên · theo volume ngực")).toBeInTheDocument()
     // An exercise without an adjustment keeps the programmed sets × reps.
     expect(screen.getByText("3×8-10")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: getMessages("vi").schedule.previewWorkout }))
+    const preview = within(screen.getByRole("dialog", { name: workout.name }))
+    expect(preview.getByText("Giữ nguyên · theo volume ngực · -1 set")).toBeInTheDocument()
+    expect(preview.getByRole("cell", { name: "80" })).toBeInTheDocument()
+    expect(preview.getByRole("cell", { name: "10" })).toBeInTheDocument()
   })
 
   it("keeps the programmed plan when the recommendation is for another workout", () => {

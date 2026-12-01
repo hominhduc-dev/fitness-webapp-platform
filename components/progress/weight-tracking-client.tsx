@@ -1,6 +1,7 @@
 "use client"
 
 import type React from "react"
+import { useSearchParams } from "next/navigation"
 import { startTransition, useMemo, useState } from "react"
 import {
   CartesianGrid,
@@ -15,6 +16,7 @@ import { Loader2, Minus, Plus, TrendingDown, TrendingUp } from "lucide-react"
 
 import { useAuth } from "@/components/providers/auth-provider"
 import { useLocale } from "@/components/providers/locale-provider"
+import { BottomSheet, BottomSheetBody, BottomSheetHeader } from "@/components/ui/bottom-sheet"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
@@ -429,6 +431,7 @@ function LiftTooltip({ active, payload, label, unit = "kg" }: LiftTooltipProps) 
 export function WeightTrackingClient() {
   const { isLoading: authLoading, profile, session } = useAuth()
   const { locale, messages } = useLocale()
+  const showLogSheet = useSearchParams().get("log") === "1"
   const localeCode = locale === "vi" ? "vi-VN" : "en-US"
   const weightUnit = profile?.preferredWeightUnit === "lbs" ? "lbs" : "kg"
   const heightCm = profile?.heightCm ?? undefined
@@ -490,6 +493,16 @@ export function WeightTrackingClient() {
     [localeCode],
   )
 
+  function closeLogSheet() {
+    const url = new URL(window.location.href)
+    if (url.pathname === "/trackweight" && url.searchParams.get("log") === "1") {
+      url.searchParams.delete("log")
+      window.history.replaceState(null, "", url)
+    }
+    setInputValue("")
+    setError(null)
+  }
+
   async function handleSaveEntry() {
     if (!session?.access_token) return
     const parsedValue = Number(inputValue)
@@ -510,6 +523,7 @@ export function WeightTrackingClient() {
       startTransition(() => {
         setInputValue("")
       })
+      if (showLogSheet) closeLogSheet()
       setInfoMessage(messages.progressPage.saveSuccess)
     } catch (err) {
       setError(err instanceof Error ? err.message : messages.progressPage.genericSaveError)
@@ -546,6 +560,40 @@ export function WeightTrackingClient() {
 
   // Only show chart points that have data (or all, Recharts handles nulls)
   const hasChartData = chartPoints.some((p) => p.value !== null)
+
+  const weightEntryControls = (
+    <div className="flex items-center gap-2 sm:gap-3">
+      <div className="relative flex-1">
+        <Input
+          aria-label={messages.progressPage.logTitle}
+          value={inputValue}
+          onChange={(e) => setInputValue(e.target.value)}
+          inputMode="decimal"
+          type="number"
+          step="0.1"
+          min="0"
+          placeholder={messages.progressPage.entryPlaceholder}
+          className="h-11 rounded-lg border-input bg-background pr-12 text-center font-mono text-xl font-semibold tnum shadow-none placeholder:text-muted-foreground/40 focus-visible:ring-primary sm:h-14 sm:pr-14 sm:text-2xl"
+        />
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-sm text-muted-foreground sm:right-4">
+          {weightUnit}
+        </span>
+      </div>
+      <Button
+        type="button"
+        onClick={() => void handleSaveEntry()}
+        disabled={isSaving}
+        className="h-11 min-w-[7.75rem] shrink-0 gap-1.5 rounded-lg px-3 font-medium shadow-none sm:h-14 sm:min-w-[9rem] sm:gap-2"
+      >
+        {isSaving ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <Plus className="h-4 w-4" aria-hidden="true" />
+        )}
+        {isSaving ? messages.progressPage.savingEntry : messages.progressPage.saveEntry}
+      </Button>
+    </div>
+  )
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 pb-4 pt-page md:px-6 md:pb-6">
@@ -684,42 +732,29 @@ export function WeightTrackingClient() {
           )}
         </section>
 
-        {/* ---- Log weight input ---- */}
-        <section className="rounded-lg border border-border bg-card p-3.5 sm:p-5">
-          <span className="label-micro mb-2 block sm:mb-4">{messages.progressPage.logTitle}</span>
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="relative flex-1">
-              <Input
-                aria-label={messages.progressPage.logTitle}
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                inputMode="decimal"
-                type="number"
-                step="0.1"
-                min="0"
-                placeholder={messages.progressPage.entryPlaceholder}
-                className="h-11 rounded-lg border-input bg-background pr-12 text-center font-mono text-xl font-semibold tnum shadow-none placeholder:text-muted-foreground/40 focus-visible:ring-primary sm:h-14 sm:pr-14 sm:text-2xl"
-              />
-              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-sm text-muted-foreground sm:right-4">
-                {weightUnit}
-              </span>
-            </div>
-            <Button
-              type="button"
-              onClick={() => void handleSaveEntry()}
-              disabled={isSaving}
-              className="h-11 min-w-[7.75rem] shrink-0 gap-1.5 rounded-lg px-3 font-medium shadow-none sm:h-14 sm:min-w-[9rem] sm:gap-2"
-            >
-              {isSaving ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Plus className="h-4 w-4" aria-hidden="true" />
-              )}
-              {isSaving ? messages.progressPage.savingEntry : messages.progressPage.saveEntry}
-            </Button>
-          </div>
-        </section>
-
+        {showLogSheet ? (
+          <BottomSheet
+            ariaLabel={messages.progressPage.logTitle}
+            className="mobile-sheet-rise"
+            onClose={closeLogSheet}
+            overlayClassName="mobile-sheet-overlay z-[70]"
+            variant="flush"
+          >
+            <BottomSheetHeader className="items-center">
+              <h2 className="font-semibold">{messages.progressPage.logTitle}</h2>
+              <Button type="button" variant="ghost" onClick={closeLogSheet}>{messages.common.cancel}</Button>
+            </BottomSheetHeader>
+            <BottomSheetBody>
+              {weightEntryControls}
+              {error ? <p role="alert" className="mt-3 text-sm text-destructive-text">{error}</p> : null}
+            </BottomSheetBody>
+          </BottomSheet>
+        ) : (
+          <section className="rounded-lg border border-border bg-card p-3.5 sm:p-5">
+            <span className="label-micro mb-2 block sm:mb-4">{messages.progressPage.logTitle}</span>
+            {weightEntryControls}
+          </section>
+        )}
         {/* ---- Summary metric cards ---- */}
         <section className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
           {/* Current weight */}

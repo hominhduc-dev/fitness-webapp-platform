@@ -3,10 +3,12 @@
 import Link from "next/link"
 import type { ActiveWorkoutSession } from "@/lib/workout/session-storage"
 import { useActiveWorkoutSessionList } from "@/lib/workout/use-active-workout-sessions"
-import { ChevronRight, Clock, Dumbbell, Layers, Minus, Moon, Play, TrendingDown, TrendingUp } from "lucide-react"
+import { ChevronRight, Clock, Dumbbell, Eye, Layers, Minus, Moon, Play, TrendingDown, TrendingUp } from "lucide-react"
 
 import { useLocale } from "@/components/providers/locale-provider"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { WorkoutPlanPreview } from "@/components/workout/workout-log-review"
 import { WorkoutSessionLink } from "@/components/workout/workout-session-link"
 import { formatExerciseVariationLabel } from "@/lib/exercise-display"
 import type { TrainingRecommendation } from "@/lib/fitness/types"
@@ -63,7 +65,10 @@ export function TodayWorkout({ activeSessions, workout: scheduledWorkout, comple
   const header = (
     <div className="flex items-center justify-between gap-3">
       <h2 className="text-base font-semibold text-foreground">{copy.todaysWorkout}</h2>
-      <Link href="/workout" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+      <Link
+        href={workout?.programId ? `/workout/programs/${workout.programId}` : "/workout"}
+        className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+      >
         {copy.viewPlan}
         <ChevronRight className="size-4" aria-hidden="true" />
       </Link>
@@ -104,9 +109,20 @@ export function TodayWorkout({ activeSessions, workout: scheduledWorkout, comple
       exercise.workoutExerciseId && exercise.action !== "establish_baseline" ? [[exercise.workoutExerciseId, exercise] as const] : [],
     ),
   )
-  // A finished workout shows no adjusted targets, so it has nothing to add on a phone either.
-  const showsAdjustments = !isCompleted && adjustments.size > 0
   const muscleLabels = messages.volumeRecovery.muscleLabels
+  const describeAdjustment = (adjustment: ExerciseRecommendation) => {
+    const muscleLabel = adjustment.muscleSlug
+      ? muscleLabels[adjustment.muscleSlug as keyof typeof muscleLabels] ?? adjustment.muscleSlug
+      : null
+    const reason = adjustment.heldBy === "phase"
+      ? planCopy.heldByPhase
+      : adjustment.heldBy === "day"
+        ? planCopy.heldByDay
+        : muscleLabel && (adjustment.heldBy === "muscle" || adjustment.setDelta !== 0)
+          ? planCopy.heldByMuscle(muscleLabel.toLowerCase())
+          : null
+    return [planCopy.exercise[adjustment.action], reason].filter(Boolean).join(" · ")
+  }
   const phase = recommendation?.intensity.phase ? planCopy.phase[recommendation.intensity.phase] ?? recommendation.intensity.phase : null
 
   return (
@@ -158,24 +174,12 @@ export function TodayWorkout({ activeSessions, workout: scheduledWorkout, comple
         ))}
       </ul>
 
-      {/* Phones keep the card short unless there is an adjusted target to show. */}
-      <ul className={cn("mt-3 min-w-0 space-y-1.5", !showsAdjustments && "hidden md:block")}>
+      <ul className="mt-3 hidden min-w-0 space-y-1.5 md:block">
         {workout.exercises.slice(0, 4).map((exercise) => {
           const adjustment = isCompleted ? undefined : adjustments.get(exercise.id)
           const target = adjustment ? adjustedTarget(adjustment) : null
           const trend = adjustment ? direction(adjustment.action) : null
           const TrendIcon = trend === "up" ? TrendingUp : trend === "down" ? TrendingDown : Minus
-          const muscleLabel = adjustment?.muscleSlug
-            ? muscleLabels[adjustment.muscleSlug as keyof typeof muscleLabels] ?? adjustment.muscleSlug
-            : null
-          // Broadest reason first, matching the order the engine reconciles in.
-          const why = adjustment?.heldBy === "phase"
-            ? planCopy.heldByPhase
-            : adjustment?.heldBy === "day"
-              ? planCopy.heldByDay
-              : adjustment && (adjustment.heldBy === "muscle" || adjustment.setDelta !== 0) && muscleLabel
-                ? planCopy.heldByMuscle(muscleLabel.toLowerCase())
-                : null
 
           return (
             <li key={exercise.id} className="flex min-w-0 items-center justify-between gap-3">
@@ -190,8 +194,7 @@ export function TodayWorkout({ activeSessions, workout: scheduledWorkout, comple
                 </span>
                 {adjustment ? (
                   <span className="block truncate text-xs text-muted-foreground">
-                    {planCopy.exercise[adjustment.action]}
-                    {why ? ` · ${why}` : ""}
+                    {describeAdjustment(adjustment)}
                   </span>
                 ) : null}
               </span>
@@ -235,19 +238,48 @@ export function TodayWorkout({ activeSessions, workout: scheduledWorkout, comple
         ) : null}
       </ul>
 
-      <Button asChild size="lg" className="dashboard-primary-cta mt-3 h-10 w-full gap-2 rounded-xl text-sm lg:mt-auto">
-        {isCompleted ? (
-          <Link href="/schedule" scroll>
-            <Play className="size-4 fill-current" aria-hidden="true" />
-            {messages.schedule.review}
-          </Link>
-        ) : (
-          <WorkoutSessionLink data-workout-resume-id={activeWorkout ? workout.id : undefined} href={`/workout/${workout.id}/start${activeWorkout ? '' : `?logDate=${dateKey}`}`} scroll>
-            <Play className="size-4 fill-current" aria-hidden="true" />
-            {activeWorkout ? messages.schedule.resume : copy.startWorkout}
-          </WorkoutSessionLink>
+      <div className="mt-3 flex flex-wrap items-stretch gap-2 lg:mt-auto">
+        <Button asChild size="lg" className="dashboard-primary-cta min-h-11 flex-1 gap-2 rounded-xl text-sm">
+          {isCompleted ? (
+            <Link href="/schedule" scroll>
+              <Play className="size-4 fill-current" aria-hidden="true" />
+              {messages.schedule.review}
+            </Link>
+          ) : (
+            <WorkoutSessionLink data-workout-resume-id={activeWorkout ? workout.id : undefined} href={`/workout/${workout.id}/start${activeWorkout ? '' : `?logDate=${dateKey}`}`} scroll>
+              <Play className="size-4 fill-current" aria-hidden="true" />
+              {activeWorkout ? messages.schedule.resume : copy.startWorkout}
+            </WorkoutSessionLink>
+          )}
+        </Button>
+        {!isCompleted && (
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button type="button" variant="outline" size="lg" className="min-h-11 gap-2 rounded-xl px-3" aria-label={messages.schedule.previewWorkout}>
+                <Eye aria-hidden="true" className="size-4" />
+                {copy.preview}
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="flex max-h-[calc(100svh-2rem)] min-h-0 flex-col gap-0 overflow-hidden rounded-xl p-0 sm:max-w-2xl">
+              <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 text-left sm:px-6 sm:pr-12">
+                <DialogTitle>{workout.name}</DialogTitle>
+                <DialogDescription>{messages.workoutPage.previewWorkoutDescription(workout.exercises.length, totalSets)}</DialogDescription>
+              </DialogHeader>
+              <WorkoutPlanPreview
+                workout={workout}
+                suggestedRir={plan ? recommendation?.intensity.targetRir : undefined}
+                adjustments={new Map(Array.from(adjustments, ([id, progression]) => [id, {
+                  progression,
+                  summary: [
+                    describeAdjustment(progression),
+                    progression.setDelta !== 0 ? planCopy.setDelta(progression.setDelta) : null,
+                  ].filter(Boolean).join(" · "),
+                }]))}
+              />
+            </DialogContent>
+          </Dialog>
         )}
-      </Button>
+      </div>
     </section>
   )
 }

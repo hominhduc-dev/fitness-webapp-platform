@@ -7,6 +7,7 @@ import { usePathname, useSearchParams } from "next/navigation"
 
 import { useAuth } from "@/components/providers/auth-provider"
 import { useLocale } from "@/components/providers/locale-provider"
+import { ExerciseStatsButton } from "@/components/progress/exercise-pool"
 import { ExportWorkoutDialog } from "@/components/progress/export-workout-dialog"
 import { ProgressOverview } from "@/components/progress/progress-overview"
 import { TrainedAreasCard } from "@/components/progress/trained-areas-card"
@@ -286,6 +287,7 @@ function WorkoutLogModal({
   onClose: () => void
 }) {
   const { locale, messages } = useLocale()
+  const { profile } = useAuth()
   const logQuery = useWorkoutLogDetail(logId)
   const log = logQuery.data ?? null
   const loading = logQuery.isPending
@@ -351,6 +353,9 @@ function WorkoutLogModal({
                   />
                   <span className="text-sm font-medium text-foreground">{ex.exercise.name}</span>
                   <span className="label-micro ml-auto">{ex.exercise.muscleGroup}</span>
+                  {ex.variation.id !== ex.exercise.id && (
+                    <ExerciseStatsButton variationId={ex.variation.id} name={ex.variation.displayName ?? ex.exercise.name} unit={profile?.preferredWeightUnit === "lbs" ? "lbs" : "kg"} />
+                  )}
                 </div>
                 <div className="overflow-x-auto rounded-md border border-border">
                   <table className="w-full text-left">

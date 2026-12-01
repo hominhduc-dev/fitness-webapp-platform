@@ -1,3 +1,4 @@
+import { exercisePoolMessages } from "@/lib/i18n/messages/exercise-pool"
 import type { AppLocale } from "@/lib/i18n/config"
 import { feedbackMessages } from "@/lib/i18n/messages/feedback"
 import { adminMessages } from "@/lib/i18n/messages/admin"
@@ -39,6 +40,7 @@ const enMessages = {
   ...volumeRecoveryMessages.en,
   ...trainingRecommendationMessages.en,
   ...progressMessages.en,
+  ...exercisePoolMessages.en,
   ...mealsMessages.en,
   ...profileMessages.en,
   ...coachMessages.en,
@@ -64,6 +66,7 @@ const viMessages: AppMessages = {
   ...volumeRecoveryMessages.vi,
   ...trainingRecommendationMessages.vi,
   ...progressMessages.vi,
+  ...exercisePoolMessages.vi,
   ...mealsMessages.vi,
   ...profileMessages.vi,
   ...coachMessages.vi,

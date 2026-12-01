@@ -5,6 +5,7 @@ import { useEffect, useState } from "react"
 import { Dumbbell, GripVertical, X } from "lucide-react"
 
 import { AddExerciseModal } from "@/components/exercises/add-exercise-modal"
+import { ExerciseStatsButton } from "@/components/progress/exercise-pool"
 import { RoutineExerciseCard } from "@/components/workout/routine-exercise-card"
 import { SortableExerciseList, moveListItem } from "@/components/workout/sortable-exercise-list"
 import { MuscleMapPair } from "@/components/body/muscle-map-pair"
@@ -22,6 +23,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { useCreateWorkout, useUpdateWorkout } from "@/lib/queries/workouts"
+import { useExercisePool } from "@/lib/queries/exercise-pool"
 import { useCreateExerciseFromPicker, useExerciseAIDraft, useExercises, useUpdateExerciseFromPicker } from "@/lib/queries/exercises"
 import { buildMuscleProfileHighlights } from "@/lib/fitness/muscle-map"
 import { normalizeSetIntensityAssignments, readSetIntensityAssignments, type SetIntensityAssignment } from "@/lib/workout/intensity-tag"
@@ -84,6 +86,8 @@ export type RoutineBuilderDialogProps = {
   savedDraft?: RoutineDraftData
   /** Coach only: the picker offers to create an exercise the library lacks. */
   allowCreateExercise?: boolean
+  /** Selected trainee in the coach program editor. */
+  statsTraineeId?: string
 }
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -226,13 +230,14 @@ export function RoutineBuilderDialog({
   onDraftChange,
   savedDraft,
   allowCreateExercise = false,
+  statsTraineeId,
 }: RoutineBuilderDialogProps) {
   const createExerciseMutation = useCreateExerciseFromPicker()
   const exerciseAIDraft = useExerciseAIDraft()
   const updateExerciseMutation = useUpdateExerciseFromPicker()
   const createWorkoutMutation = useCreateWorkout()
   const updateWorkoutMutation = useUpdateWorkout()
-  const { isLoading: authLoading, session } = useAuth()
+  const { isLoading: authLoading, profile, session } = useAuth()
   const { messages } = useLocale()
   const isEditing = Boolean(workoutToEdit) || Boolean(draftToEdit?.id)
   const isControlled = controlledOpen !== undefined
@@ -247,6 +252,16 @@ export function RoutineBuilderDialog({
   const [name, setName] = useState("")
   const [tag, setTag] = useState<RoutineTag>("push")
   const [exercises, setExercises] = useState<RoutineExerciseDraft[]>([])
+  const isCoach = profile?.role === "coach"
+  const canViewStats = profile?.role === "trainee" || (isCoach && Boolean(statsTraineeId))
+  const exercisePool = useExercisePool(undefined, {
+    enabled: open && exercises.length > 0 && canViewStats,
+    traineeId: isCoach ? statsTraineeId : undefined,
+  })
+  const statsByVariation = new Map(
+    (canViewStats && !exercisePool.isError ? exercisePool.data?.exercises ?? [] : []).map((entry) => [entry.variationId, entry]),
+  )
+  const showStatsAction = canViewStats && (!isCoach || exercisePool.isSuccess)
   // The builder coordinates card expansion so adding a new exercise can fold
   // the previous one and keep the compact editor from becoming a long scroll.
   const [expandedExerciseIds, setExpandedExerciseIds] = useState<ReadonlySet<string>>(() => new Set())
@@ -593,40 +608,53 @@ export function RoutineBuilderDialog({
                     />
                   </div>
                 )}
-                renderItem={(ex, i, dragHandle) => (
-                  <RoutineExerciseCard
-                    dragHandle={dragHandle}
-                    expanded={expandedExerciseIds.has(ex.id)}
-                    onExpandedChange={(expanded) =>
-                      setExpandedExerciseIds((prev) => {
-                        const next = new Set(prev)
-                        if (expanded) next.add(ex.id)
-                        else next.delete(ex.id)
-                        return next
-                      })
-                    }
-                    index={i}
-                    total={exercises.length}
-                    title={ex.displayName}
-                    media={ex.media}
-                    meta={[ex.muscleGroup, ex.equipment].filter(Boolean).join(" · ")}
-                    values={exerciseCardValues(ex)}
-                    messages={messages}
-                    onFieldChange={(field, value) =>
-                      updateExercise(
-                        ex.id,
-                        field === "sets" ? { sets: Number(value) || 0 } : ({ [field]: value } as Partial<RoutineExerciseDraft>),
-                      )
-                    }
-                    onMove={(direction) => moveExercise(i, direction)}
-                    onRemove={() => removeExercise(ex.id)}
-                    onSwap={() => setPickerTarget(ex.id)}
-                    setIntensityTags={ex.setIntensityTags}
-                    onSetIntensityTagsChange={(setIntensityTags) => updateExercise(ex.id, { setIntensityTags })}
-                    backOff={ex.backOff}
-                    onBackOffChange={(backOff) => updateExercise(ex.id, { backOff })}
-                  />
-                )}
+                renderItem={(ex, i, dragHandle) => {
+                  const stats = statsByVariation.get(ex.variationId)
+                  return (
+                    <RoutineExerciseCard
+                      dragHandle={dragHandle}
+                      expanded={expandedExerciseIds.has(ex.id)}
+                      onExpandedChange={(expanded) =>
+                        setExpandedExerciseIds((prev) => {
+                          const next = new Set(prev)
+                          if (expanded) next.add(ex.id)
+                          else next.delete(ex.id)
+                          return next
+                        })
+                      }
+                      index={i}
+                      total={exercises.length}
+                      title={ex.displayName}
+                      media={ex.media}
+                      meta={[ex.muscleGroup, ex.equipment].filter(Boolean).join(" · ")}
+                      values={exerciseCardValues(ex)}
+                      messages={messages}
+                      weightPlaceholder={stats?.historicalMaxWeight != null ? String(stats.historicalMaxWeight) : undefined}
+                      statsAction={showStatsAction && ex.variationId ? (
+                        <ExerciseStatsButton
+                          variationId={ex.variationId}
+                          name={ex.displayName}
+                          unit="kg"
+                          profile={isCoach ? stats ?? null : undefined}
+                          className="mr-1 shrink-0"
+                        />
+                      ) : undefined}
+                      onFieldChange={(field, value) =>
+                        updateExercise(
+                          ex.id,
+                          field === "sets" ? { sets: Number(value) || 0 } : ({ [field]: value } as Partial<RoutineExerciseDraft>),
+                        )
+                      }
+                      onMove={(direction) => moveExercise(i, direction)}
+                      onRemove={() => removeExercise(ex.id)}
+                      onSwap={() => setPickerTarget(ex.id)}
+                      setIntensityTags={ex.setIntensityTags}
+                      onSetIntensityTagsChange={(setIntensityTags) => updateExercise(ex.id, { setIntensityTags })}
+                      backOff={ex.backOff}
+                      onBackOffChange={(backOff) => updateExercise(ex.id, { backOff })}
+                    />
+                  )
+                }}
               />
 
               {/* Add exercise button */}

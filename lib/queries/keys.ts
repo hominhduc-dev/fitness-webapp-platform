@@ -1,4 +1,5 @@
 import type { BodyMetricQueryOptions, ExerciseQueryOptions } from "@/lib/queries/types"
+import type { VariationHistoryPage } from "@/lib/fitness/exercise-pool"
 
 /**
  * Every query key in the app, in one place.
@@ -95,6 +96,15 @@ export const queryKeys = {
 
   progress: {
     all: ["progress"] as const,
+    // The log mutations and offline replay already invalidate this domain.
+    exercisePool: {
+      all: ["progress", "exercise-pool"] as const,
+      list: () => ["progress", "exercise-pool", "list"] as const,
+      traineeList: (traineeId: string) => ["progress", "exercise-pool", "trainee", traineeId] as const,
+      profile: (variationId: string) => ["progress", "exercise-pool", "profile", variationId] as const,
+      history: (variationId: string, { limit, offset }: VariationHistoryPage) =>
+        ["progress", "exercise-pool", "history", variationId, { limit, offset }] as const,
+    },
     analytics: () => ["progress", "analytics"] as const,
     dashboard: (startDate: Date, endDate: Date) =>
       ["progress", "dashboard", startDate.toISOString(), endDate.toISOString()] as const,

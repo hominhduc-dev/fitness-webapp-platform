@@ -51,6 +51,8 @@ export type RoutineExerciseCardProps = {
   onBackOffChange?: (backOff: BackOffTargetDraft) => void
   /** A grip for drag-to-reorder, shown at the start of the header row. */
   dragHandle?: ReactNode
+  statsAction?: ReactNode
+  weightPlaceholder?: string
 }
 
 const fieldInputClass = cn(
@@ -154,10 +156,12 @@ export function RoutineExerciseCard({
   onSetIntensityTagsChange,
   onSwap,
   setIntensityTags,
+  statsAction,
   swapDisabled,
   title,
   total,
   values,
+  weightPlaceholder,
 }: RoutineExerciseCardProps) {
   const t = messages.workoutPage
   const [uncontrolledExpanded, setUncontrolledExpanded] = useState(defaultExpanded)
@@ -227,6 +231,7 @@ export function RoutineExerciseCard({
           className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", expanded && "rotate-180")}
         />
       </button>
+      {statsAction}
       </div>
 
       {expanded ? (
@@ -260,6 +265,7 @@ export function RoutineExerciseCard({
             <PrescriptionField
               label="kg"
               value={values.weight}
+              placeholder={weightPlaceholder}
               allowDecimals
               disabled={disabled}
               onChange={(value) => onFieldChange("weight", value)}

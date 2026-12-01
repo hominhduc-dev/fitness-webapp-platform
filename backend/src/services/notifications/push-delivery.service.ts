@@ -1,3 +1,4 @@
+import { notificationCutoff } from "./notification-retention"
 import { NotificationType, PushDeliveryStatus, type Notification, type Prisma } from "@prisma/client"
 
 import { logger } from "../../lib/logger"
@@ -129,7 +130,7 @@ async function deliverOne(delivery: Awaited<ReturnType<typeof findDueDeliveries>
 
   const attemptCount = delivery.attemptCount + 1
   const unreadCount = await db.notification.count({
-    where: { readAt: null, status: "sent", userId: delivery.notification.userId },
+    where: { createdAt: { gt: notificationCutoff(now) }, readAt: null, status: "sent", userId: delivery.notification.userId },
   })
   const locale: PushLocale = delivery.subscription.locale === "vi" ? "vi" : "en"
   const copy = localizedNotificationCopy(delivery.notification, locale, now)

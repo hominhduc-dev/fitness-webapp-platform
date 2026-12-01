@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { SerializedProfile } from "./auth.service"
 
 const { db, provider } = vi.hoisted(() => ({
-  db: { aIGeneration: { count: vi.fn(), create: vi.fn(), update: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() }, exercise: { findMany: vi.fn() }, workoutLog: { findMany: vi.fn(), count: vi.fn() }, food: { findMany: vi.fn() }, meal: { findMany: vi.fn() } },
+  db: { aIGeneration: { count: vi.fn(), create: vi.fn(), update: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() }, exercise: { findMany: vi.fn() }, variation: { findMany: vi.fn() }, workoutLog: { findMany: vi.fn(), count: vi.fn() }, food: { findMany: vi.fn() }, meal: { findMany: vi.fn() } },
   provider: { generateStructuredJSON: vi.fn() },
 }))
 vi.mock("../lib/prisma", () => ({ prisma: db, retryTransaction: (fn: () => unknown) => fn() }))
@@ -34,6 +34,8 @@ describe("AI generation runtime contracts", () => {
     db.meal.findMany.mockResolvedValue([])
     db.exercise.findMany.mockResolvedValue([{ id, name: "Squat", muscleGroup: "Legs", createdById: null, variations: [{ id: wrongId, name: "Barbell", equipment: "Barbell" }, { id, name: "Default", equipment: "Bodyweight" }] }])
     db.food.findMany.mockResolvedValue([rice])
+    // Read when the generated loads are grounded against the trainee's history.
+    db.variation.findMany.mockResolvedValue([{ id, equipment: "Bodyweight", loadIncrementKg: null }])
   })
   it("maps exact IDs and excludes unreachable variations from the prompt", async () => {
     provider.generateStructuredJSON.mockResolvedValue({ data: program(), tokenUsage: 100 })
@@ -44,6 +46,41 @@ describe("AI generation runtime contracts", () => {
     expect(prompt).not.toContain(id)
     expect(prompt).not.toContain(wrongId)
   })
+  it("EP-014: replaces a generated load the trainee's history does not support", async () => {
+    // A barbell exercise with real history: 60 kg x 10 at 2 RIR estimates an 84 kg single.
+    db.variation.findMany.mockResolvedValue([{ id, equipment: "Barbell", loadIncrementKg: null }])
+    db.workoutLog.findMany.mockResolvedValue([{
+      exerciseSnapshot: [{
+        exercise: { id: "exercise-squat", name: "Squat" },
+        sets: [{ actualReps: 10, completed: true, rir: 2, setNumber: 1, weight: 60 }],
+        variation: { id, isDefault: true, name: "Default" },
+      }],
+      programId: null,
+      startedAt: new Date(),
+      workoutSnapshot: { name: "Day 1" },
+    }])
+    const data = structuredClone(program())
+    Object.assign(data.workouts[0].exercises[0], { weight: 200 })
+    provider.generateStructuredJSON.mockResolvedValue({ data, tokenUsage: 100 })
+
+    const result = await generateWorkoutProgram(profile, input)
+    const weight = result.program.workouts[0].exercises[0].weight as number
+
+    expect(weight).toBeLessThan(200)
+    expect(weight).toBeGreaterThan(0)
+  })
+
+  it("EP-014: clears a generated load when there is no history to justify it", async () => {
+    db.variation.findMany.mockResolvedValue([{ id, equipment: "Barbell", loadIncrementKg: null }])
+    const data = structuredClone(program())
+    Object.assign(data.workouts[0].exercises[0], { weight: 200 })
+    provider.generateStructuredJSON.mockResolvedValue({ data, tokenUsage: 100 })
+
+    const result = await generateWorkoutProgram(profile, input)
+
+    expect(result.program.workouts[0].exercises[0].weight).toBeUndefined()
+  })
+
   it.each(["missing", "unreachable", "empty", "duplicate-day", "wrong-count", "bad-rir", "bad-weight"])("rejects %s output without silently dropping or substituting", async defect => {
     const data = structuredClone(program())
     if (defect === "missing") Reflect.deleteProperty(data.workouts[0].exercises[0], "variationRef")

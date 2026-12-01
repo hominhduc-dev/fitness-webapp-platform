@@ -7,6 +7,7 @@ import { adminRouter } from "./admin.route"
 import { authRouter } from "./auth.route"
 import { coachRouter } from "./coach.route"
 import { dashboardRouter } from "./dashboard.route"
+import { exercisePoolRouter } from "./exercise-pool.route"
 import { exerciseRouter } from "./exercise.route"
 import { foodRouter } from "./food.route"
 import { feedbackRouter } from "./feedback.route"
@@ -36,6 +37,7 @@ apiRouter.use("/mcp", mcpRouter)
 apiRouter.use("/admin", adminRouter)
 apiRouter.use("/coach", coachRouter)
 apiRouter.use("/dashboard", dashboardRouter)
+apiRouter.use("/exercise-pool", exercisePoolRouter)
 apiRouter.use("/exercises", exerciseRouter)
 apiRouter.use("/foods", foodRouter)
 apiRouter.use("/feedback", feedbackRouter)

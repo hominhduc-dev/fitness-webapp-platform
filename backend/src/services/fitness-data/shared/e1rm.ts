@@ -9,6 +9,8 @@
  * All functions are pure — no I/O, no Prisma, no auth.
  */
 
+import { countsTowardRecords, performedReps, setLoad } from "../../../domain/working-set-policy"
+
 /**
  * Calculate estimated 1-rep max from a single set.
  *
@@ -39,13 +41,18 @@ function calculateE1RM(
 interface SnapshotSetForE1RM {
   actualReps?: number | null
   completed?: boolean
+  intensityTag?: string | null
   rir?: number | null
   targetReps?: number | null
   weight?: number | null
 }
 
 /**
- * Find the highest e1RM across a list of completed sets.
+ * Find the highest e1RM across the sets that may set a record.
+ *
+ * Eligibility comes from `working-set-policy`, so a warm-up can no longer
+ * out-estimate the top set it was warming up for, and the number here always
+ * agrees with the heaviest-set figure shown beside it.
  *
  * @returns The best e1RM along with the underlying weight and reps that
  *          produced it, or `null` when no valid set exists.
@@ -56,16 +63,17 @@ function getBestE1RMFromSets(
   let best: { e1rm: number; reps: number; weight: number } | null = null
 
   for (const set of sets) {
-    if (!set.completed || !set.weight || set.weight <= 0) continue
+    if (!countsTowardRecords(set)) continue
 
-    const reps = set.actualReps ?? set.targetReps ?? 0
-    if (reps <= 0) continue
+    const reps = performedReps(set)
+    const weight = setLoad(set)
+    if (reps == null || weight == null) continue
 
-    const e1rm = calculateE1RM(set.weight, reps, set.rir)
+    const e1rm = calculateE1RM(weight, reps, set.rir)
     if (e1rm == null) continue
 
     if (!best || e1rm > best.e1rm) {
-      best = { e1rm, reps, weight: set.weight }
+      best = { e1rm, reps, weight }
     }
   }
 

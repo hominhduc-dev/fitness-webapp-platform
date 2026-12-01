@@ -56,7 +56,7 @@ import {
 import { markWorkoutCelebration } from "@/lib/workout/celebration"
 import { summarizeWorkoutSession } from "@/lib/workout/share-summary"
 import { restoreWorkoutSessionExercises } from "@/lib/workout/restore-session"
-import { isExerciseDone, nextIncompleteExercise } from "@/lib/workout/exercise-order"
+import { isExerciseDone } from "@/lib/workout/exercise-order"
 import { matchesWorkoutSchedule } from "@/lib/workout/log-date"
 import { primaryNavAction } from "@/lib/workout/session-navigation"
 import { calculateBackoffWeight } from "@/lib/workout/set-targets"
@@ -616,7 +616,6 @@ function WorkoutSession() {
   const shownIndex = Math.min(currentExerciseIndex, Math.max(0, exercises.length - 1))
   const currentExercise = exercises[shownIndex] ?? null
   const navAction = primaryNavAction(exercises, shownIndex)
-  const skipTarget = currentExercise ? nextIncompleteExercise(exercises, shownIndex) : null
 
   // ── Handlers ────────────────────────────────────────────────────────────────
   /** Shows another exercise, from its top: each one is a page of its own. */
@@ -1159,9 +1158,6 @@ function WorkoutSession() {
           onClose={() => setShowOptions(false)}
           hasExercise={Boolean(currentExercise)}
           hasNote={Boolean(currentExercise?.notes?.trim())}
-          canSkip={skipTarget != null}
-          completedSets={completedSets}
-          totalSets={totalSets}
           defaultRest={defaultRest}
           onDefaultRestChange={setDefaultRest}
           layout={sessionLayout}
@@ -1172,14 +1168,10 @@ function WorkoutSession() {
           onNote={() => {
             if (currentExercise) setNoteOpenForId(currentExercise.id)
           }}
-          onSkip={() => {
-            if (skipTarget != null) goToExercise(skipTarget)
-          }}
           onRemoveExercise={() => {
             if (currentExercise) handleRemoveExercise(currentExercise.id)
           }}
           onAddExercise={handleOpenAddExercise}
-          onFinishEarly={handleFinishWorkout}
           onCancelWorkout={handleCancelWorkout}
         />
       ) : null}

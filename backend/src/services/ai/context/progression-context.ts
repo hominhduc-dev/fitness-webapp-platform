@@ -1,3 +1,5 @@
+import { RECENT_PERFORMANCE_WINDOW_DAYS } from "../../../domain/performance-window"
+import { countsTowardRecords, performedReps, setLoad } from "../../../domain/working-set-policy"
 import type { SerializedProfile } from "../../auth.service"
 import {
   addDays,
@@ -22,7 +24,7 @@ export async function buildProgressionContext(
   profile: SerializedProfile,
   now: Date,
 ): Promise<ContextSection | null> {
-  const sixtyDaysAgo = addDays(now, -60)
+  const windowStart = addDays(now, -RECENT_PERFORMANCE_WINDOW_DAYS)
   const logs = await db.workoutLog.findMany({
     orderBy: [{ startedAt: "desc" }, { id: "desc" }],
     select: {
@@ -31,7 +33,7 @@ export async function buildProgressionContext(
     },
     take: 80,
     where: {
-      startedAt: { gte: sixtyDaysAgo, lte: now },
+      startedAt: { gte: windowStart, lte: now },
       completedAt: { not: null, lte: now },
       userId: profile.id,
     },
@@ -45,20 +47,23 @@ export async function buildProgressionContext(
       const entries = byExercise.get(label) ?? []
 
       for (const set of exercise.sets ?? []) {
-        if (set.completed !== true || set.weight == null || set.weight < 0) {
+        // The same eligibility the progress screen uses, so the coach prompt can
+        // no longer quote a number the trainee never saw — warm-ups included.
+        if (!countsTowardRecords(set)) {
           continue
         }
 
-        const reps = set.actualReps ?? 0
-        if (reps <= 0) {
+        const reps = performedReps(set)
+        const weight = setLoad(set)
+        if (reps == null || weight == null) {
           continue
         }
 
         entries.push({
           reps,
           startedAt: log.startedAt,
-          volume: set.weight * reps,
-          weight: set.weight,
+          volume: weight * reps,
+          weight,
         })
       }
 
@@ -88,10 +93,10 @@ export async function buildProgressionContext(
     .slice(0, 6)
 
   if (progressions.length === 0) {
-    return createSection("progression", "EXERCISE PROGRESSION", 82, ["- Chưa đủ set có weight trong 60 ngày gần đây để phân tích progression."])
+    return createSection("progression", "EXERCISE PROGRESSION", 82, [`- Chưa đủ set có weight trong ${RECENT_PERFORMANCE_WINDOW_DAYS} ngày gần đây để phân tích progression.`])
   }
 
-  const lines = ["- Tiến độ bài tập 60 ngày gần đây:"]
+  const lines = [`- Tiến độ bài tập ${RECENT_PERFORMANCE_WINDOW_DAYS} ngày gần đây:`]
 
   for (const item of progressions) {
     const delta = item.last.weight - item.first.weight

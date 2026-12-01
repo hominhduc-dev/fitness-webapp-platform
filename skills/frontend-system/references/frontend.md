@@ -183,6 +183,7 @@ Không có global Redux/Zustand store. Không thêm global store nếu state ch�
 - Seed nhiều query cùng lúc: server page lấy dữ liệu song song (`Promise.all`, seed lỗi → `undefined`) rồi truyền qua props. Client component cha gọi hook với `initialData` trước khi render con; nếu cha không cần tự fetch thì dùng `enabled: false` (observer chỉ gieo seed). TanStack vẫn áp `initialData` cho query đã được observer khác tạo mà chưa có data.
 - Component nằm ngoài Suspense (vd. `DashboardGreeting`) chỉ observe key đã seed (`enabled: false`), không tự fetch để khỏi đua với seed.
 - Dashboard seed `/api/dashboard`, `volume-recovery`, `analytics`. Progress chỉ seed dữ liệu của tab đang mở; đổi tab dùng `window.history.pushState` (shallow), không gọi lại server. Phạm vi ngày dùng chung ở `lib/fitness/progress-ranges.ts` để key seed khớp key client.
+- Số liệu theo biến thể bài tập mở trong dialog từ logger, log review và program builder. Placeholder của builder tham chiếu mức tạ cao nhất trong lịch sử.
 - Progress có 3 tab: `overview` (Tuần này, Cơ thể, 90 ngày qua), `history` (chế độ Tháng/Năm, calendar hoặc heatmap, gần đây, nhóm cơ đã tập, export), `volume` (nhãn "Recovery": readiness + tín hiệu check-in, insight, xu hướng, volume nhóm cơ). `?tab=year` mở History ở chế độ Năm, `?tab=prs` mở Overview. Khoảng 90 ngày ghim về nửa đêm UTC (`progressAnalyticsRange`).
 - Xem `docs/tanstack-query-migration.md` cho phạm vi, invalidation và giới hạn kiểm chứng.
 
@@ -420,7 +421,7 @@ Token của thẻ nằm trong `exercise-group-grid.module.css`. Nền thẻ lấ
 ### Mobile shell
 
 - Mobile top header dùng chung cho mọi route trong authenticated shell: logo dẫn về role home, avatar mở More sheet chứa các destination chưa có trên bottom nav cùng settings. Lọc theo href của `primaryItems` cho cả trainee/coach/admin, giữ toàn bộ nav items cho title lookup.
-- Bottom nav: fixed, centered, `max-w-[390px]`, safe-area bottom; mỗi item có icon + nhãn ngắn bên dưới. Trainee dùng 5 cột ổn định: Home, Workouts, Routine (`/schedule`), Nutrition, Progress. Coach/admin dùng bốn destination đầu của role.
+- Bottom nav: fixed, centered, `max-w-[390px]`, safe-area bottom; mỗi item có icon + nhãn ngắn bên dưới. Trainee dùng Home, Routine (`/schedule`), Progress và Nutrition trong một thanh bo tròn. Panel + đặt Food database và Exercise search ở hai cột đầu, để trống cột thứ ba. Food database mở trên tab hiện tại. Thư viện bài tập bắt đầu tải ngay khi mở menu và hiển thị theo từng nhóm kết quả. Cả hai mở sheet sát đáy với hiệu ứng `mobile-sheet-rise` có hỗ trợ reduced motion. Workouts nằm trong More.
 - Nội dung shell phải có padding bottom để không bị nav che.
 - `ResumeWorkoutCard` nằm phía trên bottom nav; AI bubble có rule tránh đè workout chip.
 - AI Coach không dùng floating bubble toàn cục. Dashboard trainee mở `/chat` từ nút AI Coach trong Quick actions; coach mở cùng trang từ icon Sparkles; `ShellMain` không dành khoảng trống riêng cho AI.
@@ -498,7 +499,7 @@ Nguồn duy nhất: `components/layout/shell-nav.ts`.
 - Push copy dùng locale lưu theo từng subscription; Service Worker cập nhật app badge từ unread count. Notification bell đồng bộ lại badge khi mark read/all-read.
 - Chạm OS notification thêm `pushNotification` vào internal URL; lifecycle client đánh dấu row đã đọc sau khi session sẵn sàng, invalidate notification cache rồi làm sạch URL. Nếu offline, id được giữ để retry khi reconnect/reload.
 - Mỗi lần gửi được lưu bền vững theo notification × subscription ở backend; scheduler retry delivery tạm lỗi và endpoint 404/410 được revoke.
-- Scheduler xóa theo batch các notification đã đọc quá 48 giờ; delivery rows liên quan bị cascade delete.
+- Scheduler xóa theo batch các notification từ đủ 24 giờ kể từ lúc tạo, kể cả chưa đọc; delivery rows liên quan bị cascade delete.
 
 ## 11. Muscle map
 

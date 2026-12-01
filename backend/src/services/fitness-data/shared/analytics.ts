@@ -607,7 +607,17 @@ function detectRecentPRs(
 
   currentE1RM.forEach((current, key) => {
     const exerciseName = latestName.get(key)?.name ?? key
-    const e1rmDelta = Math.round((current.e1rm - (baselineE1RM.get(key) ?? 0)) * 10) / 10
+    const baseE1rm = baselineE1RM.get(key)
+    const baseWeight = baselineWeight.get(key)
+
+    // An exercise with no baseline was never trained before this window, so
+    // there is nothing to beat: a first session is not a record. Measured
+    // against zero it would instead be reported as a PR worth the whole lift.
+    if (baseE1rm == null && baseWeight == null) {
+      return
+    }
+
+    const e1rmDelta = Math.round((current.e1rm - (baseE1rm ?? 0)) * 10) / 10
 
     // Only count as a PR if there is measurable improvement
     if (e1rmDelta > 0) {
@@ -623,7 +633,7 @@ function detectRecentPRs(
     }
 
     const heaviest = currentWeight.get(key)
-    const weightDelta = heaviest ? Math.round((heaviest.weight - (baselineWeight.get(key) ?? 0)) * 10) / 10 : 0
+    const weightDelta = heaviest ? Math.round((heaviest.weight - (baseWeight ?? 0)) * 10) / 10 : 0
     if (heaviest && weightDelta > 0) {
       prs.push({
         date: heaviest.date,
@@ -753,6 +763,7 @@ export {
   calculateWorkoutStreaks,
   calculateWorkoutVolume,
   detectRecentPRs,
+  exerciseRecordKey,
   PROGRESS_PIE_COLORS,
   PROGRESS_SERIES_COLORS,
 }

@@ -162,3 +162,103 @@ describe("personal records", () => {
     expect(prs).toEqual([expect.objectContaining({ type: "e1rm", value: 105 })])
   })
 })
+
+type PolicySetFixture = { completed?: boolean; reps?: number | null; tag?: string; weight: number }
+
+/** One session of one lift, with per-set flags the record rules have to respect. */
+function sessionLog(day: string, sets: PolicySetFixture[]): ProgressAnalyticsLogRecord {
+  return {
+    exerciseSnapshot: [
+      {
+        exercise: { id: "exercise-bench", name: "Bench Press" },
+        sets: sets.map((set, index) => ({
+          actualReps: set.reps === undefined ? 8 : set.reps,
+          completed: set.completed ?? true,
+          intensityTag: set.tag,
+          setNumber: index + 1,
+          weight: set.weight,
+        })),
+        variation: { id: "variation-bench", isDefault: true, name: "Default" },
+      },
+    ],
+    startedAt: new Date(`${day}T10:00:00.000Z`),
+    totalVolume: 0,
+  }
+}
+
+const WINDOW_START = new Date("2026-09-10T00:00:00.000Z")
+const WINDOW_END = new Date("2026-09-20T00:00:00.000Z")
+
+describe("set policy applied to records", () => {
+  it("WSP-09: does not call a first-ever session a personal record", () => {
+    // With no history to beat, measuring against zero would report the whole
+    // lift as the improvement — "+66 kg PR" on someone's first bench session.
+    expect(detectRecentPRs([sessionLog("2026-09-15", [{ reps: 8, weight: 60 }])], WINDOW_START, WINDOW_END))
+      .toEqual([])
+  })
+
+  it("WSP-10: recalculates the historical max once the heaviest session is gone", () => {
+    const heaviest = sessionLog("2026-09-01", [{ reps: 3, weight: 100 }])
+    const lighter = sessionLog("2026-09-08", [{ reps: 8, weight: 90 }])
+
+    expect(buildPersonalRecords([heaviest, lighter])[0]).toMatchObject({ weight: 100 })
+    // Deleting a WorkoutLog is a hard delete, so the record simply recomputes.
+    expect(buildPersonalRecords([lighter])[0]).toMatchObject({ weight: 90 })
+  })
+
+  it("WSP-03: leaves a warm-up out of the e1RM record even when it estimates higher", () => {
+    // Epley: the 20 kg x 15 warm-up estimates 30 kg, above the 25 kg x 3 top set's 27.5 kg.
+    const prs = detectRecentPRs(
+      [
+        sessionLog("2026-09-01", [{ reps: 3, tag: "top_set", weight: 20 }]),
+        sessionLog("2026-09-15", [
+          { reps: 15, tag: "warmup", weight: 20 },
+          { reps: 3, tag: "top_set", weight: 25 },
+        ]),
+      ],
+      WINDOW_START,
+      WINDOW_END,
+    )
+
+    expect(prs).toEqual([expect.objectContaining({ type: "e1rm", value: 25 })])
+  })
+
+  it("WSP-04: ignores a set the trainee skipped, however heavy it was", () => {
+    const prs = detectRecentPRs(
+      [
+        sessionLog("2026-09-01", [{ reps: 5, weight: 90 }]),
+        sessionLog("2026-09-15", [{ completed: false, reps: 5, weight: 120 }]),
+      ],
+      WINDOW_START,
+      WINDOW_END,
+    )
+
+    expect(prs).toEqual([])
+  })
+
+  it("WSP-05: ignores a weighted set whose reps were never logged", () => {
+    const prs = detectRecentPRs(
+      [
+        sessionLog("2026-09-01", [{ reps: 5, weight: 90 }]),
+        sessionLog("2026-09-15", [{ reps: null, weight: 120 }]),
+      ],
+      WINDOW_START,
+      WINDOW_END,
+    )
+
+    expect(prs).toEqual([])
+  })
+
+  it("WSP-02: counts an untagged set, which is nearly all real history", () => {
+    const prs = detectRecentPRs(
+      [
+        sessionLog("2026-09-01", [{ reps: 5, weight: 90 }]),
+        sessionLog("2026-09-15", [{ reps: 5, weight: 95 }]),
+      ],
+      WINDOW_START,
+      WINDOW_END,
+    )
+
+    expect(prs).toEqual([expect.objectContaining({ type: "e1rm", value: 95 })])
+  })
+})
