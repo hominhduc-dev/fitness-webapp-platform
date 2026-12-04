@@ -116,7 +116,7 @@ app/layout.tsx
 | `/admin` | SSR admin guard → client console | `components/admin/admin-console.tsx` |
 | `/workout/[id]/start` | CSR focused session/logger | `app/workout/[id]/start/page.tsx` |
 | `/workout/ai-generate` | CSR generator | `app/workout/ai-generate/page.tsx` |
-| `/workout/templates` | SSR trainee fetch (seed lỗi → client tự fetch) → client picker; giáo án mẫu admin đăng, nhóm theo `difficulty`, "Dùng" clone thành program riêng của trainee | `components/workout/program-templates-browser.tsx` |
+| `/workout/templates` | SSR trainee fetch (seed lỗi → client tự fetch) → client picker; giáo án mẫu admin đăng, nhóm theo `difficulty`, "Dùng" clone thành program riêng của trainee. Thẻ ít chữ (tên, chip, dải ngày tập); mô tả và bài tập nằm trong dialog "Chi tiết" (dùng lại `WorkoutPlanPreview`) | `components/workout/program-templates-browser.tsx` |
 | `/reset-password` | CSR auth recovery | `app/reset-password/page.tsx` |
 | `/dev/muscle-map` | CSR isolated preview | `app/dev/muscle-map/page.tsx` |
 | `/dev/design-system` | CSR visual contract lab, không cần session | `app/dev/design-system/page.tsx` |

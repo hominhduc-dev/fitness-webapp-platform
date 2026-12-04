@@ -124,13 +124,15 @@ function buildSets(exercise: PlannedExercise, deload: boolean) {
 
   return Array.from({ length: setCount }, (_, index) => {
     const isLast = index === setCount - 1
-    const toFailure = !deload && exercise.failureLastSet && isLast
-    // Only the last set of a failure exercise goes to zero; the ones before it
+    const pushesLastSet = exercise.failureLastSet || exercise.dropSetLast
+    const toZero = !deload && pushesLastSet && isLast
+    // Only the last set of such an exercise goes to zero; the ones before it
     // keep a rep back, or the last set would be done on an empty tank.
-    const rir = deload ? Math.min(4, baseRir + 2) : toFailure ? 0 : exercise.failureLastSet ? Math.max(1, baseRir) : baseRir
+    const rir = deload ? Math.min(4, baseRir + 2) : toZero ? 0 : pushesLastSet ? Math.max(1, baseRir) : baseRir
+    const intensityTag = !toZero ? null : exercise.dropSetLast ? SetIntensityTag.drop_set : SetIntensityTag.failure
 
     return {
-      intensityTag: toFailure ? SetIntensityTag.failure : null,
+      intensityTag,
       rir,
       setNumber: index + 1,
       targetReps: exercise.reps,

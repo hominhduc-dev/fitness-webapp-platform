@@ -1,6 +1,6 @@
 /**
- * Seeds the starter templates in program-templates/catalog.ts: one plan each
- * for beginner, intermediate and advanced trainees.
+ * Seeds the starter templates in program-templates/catalog.ts: plans for
+ * beginner, intermediate and advanced trainees, some in an influencer's style.
  *
  * Each template becomes a Program owned by the author you name, so that coach
  * can keep refining it in the program builder, and is published as a template

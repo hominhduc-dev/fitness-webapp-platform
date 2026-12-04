@@ -24,8 +24,15 @@ function build(templateKey: string) {
 }
 
 describe("program template catalog", () => {
-  it("has one plan per level", () => {
-    expect(PROGRAM_TEMPLATE_CATALOG.map((template) => template.difficulty)).toEqual(["beginner", "intermediate", "advanced"])
+  it("covers every level, with unique keys and names", () => {
+    expect(new Set(PROGRAM_TEMPLATE_CATALOG.map((template) => template.difficulty))).toEqual(new Set(["beginner", "intermediate", "advanced"]))
+    expect(new Set(PROGRAM_TEMPLATE_CATALOG.map((template) => template.key)).size).toBe(PROGRAM_TEMPLATE_CATALOG.length)
+    expect(new Set(PROGRAM_TEMPLATE_CATALOG.map((template) => template.name)).size).toBe(PROGRAM_TEMPLATE_CATALOG.length)
+  })
+
+  it("says an influencer-style plan is not the athlete's official program", () => {
+    PROGRAM_TEMPLATE_CATALOG.filter((template) => template.key.startsWith("style-"))
+      .forEach((template) => expect(template.description).toMatch(/không phải giáo án chính thức/))
   })
 
   it.each(PROGRAM_TEMPLATE_CATALOG.map((template) => [template.key, template] as const))("%s is internally consistent", (_key, template) => {
@@ -57,7 +64,10 @@ describe("program template catalog", () => {
     const heavy = new Set([SLOTS.backSquat.key, SLOTS.benchPress.key, SLOTS.barbellRow.key, SLOTS.rackPull.key, SLOTS.inclineBarbellPress.key, SLOTS.hackSquat.key])
     PROGRAM_TEMPLATE_CATALOG.flatMap((template) => template.workouts.flatMap((workout) => workout.exercises))
       .filter((exercise) => heavy.has(exercise.slot.key))
-      .forEach((exercise) => expect(exercise.failureLastSet).toBeFalsy())
+      .forEach((exercise) => {
+        expect(exercise.failureLastSet).toBeFalsy()
+        expect(exercise.dropSetLast).toBeFalsy()
+      })
   })
 })
 
@@ -144,6 +154,15 @@ describe("buildTemplateProgramData", () => {
 
     expect(flyNormal.sets.create.map((set) => [set.rir, set.intensityTag])).toEqual([[1, null], [0, SetIntensityTag.failure]])
     expect(flyDeload.sets.create.every((set) => set.intensityTag === null && set.rir > 0)).toBe(true)
+  })
+
+  it("ends a drop-set exercise on a tagged drop set", () => {
+    const { workouts } = build("style-sam-sulek-bro-split-5x")
+    const lateralRaise = workouts.find((workout) => workout.weekIndex === 0 && workout.name === "Vai")!.exercises.create[1]
+
+    expect(lateralRaise.sets.create.map((set) => [set.rir, set.intensityTag])).toEqual([
+      [1, null], [1, null], [1, null], [1, null], [0, SetIntensityTag.drop_set],
+    ])
   })
 
   it("refuses to build with an unresolved slot", () => {

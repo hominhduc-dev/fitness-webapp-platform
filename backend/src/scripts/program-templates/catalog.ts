@@ -37,6 +37,8 @@ type PlannedExercise = {
   restSeconds: number
   /** Last working set taken to failure (RIR 0, tagged), the HIT way. */
   failureLastSet?: boolean
+  /** Last working set extended with a drop set (RIR 0, tagged). */
+  dropSetLast?: boolean
   notes?: string
 }
 
@@ -99,6 +101,10 @@ const SLOTS = {
   lyingTricepsExtension: slot("lying-triceps-extension", ["ez barbell lying triceps extension", "barbell lying triceps extension", "lying triceps extension", "skull crusher"]),
   legExtension: slot("leg-extension", ["lever leg extension", "leg extension"]),
   hackSquat: slot("hack-squat", ["sled hack squat", "hack squat", "barbell hack squat"]),
+  pecDeck: slot("pec-deck", ["lever pec deck fly", "pec deck fly", "pec deck", "lever seated fly", "cable standing fly", "dumbbell fly"]),
+  straightArmPulldown: slot("straight-arm-pulldown", ["cable straight arm pulldown", "straight arm pulldown", "cable straight arm pulldown (with rope)"], "cable"),
+  singleArmRow: slot("single-arm-row", ["dumbbell one arm bent over row", "one arm dumbbell row", "single arm dumbbell row", "dumbbell row"], "dumbbell"),
+  shrug: slot("shrug", ["dumbbell shrug", "barbell shrug", "shrug"]),
 } satisfies Record<string, ExerciseSlot>
 
 const HEAVY_COMPOUND_NOTE = "Giữ 1–2 rep dự trữ, không tập tới thất bại ở bài này."
@@ -116,7 +122,7 @@ const fullBodyExercises: PlannedExercise[] = [
 
 const BEGINNER_FULL_BODY: ProgramTemplateDefinition = {
   key: "beginner-full-body-3x",
-  name: "Full Body nền tảng · 3 buổi/tuần",
+  name: "Full Body nền tảng",
   description:
     "6 bài compound cơ bản, lặp lại ở cả 3 buổi (T2 – T4 – T6) để học động tác và xây nền sức mạnh. " +
     "Nghỉ 90–120 giây giữa các set. Khi làm đủ số rep ở mọi set, tăng tạ ở buổi sau.",
@@ -160,7 +166,7 @@ const legExercises: PlannedExercise[] = [
 
 const INTERMEDIATE_PPL: ProgramTemplateDefinition = {
   key: "intermediate-push-pull-legs-6x",
-  name: "Push / Pull / Legs · 6 buổi/tuần",
+  name: "Push / Pull / Legs",
   description:
     "Cân bằng sức mạnh và tăng cơ cho người đã tập đều từ 6 tháng. Push – Pull – Legs lặp 2 lần mỗi tuần (T2 → T7, nghỉ CN). " +
     "Nghỉ 2–3 phút ở bài nặng đầu buổi, 60–90 giây ở bài cô lập. Tuần 6 là tuần deload: bớt set, nhẹ hơn, để cơ thể hồi phục.",
@@ -214,7 +220,7 @@ const hitLegExercises: PlannedExercise[] = [
 
 const ADVANCED_HIT: ProgramTemplateDefinition = {
   key: "advanced-hit-4x",
-  name: "HIT cường độ cao · 4 buổi/tuần",
+  name: "HIT cường độ cao",
   description:
     "Dành cho người đã tập nghiêm túc từ 2 năm. Mỗi bài chỉ 2 set làm việc, set cuối của bài máy/cô lập tập tới thất bại. " +
     "Trước set làm việc, khởi động 2–3 set tăng dần tạ (không ghi vào giáo án). " +
@@ -232,7 +238,152 @@ const ADVANCED_HIT: ProgramTemplateDefinition = {
   ],
 }
 
-const PROGRAM_TEMPLATE_CATALOG: ProgramTemplateDefinition[] = [BEGINNER_FULL_BODY, INTERMEDIATE_PPL, ADVANCED_HIT]
+// ── Influencer styles ───────────────────────────────────────────────────────
+// Built from what each athlete has shown publicly (videos, interviews) and how
+// the press summarises it. Neither publishes one fixed plan, so these are
+// "in the style of", said so in the description, never an official program.
+
+const INFLUENCER_NOTE = "Phỏng theo các buổi tập công khai, không phải giáo án chính thức."
+
+const cbumPushA: PlannedExercise[] = [
+  { slot: SLOTS.inclineDumbbellPress, sets: 3, repsMin: 8, reps: 10, rpe: 8.5, restSeconds: 150 },
+  { slot: SLOTS.benchPress, sets: 3, repsMin: 8, reps: 10, rpe: 8.5, restSeconds: 150, notes: HEAVY_COMPOUND_NOTE },
+  { slot: SLOTS.pecDeck, sets: 3, repsMin: 10, reps: 12, rpe: 9, restSeconds: 90 },
+  { slot: SLOTS.dumbbellShoulderPress, sets: 3, repsMin: 8, reps: 10, rpe: 9, restSeconds: 120 },
+  { slot: SLOTS.lateralRaise, sets: 3, repsMin: 12, reps: 15, rpe: 9, restSeconds: 60 },
+  { slot: SLOTS.ropePushdown, sets: 3, repsMin: 10, reps: 12, rpe: 9, restSeconds: 60 },
+]
+
+const cbumPullA: PlannedExercise[] = [
+  { slot: SLOTS.latPulldown, sets: 3, repsMin: 8, reps: 10, rpe: 9, restSeconds: 120 },
+  { slot: SLOTS.chestSupportedRow, sets: 3, repsMin: 8, reps: 10, rpe: 9, restSeconds: 120 },
+  { slot: SLOTS.seatedCableRow, sets: 3, repsMin: 10, reps: 12, rpe: 9, restSeconds: 90 },
+  { slot: SLOTS.straightArmPulldown, sets: 3, repsMin: 12, reps: 15, rpe: 9, restSeconds: 60 },
+  { slot: SLOTS.facePull, sets: 3, repsMin: 12, reps: 15, rpe: 9, restSeconds: 60 },
+  { slot: SLOTS.barbellCurl, sets: 3, repsMin: 8, reps: 10, rpe: 9, restSeconds: 60 },
+]
+
+const cbumLegsA: PlannedExercise[] = [
+  { slot: SLOTS.legExtension, sets: 2, repsMin: 12, reps: 15, rpe: 9, restSeconds: 60, notes: "Làm nóng gối trước squat." },
+  { slot: SLOTS.hackSquat, sets: 3, repsMin: 8, reps: 10, rpe: 8.5, restSeconds: 180, notes: HEAVY_COMPOUND_NOTE },
+  { slot: SLOTS.legPress, sets: 3, repsMin: 10, reps: 12, rpe: 9, restSeconds: 150 },
+  { slot: SLOTS.seatedLegCurl, sets: 3, repsMin: 10, reps: 12, rpe: 9, restSeconds: 90 },
+  { slot: SLOTS.standingCalfRaise, sets: 4, repsMin: 10, reps: 12, rpe: 9, restSeconds: 60 },
+]
+
+const cbumPushB: PlannedExercise[] = [
+  { slot: SLOTS.dumbbellShoulderPress, sets: 3, repsMin: 8, reps: 10, rpe: 8.5, restSeconds: 150 },
+  { slot: SLOTS.inclineBarbellPress, sets: 3, repsMin: 8, reps: 10, rpe: 8.5, restSeconds: 150, notes: HEAVY_COMPOUND_NOTE },
+  { slot: SLOTS.lateralRaise, sets: 4, repsMin: 12, reps: 15, rpe: 9, restSeconds: 60 },
+  { slot: SLOTS.fly, sets: 3, repsMin: 10, reps: 12, rpe: 9, restSeconds: 90 },
+  { slot: SLOTS.lyingTricepsExtension, sets: 3, repsMin: 8, reps: 10, rpe: 9, restSeconds: 90 },
+]
+
+const cbumPullB: PlannedExercise[] = [
+  { slot: SLOTS.barbellRow, sets: 3, repsMin: 8, reps: 10, rpe: 8.5, restSeconds: 150, notes: HEAVY_COMPOUND_NOTE },
+  { slot: SLOTS.closeGripPulldown, sets: 3, repsMin: 10, reps: 12, rpe: 9, restSeconds: 120 },
+  { slot: SLOTS.singleArmRow, sets: 3, repsMin: 10, reps: 12, rpe: 9, restSeconds: 90 },
+  { slot: SLOTS.rearDeltRaise, sets: 3, repsMin: 12, reps: 15, rpe: 9, restSeconds: 60 },
+  { slot: SLOTS.inclineDumbbellCurl, sets: 3, repsMin: 10, reps: 12, rpe: 9, restSeconds: 60 },
+]
+
+const cbumLegsB: PlannedExercise[] = [
+  { slot: SLOTS.lyingLegCurl, sets: 3, repsMin: 10, reps: 12, rpe: 9, restSeconds: 90 },
+  { slot: SLOTS.romanianDeadlift, sets: 3, repsMin: 8, reps: 10, rpe: 8.5, restSeconds: 150, notes: HEAVY_COMPOUND_NOTE },
+  { slot: SLOTS.backSquat, sets: 3, repsMin: 8, reps: 10, rpe: 8.5, restSeconds: 180, notes: HEAVY_COMPOUND_NOTE },
+  { slot: SLOTS.legPress, sets: 3, repsMin: 12, reps: 15, rpe: 9, restSeconds: 120 },
+  { slot: SLOTS.standingCalfRaise, sets: 4, repsMin: 10, reps: 12, rpe: 9, restSeconds: 60 },
+]
+
+const CBUM_STYLE_PPL: ProgramTemplateDefinition = {
+  key: "style-cbum-ppl-6x",
+  name: "Kiểu CBum · PPL",
+  description:
+    `${INFLUENCER_NOTE} Push – Pull – Legs 2 lần/tuần, buổi A và B khác bài để mỗi nhóm cơ được tập 2 lần từ 2 góc. ` +
+    "Tăng tạ kiểu double progression: đạt đỉnh khoảng rep ở mọi set thì tăng tạ. Tuần 8 deload.",
+  difficulty: "intermediate",
+  deloadWeekIndex: 7,
+  durationWeeks: 8,
+  goal: "hypertrophy",
+  workouts: [
+    { durationMinutes: 75, exercises: cbumPushA, kind: "push", name: "Push A", scheduledDay: 1 },
+    { durationMinutes: 75, exercises: cbumPullA, kind: "pull", name: "Pull A", scheduledDay: 2 },
+    { durationMinutes: 75, exercises: cbumLegsA, kind: "legs", name: "Legs A", scheduledDay: 3 },
+    { durationMinutes: 75, exercises: cbumPushB, kind: "push", name: "Push B", scheduledDay: 4 },
+    { durationMinutes: 75, exercises: cbumPullB, kind: "pull", name: "Pull B", scheduledDay: 5 },
+    { durationMinutes: 75, exercises: cbumLegsB, kind: "legs", name: "Legs B", scheduledDay: 6 },
+  ],
+}
+
+const sulekChestTriceps: PlannedExercise[] = [
+  { slot: SLOTS.inclineBarbellPress, sets: 4, repsMin: 8, reps: 12, rpe: 9, restSeconds: 150, notes: HEAVY_COMPOUND_NOTE },
+  { slot: SLOTS.dumbbellBenchPress, sets: 3, repsMin: 8, reps: 12, rpe: 9, restSeconds: 120 },
+  { slot: SLOTS.pecDeck, sets: 3, repsMin: 12, reps: 15, rpe: 10, restSeconds: 90, dropSetLast: true },
+  { slot: SLOTS.ropePushdown, sets: 4, repsMin: 10, reps: 12, rpe: 10, restSeconds: 60, failureLastSet: true },
+  { slot: SLOTS.lyingTricepsExtension, sets: 3, repsMin: 8, reps: 12, rpe: 10, restSeconds: 90, failureLastSet: true },
+]
+
+const sulekBackBiceps: PlannedExercise[] = [
+  { slot: SLOTS.latPulldown, sets: 4, repsMin: 8, reps: 12, rpe: 10, restSeconds: 120, failureLastSet: true },
+  { slot: SLOTS.barbellRow, sets: 4, repsMin: 8, reps: 12, rpe: 9, restSeconds: 150, notes: HEAVY_COMPOUND_NOTE },
+  { slot: SLOTS.seatedCableRow, sets: 3, repsMin: 10, reps: 12, rpe: 10, restSeconds: 90, failureLastSet: true },
+  { slot: SLOTS.singleArmRow, sets: 3, repsMin: 10, reps: 12, rpe: 10, restSeconds: 90, failureLastSet: true },
+  { slot: SLOTS.barbellCurl, sets: 4, repsMin: 8, reps: 12, rpe: 10, restSeconds: 60, failureLastSet: true },
+  { slot: SLOTS.inclineDumbbellCurl, sets: 3, repsMin: 10, reps: 12, rpe: 10, restSeconds: 60, dropSetLast: true },
+]
+
+const sulekLegs: PlannedExercise[] = [
+  { slot: SLOTS.legExtension, sets: 4, repsMin: 12, reps: 15, rpe: 10, restSeconds: 60, dropSetLast: true },
+  { slot: SLOTS.backSquat, sets: 4, repsMin: 8, reps: 12, rpe: 9, restSeconds: 180, notes: HEAVY_COMPOUND_NOTE },
+  { slot: SLOTS.legPress, sets: 4, repsMin: 10, reps: 15, rpe: 10, restSeconds: 150, failureLastSet: true },
+  { slot: SLOTS.lyingLegCurl, sets: 4, repsMin: 10, reps: 12, rpe: 10, restSeconds: 90, failureLastSet: true },
+  { slot: SLOTS.romanianDeadlift, sets: 3, repsMin: 8, reps: 12, rpe: 9, restSeconds: 150, notes: HEAVY_COMPOUND_NOTE },
+  { slot: SLOTS.standingCalfRaise, sets: 4, repsMin: 12, reps: 15, rpe: 10, restSeconds: 60, failureLastSet: true },
+]
+
+const sulekShoulders: PlannedExercise[] = [
+  { slot: SLOTS.dumbbellShoulderPress, sets: 4, repsMin: 8, reps: 12, rpe: 9, restSeconds: 150, notes: HEAVY_COMPOUND_NOTE },
+  { slot: SLOTS.lateralRaise, sets: 5, repsMin: 12, reps: 15, rpe: 10, restSeconds: 60, dropSetLast: true },
+  { slot: SLOTS.rearDeltRaise, sets: 4, repsMin: 12, reps: 15, rpe: 10, restSeconds: 60, failureLastSet: true },
+  { slot: SLOTS.facePull, sets: 3, repsMin: 12, reps: 15, rpe: 10, restSeconds: 60, failureLastSet: true },
+  { slot: SLOTS.shrug, sets: 4, repsMin: 10, reps: 12, rpe: 10, restSeconds: 60, failureLastSet: true },
+]
+
+const sulekArms: PlannedExercise[] = [
+  { slot: SLOTS.barbellCurl, sets: 4, repsMin: 8, reps: 12, rpe: 10, restSeconds: 60, failureLastSet: true },
+  { slot: SLOTS.cablePushdown, sets: 4, repsMin: 10, reps: 12, rpe: 10, restSeconds: 60, failureLastSet: true },
+  { slot: SLOTS.concentrationCurl, sets: 3, repsMin: 10, reps: 12, rpe: 10, restSeconds: 60, failureLastSet: true },
+  { slot: SLOTS.lyingTricepsExtension, sets: 3, repsMin: 8, reps: 12, rpe: 10, restSeconds: 60, failureLastSet: true },
+  { slot: SLOTS.inclineDumbbellCurl, sets: 3, repsMin: 10, reps: 12, rpe: 10, restSeconds: 60, dropSetLast: true },
+  { slot: SLOTS.sitUp, sets: 3, repsMin: 15, reps: 20, rpe: 9, restSeconds: 45 },
+]
+
+const SULEK_STYLE_BRO_SPLIT: ProgramTemplateDefinition = {
+  key: "style-sam-sulek-bro-split-5x",
+  name: "Kiểu Sam Sulek · Bro split",
+  description:
+    `${INFLUENCER_NOTE} Mỗi buổi một nhóm cơ, khối lượng rất cao, set cuối bài máy/cô lập tới thất bại hoặc drop set. ` +
+    "Bài tạ đòn nặng vẫn giữ 1 rep dự trữ. Chỉ dành cho người đã quen tập tới thất bại. Tuần 6 deload.",
+  difficulty: "advanced",
+  deloadWeekIndex: 5,
+  durationWeeks: 6,
+  goal: "hypertrophy",
+  workouts: [
+    { durationMinutes: 80, exercises: sulekChestTriceps, kind: "push", name: "Ngực & Tay sau", scheduledDay: 1 },
+    { durationMinutes: 80, exercises: sulekBackBiceps, kind: "pull", name: "Lưng & Tay trước", scheduledDay: 2 },
+    { durationMinutes: 80, exercises: sulekLegs, kind: "legs", name: "Chân", scheduledDay: 3 },
+    { durationMinutes: 70, exercises: sulekShoulders, kind: "push", name: "Vai", scheduledDay: 5 },
+    { durationMinutes: 70, exercises: sulekArms, kind: "other", name: "Tay", scheduledDay: 6 },
+  ],
+}
+
+const PROGRAM_TEMPLATE_CATALOG: ProgramTemplateDefinition[] = [
+  BEGINNER_FULL_BODY,
+  INTERMEDIATE_PPL,
+  CBUM_STYLE_PPL,
+  ADVANCED_HIT,
+  SULEK_STYLE_BRO_SPLIT,
+]
 
 /** Every distinct slot the catalog needs, each once. */
 function listCatalogSlots(catalog = PROGRAM_TEMPLATE_CATALOG) {

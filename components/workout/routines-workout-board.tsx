@@ -227,7 +227,6 @@ export function RoutinesWorkoutBoard({ initialData }: RoutinesWorkoutBoardProps 
         // to train, so a ready-made plan leads, ahead of building one by hand.
         <div className="rounded-lg border border-dashed border-border px-6 py-14 text-center" data-tour="trainee-workout-list">
           <p className="text-sm font-medium text-foreground">{messages.programTemplates.emptyBoardTitle}</p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">{messages.programTemplates.emptyBoardCopy}</p>
           <div className="mt-5 flex flex-col items-stretch justify-center gap-2 sm:flex-row sm:items-center">
             <Link href="/workout/templates" className="min-w-0 sm:w-auto">
               <Button className="h-10 w-full justify-center gap-2 rounded-lg px-4 text-sm font-semibold sm:w-auto">
