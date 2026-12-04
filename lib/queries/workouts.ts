@@ -8,7 +8,7 @@ import { requireAccessToken } from "@/lib/queries/token"
 import { userQueryKey, useUserQuery } from "@/lib/queries/scoped"
 import { warmOfflineWorkoutRoute } from "@/lib/offline/service-worker"
 import { saveOfflineWorkoutSnapshot } from "@/lib/offline/workout-snapshot"
-import type { CoachProgram } from "@/lib/fitness/types"
+import type { CoachProgram, ProgramTemplate } from "@/lib/fitness/types"
 import type { WorkoutCollection } from "@/lib/fitness/types"
 import type { Workout } from "@/lib/types"
 import {
@@ -29,6 +29,8 @@ import {
   fetchWorkoutDetail,
   fetchWorkoutSessionDraft,
   fetchTraineeProgram,
+  fetchProgramTemplates,
+  adoptProgramTemplate,
 } from "@/lib/fitness/api"
 
 export function useWorkouts(initialData?: Awaited<ReturnType<typeof fetchWorkouts>>, options?: { enabled?: boolean }) {
@@ -305,6 +307,25 @@ export function useUpdateTraineeProgram() {
       programId: string
       input: Parameters<typeof updateTraineeProgram>[2]
     }) => updateTraineeProgram(await requireAccessToken(), programId, input),
+    onSuccess: invalidateTrainingData,
+  })
+}
+
+export function useProgramTemplates(initialData?: ProgramTemplate[]) {
+  return useUserQuery({ queryKey: queryKeys.workouts.templates(),
+    queryFn: async () => fetchProgramTemplates(await requireAccessToken()),
+    initialData, staleTime: 300_000 })
+}
+
+/**
+ * The copy joins the workout collection and the schedule, and the template
+ * list flips to "in use": all three live under the `workouts` prefix.
+ */
+export function useAdoptProgramTemplate() {
+  const invalidateTrainingData = useInvalidateTrainingData()
+
+  return useMutation({
+    mutationFn: async (templateId: string) => adoptProgramTemplate(await requireAccessToken(), templateId),
     onSuccess: invalidateTrainingData,
   })
 }

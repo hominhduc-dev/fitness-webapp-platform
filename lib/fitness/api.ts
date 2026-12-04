@@ -41,6 +41,7 @@ import type {
   CoachNutritionSummary,
   CoachProgressSummary,
   CoachProgram,
+  ProgramTemplate,
   CoachNote,
   CoachTrainee,
   CoachTraineeDetail,
@@ -2282,6 +2283,29 @@ async function fetchTraineeProgram(accessToken: string, programId: string): Prom
   return mapCoachProgram(response.program)
 }
 
+async function fetchProgramTemplates(accessToken: string): Promise<ProgramTemplate[]> {
+  const response = await request<ApiEnvelope<Array<SerializedCoachProgram & { adoptedProgramId: string | null }>>>(
+    "/api/workouts/templates",
+    accessToken,
+  )
+
+  return response.data.map((template) => ({
+    ...mapCoachProgram(template),
+    adoptedProgramId: template.adoptedProgramId,
+  }))
+}
+
+/** Clones a template into a program of the trainee's own; resolves to that copy. */
+async function adoptProgramTemplate(accessToken: string, templateId: string): Promise<CoachProgram> {
+  const response = await request<ApiEnvelope<SerializedCoachProgram>>(
+    `/api/workouts/templates/${templateId}/adopt`,
+    accessToken,
+    { method: "POST" },
+  )
+
+  return mapCoachProgram(response.data)
+}
+
 async function updateCoachProgram(accessToken: string, programId: string, input: CreateCoachProgramInput) {
   const response = await request<{ program: SerializedCoachProgram }>(`/api/coach/programs/${programId}`, accessToken, {
     body: JSON.stringify(input),
@@ -3365,6 +3389,8 @@ export {
   fetchActiveWorkoutSessions,
   fetchWorkoutLogsForExport,
   fetchTraineeProgram,
+  fetchProgramTemplates,
+  adoptProgramTemplate,
   fetchWorkouts,
   addWorkoutToProgram,
   approveTraineeExerciseSwap,

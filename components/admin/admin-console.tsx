@@ -8,6 +8,7 @@ import {
   Dumbbell,
   Flame,
   KeyRound,
+  LayoutTemplate,
   Link2,
   Loader2,
   Lock,
@@ -785,6 +786,7 @@ export function AdminConsole() {
   const { mutateAsync: deleteAdminExerciseGroupRequest } = queries.useDeleteAdminExerciseGroupRequest()
   const { mutateAsync: deleteAdminExerciseRequest } = queries.useDeleteAdminExerciseRequest()
   const { mutateAsync: deleteAdminProgramRequest } = queries.useDeleteAdminProgramRequest()
+  const { mutateAsync: setAdminProgramTemplateRequest } = queries.useSetAdminProgramTemplateRequest()
   const { mutateAsync: applyExerciseSyncRequest } = queries.useApplyExerciseSyncRequest()
   const { mutateAsync: importAdminExercisesRequest } = queries.useImportAdminExercisesRequest()
   const { mutateAsync: previewExerciseSyncRequest } = queries.usePreviewExerciseSyncRequest()
@@ -818,6 +820,7 @@ export function AdminConsole() {
   const [requestStatusFilter, setRequestStatusFilter] = useState<AdminCoachRequest["status"] | "all">("all")
   const [connectionSearch, setConnectionSearch] = useState("")
   const [programSearch, setProgramSearch] = useState("")
+  const [templatesOnly, setTemplatesOnly] = useState(false)
   const [auditSearch, setAuditSearch] = useState("")
   const [auditEntityType, setAuditEntityType] = useState("all")
   const [chartView, setChartView] = useState<"weekly" | "monthly">("weekly")
@@ -1240,6 +1243,29 @@ export function AdminConsole() {
       showSuccess(locale === "en" ? "User updated successfully." : "Đã cập nhật tài khoản người dùng.")
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : "Không thể cập nhật người dùng.")
+    } finally {
+      setActionKey(null)
+    }
+  }
+
+  /** Starter templates are listed to trainees under the program's own difficulty. */
+  async function handleProgramTemplateToggle(programId: string, isTemplate: boolean) {
+    setActionKey(`program-template-${programId}`)
+    setError(null)
+
+    try {
+      await setAdminProgramTemplateRequest([programId, isTemplate])
+      showSuccess(
+        isTemplate
+          ? locale === "en" ? "Published as a starter template." : "Đã đăng làm giáo án mẫu."
+          : locale === "en" ? "Removed from starter templates." : "Đã gỡ khỏi giáo án mẫu.",
+      )
+    } catch (templateToggleError) {
+      setError(
+        templateToggleError instanceof Error
+          ? templateToggleError.message
+          : locale === "en" ? "Could not update the template." : "Không thể cập nhật giáo án mẫu.",
+      )
     } finally {
       setActionKey(null)
     }
@@ -1937,6 +1963,7 @@ export function AdminConsole() {
     ) ?? []
 
   const filteredPrograms = programs.filter((program) =>
+    (!templatesOnly || program.isTemplate) &&
     matchesSearch([program.name, program.description, program.createdBy.name, program.createdBy.email], programSearch),
   )
 
@@ -2397,6 +2424,23 @@ export function AdminConsole() {
             <div className="relative max-w-sm">
               <InputWithIcon icon={<Search />} value={programSearch} onChange={(event) => setProgramSearch(event.target.value)} placeholder={locale === "en" ? "Search programs or coach…" : "Tìm giáo án hoặc coach…"} />
             </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <FilterChip active={!templatesOnly} onClick={() => setTemplatesOnly(false)}>
+                {locale === "en" ? "All programs" : "Tất cả giáo án"}
+              </FilterChip>
+              <FilterChip
+                active={templatesOnly}
+                count={programs.filter((program) => program.isTemplate).length}
+                onClick={() => setTemplatesOnly(true)}
+              >
+                {locale === "en" ? "Starter templates" : "Giáo án mẫu"}
+              </FilterChip>
+              <p className="w-full text-xs text-muted-foreground sm:w-auto">
+                {locale === "en"
+                  ? "Templates show to trainees under their difficulty; each trainee gets their own copy."
+                  : "Giáo án mẫu hiện cho trainee theo độ khó; mỗi trainee nhận một bản sao riêng."}
+              </p>
+            </div>
 
             {/* Program rows */}
             <Card className="overflow-hidden">
@@ -2409,16 +2453,38 @@ export function AdminConsole() {
                     <div className="flex items-center gap-2">
                       <span className="truncate text-sm font-semibold text-foreground">{program.name}</span>
                       <Badge variant="outline" className="shrink-0 text-micro">{program.difficulty}</Badge>
+                      {program.isTemplate ? (
+                        <Badge className="shrink-0 text-micro">{locale === "en" ? "Template" : "Mẫu"}</Badge>
+                      ) : null}
                     </div>
                     <p className="text-xs text-muted-foreground">{locale === "en" ? "by" : "bởi"} {program.createdBy.name}</p>
                   </div>
                   <span className="hidden font-mono text-xs text-muted-foreground sm:block">{program.duration} {locale === "en" ? "wks" : "tuần"}</span>
                   <span className="hidden font-mono text-xs text-muted-foreground sm:block">{program.assignmentCount} {locale === "en" ? "clients" : "người"}</span>
                   <span className="hidden font-mono text-micro text-muted-foreground sm:block">{formatDateTime(program.createdAt, locale)}</span>
-                  <Button size="sm" variant="destructive" onClick={() => setConfirmState({ id: program.id, kind: "program", label: program.name })}>
-                    <Trash2 className="h-4 w-4" />
-                    <span className="hidden sm:inline">{locale === "en" ? "Delete" : "Xoá"}</span>
-                  </Button>
+                  <div className="flex items-center justify-end gap-2">
+                    {/* A trainee's clone of a template is theirs, never a template itself. */}
+                    {program.isTemplateCopy ? null : (
+                      <Button
+                        size="sm"
+                        variant={program.isTemplate ? "secondary" : "outline"}
+                        disabled={actionKey === `program-template-${program.id}` || (!program.isTemplate && Boolean(program.archivedAt))}
+                        aria-pressed={Boolean(program.isTemplate)}
+                        onClick={() => void handleProgramTemplateToggle(program.id, !program.isTemplate)}
+                      >
+                        {actionKey === `program-template-${program.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <LayoutTemplate className="h-4 w-4" />}
+                        <span className="hidden sm:inline">
+                          {program.isTemplate
+                            ? locale === "en" ? "Unpublish" : "Gỡ mẫu"
+                            : locale === "en" ? "Make template" : "Đăng làm mẫu"}
+                        </span>
+                      </Button>
+                    )}
+                    <Button size="sm" variant="destructive" onClick={() => setConfirmState({ id: program.id, kind: "program", label: program.name })}>
+                      <Trash2 className="h-4 w-4" />
+                      <span className="hidden sm:inline">{locale === "en" ? "Delete" : "Xoá"}</span>
+                    </Button>
+                  </div>
                 </div>
               )) : (
                 <EmptyState

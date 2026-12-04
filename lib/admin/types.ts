@@ -51,6 +51,7 @@ type AdminCoachRequest = {
 }
 
 type AdminProgramSummary = {
+  archivedAt?: Date | null
   assignmentCount: number
   createdAt: Date
   createdBy: AdminMiniUser
@@ -58,6 +59,10 @@ type AdminProgramSummary = {
   difficulty: "beginner" | "intermediate" | "advanced"
   duration: number
   id: string
+  /** Published as a starter template, listed to trainees under its difficulty. */
+  isTemplate?: boolean
+  /** A trainee's own clone of a template; never publishable itself. */
+  isTemplateCopy?: boolean
   name: string
   workoutsPerWeek: number
 }

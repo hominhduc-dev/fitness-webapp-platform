@@ -49,6 +49,7 @@ import {
   getAdminBroadcastAudience,
   listAdminBroadcasts,
   sendAdminBroadcast,
+  setAdminProgramTemplate,
   listAdminExerciseShareRequests,
   reviewAdminExerciseShare,
 } from "../services/admin.service"
@@ -63,6 +64,8 @@ import {
   exerciseIdParams,
   exerciseMediaUploadSchema,
   metadataTransferParams,
+  programIdParams,
+  programTemplateSchema,
   reviewCoachSignupSchema,
   reviewCustomFoodSchema,
   saveExerciseMediaSchema,
@@ -369,6 +372,14 @@ adminRouter.delete("/programs/:programId", async (req, res) => {
     sendError(res, error)
   }
 })
+
+adminRouter.patch(
+  "/programs/:programId/template",
+  validated({ body: programTemplateSchema, params: programIdParams }, async (req, res) => {
+    const { profile } = await requireCurrentProfile(getAccessToken(req))
+    sendData(res, await setAdminProgramTemplate(profile, req.params.programId, req.body.isTemplate))
+  }),
+)
 
 adminRouter.get("/exercises", async (req, res) => {
   try {

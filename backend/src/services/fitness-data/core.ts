@@ -29,7 +29,7 @@ import { randomUUID } from "node:crypto"
 import { AuthServiceError, invalidateProfileContextCache, type SerializedProfile } from "../auth.service"
 import { claimGeneration } from "../ai/acceptance"
 import { notificationCutoff } from "../notifications/notification-retention"
-import { ConflictError } from "../errors"
+import { ConflictError, NotFoundError } from "../errors"
 import { MEAL_WITH_FOOD_INCLUDE, serializeMealRecord } from "../meal-log.service"
 import {
   CACHE_KEYS,
@@ -5710,6 +5710,162 @@ async function deleteTraineeProgram(profile: SerializedProfile, programId: strin
   return { deleted: true, id: owned.id }
 }
 
+const TEMPLATE_DIFFICULTY_ORDER: Record<ProgramDifficulty, number> = {
+  beginner: 0,
+  intermediate: 1,
+  advanced: 2,
+}
+
+const PROGRAM_TEMPLATE_INCLUDE = {
+  workouts: PROGRAM_INCLUDE.workouts,
+} satisfies Prisma.ProgramInclude
+
+type ProgramTemplateRecord = Prisma.ProgramGetPayload<{
+  include: typeof PROGRAM_TEMPLATE_INCLUDE
+}>
+
+/**
+ * A template as a trainee sees it. Built on serializeProgram so the client can
+ * reuse its program mapper, but with the parts that belong to the author
+ * removed: whoever the author assigned the original to, and the Google Sheet
+ * the original writes into.
+ */
+function serializeProgramTemplate(program: ProgramTemplateRecord, adoptedProgramId: string | undefined) {
+  const serialized = serializeProgram({ ...program, assignments: [] } as ProgramRecord)
+
+  return {
+    ...serialized,
+    adoptedProgramId: adoptedProgramId ?? null,
+    googleSheetName: undefined,
+    googleSpreadsheetId: undefined,
+    forkedFromProgramId: undefined,
+  }
+}
+
+/**
+ * Starter plans for trainees who do not know what to train yet, easiest level
+ * first. Each carries the id of the trainee's own live copy when they already
+ * adopted it, so the picker can open that instead of cloning a second one.
+ */
+async function listProgramTemplatesForTrainee(profile: SerializedProfile) {
+  const db = ensurePrisma()
+  assertTrainee(profile)
+
+  const templates = await db.program.findMany({
+    include: PROGRAM_TEMPLATE_INCLUDE,
+    relationLoadStrategy: PROGRAM_TREE_LOAD_STRATEGY,
+    where: { archivedAt: null, isTemplate: true },
+  })
+
+  const copies = templates.length
+    ? await db.program.findMany({
+        orderBy: { createdAt: "desc" },
+        select: { id: true, templateSourceId: true },
+        where: {
+          archivedAt: null,
+          createdById: profile.id,
+          templateSourceId: { in: templates.map((template) => template.id) },
+        },
+      })
+    : []
+  const adoptedByTemplateId = new Map<string, string>()
+  copies.forEach((copy) => {
+    if (copy.templateSourceId && !adoptedByTemplateId.has(copy.templateSourceId)) {
+      adoptedByTemplateId.set(copy.templateSourceId, copy.id)
+    }
+  })
+
+  return templates
+    .sort(
+      (left, right) =>
+        TEMPLATE_DIFFICULTY_ORDER[left.difficulty] - TEMPLATE_DIFFICULTY_ORDER[right.difficulty] ||
+        left.name.localeCompare(right.name, "vi"),
+    )
+    .map((template) => serializeProgramTemplate(template, adoptedByTemplateId.get(template.id)))
+}
+
+/**
+ * Clones a published template into a program the trainee owns, assigned to
+ * them, exactly as an accepted AI program is. Later edits to the template do
+ * not reach the copy, and the trainee can edit, archive or delete the copy like
+ * any program of their own.
+ *
+ * Only the plan is copied: targets, load, RIR, tempo and intensity tags, never
+ * anything logged. Dated workouts lose their date, since a template's calendar
+ * dates mean nothing to someone starting it today; week 1 anchors to the day
+ * of adoption, as with every program without a start date.
+ */
+async function adoptProgramTemplateForTrainee(profile: SerializedProfile, templateId: string) {
+  const db = ensurePrisma()
+  assertTrainee(profile)
+
+  const template = await db.program.findFirst({
+    include: PROGRAM_TEMPLATE_INCLUDE,
+    relationLoadStrategy: PROGRAM_TREE_LOAD_STRATEGY,
+    where: { archivedAt: null, id: templateId, isTemplate: true },
+  })
+
+  if (!template) {
+    throw new NotFoundError("Không tìm thấy template này hoặc template đã ngừng phát hành.")
+  }
+
+  const existingCopy = await db.program.findFirst({
+    select: { id: true },
+    where: { archivedAt: null, createdById: profile.id, templateSourceId: template.id },
+  })
+
+  if (existingCopy) {
+    throw new ConflictError("Bạn đang dùng template này rồi.", { details: { programId: existingCopy.id } })
+  }
+
+  const program = await db.program.create({
+    data: {
+      assignments: { create: { userId: profile.id } },
+      createdById: profile.id,
+      description: template.description,
+      difficulty: template.difficulty,
+      duration: template.duration,
+      goal: template.goal,
+      name: template.name,
+      templateSourceId: template.id,
+      workouts: {
+        create: template.workouts.map((workout) => ({
+          duration: workout.duration,
+          exercises: {
+            create: workout.exercises.map((exercise) => ({
+              notes: exercise.notes,
+              order: exercise.order,
+              restTime: exercise.restTime,
+              sets: {
+                create: exercise.sets.map((set) => ({
+                  intensityTag: set.intensityTag,
+                  notes: set.notes,
+                  rir: set.rir,
+                  setNumber: set.setNumber,
+                  targetReps: set.targetReps,
+                  targetRepsMin: set.targetRepsMin,
+                  tempo: set.tempo,
+                  weight: set.weight,
+                })),
+              },
+              variationId: exercise.variationId,
+            })),
+          },
+          kind: workout.kind,
+          name: workout.name,
+          notes: workout.notes,
+          scheduledDay: workout.scheduledDay,
+          weekIndex: workout.weekIndex,
+        })),
+      },
+      workoutsPerWeek: template.workoutsPerWeek,
+    },
+    include: PROGRAM_INCLUDE,
+  })
+
+  return serializeProgram(program as ProgramRecord, { viewerId: profile.id })
+}
+
 async function listAvailableCoachesForTrainee(profile: SerializedProfile) {
   const db = ensurePrisma()
   assertTrainee(profile)
@@ -9514,7 +9670,9 @@ export {
   upsertWorkoutSessionDraftForTrainee,
   updateTraineeProgramDetails,
   updateWorkoutLogCommentForCoach,
+  adoptProgramTemplateForTrainee,
   archiveTraineeProgram,
+  listProgramTemplatesForTrainee,
   assertCoachOwnsProgram,
   assertGoogleSpreadsheetNotInUse,
   canForkKeepSpreadsheetLink,

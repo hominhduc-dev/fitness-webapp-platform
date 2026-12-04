@@ -1,7 +1,9 @@
 export {
   addWorkoutToTraineeProgram,
+  adoptProgramTemplateForTrainee,
   archiveTraineeProgram,
   deleteTraineeProgram,
+  listProgramTemplatesForTrainee,
   restoreTraineeProgram,
   copyTraineeProgramWeek,
   createPersonalWorkoutForTrainee,

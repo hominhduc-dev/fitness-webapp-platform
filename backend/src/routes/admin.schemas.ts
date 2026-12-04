@@ -104,7 +104,17 @@ const recommendationTelemetryQuery = z
   .object({ from: isoDay.optional(), to: isoDay.optional() })
   .refine((value) => !value.from || !value.to || value.from <= value.to, "`from` phải trước `to`.")
 
+const programIdParams = z.object({
+  programId: z.string().uuid("Mã chương trình không hợp lệ."),
+})
+
+const programTemplateSchema = z.object({
+  isTemplate: z.boolean(),
+})
+
 export {
+  programIdParams,
+  programTemplateSchema,
   coachSignupParams,
   coachSignupQuery,
   customFoodParams,
