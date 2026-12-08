@@ -2,9 +2,10 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, ArrowRight, Loader2, Sparkles } from "lucide-react"
-import { useMemo, useState, type ReactNode } from "react"
+import { ArrowLeft, ArrowRight, Loader2, Sparkles, WandSparkles } from "lucide-react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 
+import { ChoiceCard, ChoiceRow, SingleChoice } from "@/components/ai/choice-controls"
 import { useLocale } from "@/components/providers/locale-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -19,6 +20,11 @@ import {
 } from "@/components/ui/dialog"
 import { FilterChip } from "@/components/workout/filter-chip"
 import { WorkoutPlanPreview } from "@/components/workout/workout-log-review"
+import {
+  DEFAULT_QUIZ_ANSWERS,
+  recommendTemplate,
+  type TemplateQuizAnswers,
+} from "@/lib/fitness/template-recommendation"
 import type { ProgramTemplate } from "@/lib/fitness/types"
 import { shortWeekday } from "@/lib/i18n/weekday"
 import { useHydrationSafeQuery } from "@/lib/queries/hydration"
@@ -165,7 +171,80 @@ function TemplateDetailsDialog({ action, sessions, template }: {
   )
 }
 
-function TemplateCard({ template }: { template: ProgramTemplate }) {
+/**
+ * Three taps to a starting point for someone who does not know their level.
+ * Answers start on the most cautious choice, so "Show my plan" right away
+ * still lands on a safe beginner plan.
+ */
+function TemplateQuizDialog({ onResult, templates }: {
+  onResult: (result: ReturnType<typeof recommendTemplate>) => void
+  templates: ProgramTemplate[]
+}) {
+  const { messages } = useLocale()
+  const quiz = messages.programTemplates.quiz
+  const [open, setOpen] = useState(false)
+  const [answers, setAnswers] = useState<TemplateQuizAnswers>(DEFAULT_QUIZ_ANSWERS)
+  const set = <K extends keyof TemplateQuizAnswers>(key: K, value: TemplateQuizAnswers[K]) =>
+    setAnswers((current) => ({ ...current, [key]: value }))
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline" className="h-9 shrink-0 gap-1.5 rounded-full bg-transparent px-3.5 text-sm font-medium">
+          <WandSparkles className="h-4 w-4" />
+          {quiz.open}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="z-[95] gap-4 rounded-xl border-border p-4 sm:max-w-md sm:p-5">
+        <DialogHeader className="pr-8 text-left">
+          <DialogTitle className="text-lg font-semibold tracking-[0] text-foreground">{quiz.title}</DialogTitle>
+          <DialogDescription className="sr-only">{quiz.title}</DialogDescription>
+        </DialogHeader>
+        <ChoiceCard>
+          <ChoiceRow label={quiz.experience}>
+            <SingleChoice
+              ariaLabel={quiz.experience}
+              options={(["new", "some", "long"] as const).map((value) => ({ label: quiz.experienceOptions[value], value }))}
+              value={answers.experience}
+              onChange={(value) => set("experience", value)}
+            />
+          </ChoiceRow>
+          <ChoiceRow label={quiz.daysPerWeek}>
+            <SingleChoice
+              mono
+              ariaLabel={quiz.daysPerWeek}
+              options={([3, 4, 6] as const).map((value) => ({ label: quiz.daysOptions[value], value }))}
+              value={answers.daysPerWeek}
+              onChange={(value) => set("daysPerWeek", value)}
+            />
+          </ChoiceRow>
+          <ChoiceRow label={quiz.technique}>
+            <SingleChoice
+              ariaLabel={quiz.technique}
+              options={(["unsure", "ok", "solid"] as const).map((value) => ({ label: quiz.techniqueOptions[value], value }))}
+              value={answers.technique}
+              onChange={(value) => set("technique", value)}
+            />
+          </ChoiceRow>
+        </ChoiceCard>
+        <DialogFooter>
+          <Button
+            type="button"
+            className="h-10 w-full rounded-lg text-sm font-semibold"
+            onClick={() => {
+              onResult(recommendTemplate(answers, templates))
+              setOpen(false)
+            }}
+          >
+            {quiz.submit}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function TemplateCard({ recommended = false, template }: { recommended?: boolean; template: ProgramTemplate }) {
   const { locale, messages } = useLocale()
   const copy = messages.programTemplates
   const router = useRouter()
@@ -187,8 +266,22 @@ function TemplateCard({ template }: { template: ProgramTemplate }) {
   }
 
   return (
-    <article className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-4" data-slot="program-template-card">
+    <article
+      id={`program-template-${template.id}`}
+      className={cn(
+        "flex min-w-0 scroll-mt-24 flex-col gap-3 rounded-lg border bg-card p-4",
+        recommended ? "border-primary ring-2 ring-primary/25" : "border-border",
+      )}
+      data-recommended={recommended ? "true" : undefined}
+      data-slot="program-template-card"
+    >
       <div className="min-w-0">
+        {recommended ? (
+          <Badge className="mb-2 gap-1 text-micro">
+            <WandSparkles className="h-3 w-3" />
+            {copy.quiz.recommended}
+          </Badge>
+        ) : null}
         <h3 className="text-base font-semibold leading-snug tracking-[-0.01em] text-foreground">{template.name}</h3>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <Badge variant="micro">{copy.sessionsPerWeek(template.workoutsPerWeek)}</Badge>
@@ -218,6 +311,13 @@ export function ProgramTemplatesBrowser({ initialData }: { initialData?: Program
   const templatesQuery = useProgramTemplates(initialData)
   const { data, isPending } = useHydrationSafeQuery(templatesQuery, initialData)
   const [filter, setFilter] = useState<LevelFilter>("all")
+  const [recommendedId, setRecommendedId] = useState<string | null>(null)
+
+  // Bring the suggested plan into view once the filter has re-rendered the grid.
+  useEffect(() => {
+    if (!recommendedId) return
+    document.getElementById(`program-template-${recommendedId}`)?.scrollIntoView?.({ behavior: "smooth", block: "center" })
+  }, [recommendedId])
 
   const templates = useMemo(() => data ?? [], [data])
   const countByLevel = useMemo(
@@ -236,7 +336,18 @@ export function ProgramTemplatesBrowser({ initialData }: { initialData?: Program
         {messages.workoutPage.backToRoutines}
       </Link>
 
-      <h1 className="mb-4 text-3xl font-semibold leading-tight tracking-[-0.02em] text-foreground sm:text-4xl">{copy.title}</h1>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-semibold leading-tight tracking-[-0.02em] text-foreground sm:text-4xl">{copy.title}</h1>
+        {templates.length > 0 ? (
+          <TemplateQuizDialog
+            templates={templates}
+            onResult={({ level, templateId }) => {
+              setFilter(level)
+              setRecommendedId(templateId)
+            }}
+          />
+        ) : null}
+      </div>
 
       {templates.length > 0 ? (
         <div className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
@@ -285,7 +396,7 @@ export function ProgramTemplatesBrowser({ initialData }: { initialData?: Program
                 {levelTemplates.length > 0 ? (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {levelTemplates.map((template) => (
-                      <TemplateCard key={template.id} template={template} />
+                      <TemplateCard key={template.id} recommended={template.id === recommendedId} template={template} />
                     ))}
                   </div>
                 ) : (

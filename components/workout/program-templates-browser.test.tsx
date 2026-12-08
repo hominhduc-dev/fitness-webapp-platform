@@ -133,11 +133,46 @@ describe("ProgramTemplatesBrowser", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(copy.useFailed)
   })
 
+  it("suggests a plan from three answers, defaulting to the cautious choice", () => {
+    renderBrowser([
+      template({ id: "full-body", name: "Full Body Basics", workoutsPerWeek: 3 }),
+      template({ difficulty: "intermediate", id: "ppl", name: "PPL", workoutsPerWeek: 6 }),
+    ])
+
+    fireEvent.click(screen.getByRole("button", { name: copy.quiz.open }))
+    fireEvent.click(screen.getByRole("button", { name: copy.quiz.submit }))
+
+    expect(screen.getByRole("heading", { level: 2, name: copy.levels.beginner })).toBeInTheDocument()
+    expect(screen.queryByText("PPL")).not.toBeInTheDocument()
+    const card = screen.getByText("Full Body Basics").closest("article")!
+    expect(card).toHaveAttribute("data-recommended", "true")
+    expect(within(card).getByText(copy.quiz.recommended)).toBeInTheDocument()
+  })
+
+  it("does not let years of training outrank shaky technique", () => {
+    renderBrowser([
+      template({ id: "full-body", name: "Full Body Basics" }),
+      template({ difficulty: "advanced", id: "hit", name: "HIT", workoutsPerWeek: 4 }),
+    ])
+
+    fireEvent.click(screen.getByRole("button", { name: copy.quiz.open }))
+    fireEvent.click(screen.getByRole("radio", { name: copy.quiz.experienceOptions.long }))
+    fireEvent.click(screen.getByRole("button", { name: copy.quiz.submit }))
+    expect(screen.getByText("Full Body Basics").closest("article")).toHaveAttribute("data-recommended", "true")
+
+    fireEvent.click(screen.getByRole("button", { name: copy.quiz.open }))
+    fireEvent.click(screen.getByRole("radio", { name: copy.quiz.experienceOptions.long }))
+    fireEvent.click(screen.getByRole("radio", { name: copy.quiz.techniqueOptions.solid }))
+    fireEvent.click(screen.getByRole("button", { name: copy.quiz.submit }))
+    expect(screen.getByText("HIT").closest("article")).toHaveAttribute("data-recommended", "true")
+  })
+
   it("points to the AI builder when nothing is published yet", () => {
     renderBrowser([])
 
     expect(screen.getByText(copy.empty)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: copy.allLevels })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: copy.quiz.open })).not.toBeInTheDocument()
     expect(screen.getByRole("link", { name: copy.aiAlternative })).toHaveAttribute("href", "/workout/ai-generate")
   })
 })
