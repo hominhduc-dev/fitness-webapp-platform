@@ -452,8 +452,67 @@ const DEIU_STYLE_SPLIT: ProgramTemplateDefinition = {
   ],
 }
 
+// Jeff Nippard sells his programs; this one only follows what he teaches for
+// free (upper/lower split, effort by RIR, exercises loaded in the stretch).
+// The exercise list is our own, not copied from any of his paid plans.
+const STRETCH_NOTE = "Hạ chậm, dừng một nhịp ở đoạn cơ giãn dài nhất."
+
+const nippardUpperA: PlannedExercise[] = [
+  { slot: SLOTS.benchPress, sets: 3, repsMin: 6, reps: 8, rpe: 7.5, restSeconds: 180, notes: HEAVY_COMPOUND_NOTE },
+  { slot: SLOTS.latPulldown, sets: 3, repsMin: 8, reps: 10, rpe: 8, restSeconds: 120 },
+  { slot: SLOTS.dumbbellShoulderPress, sets: 2, repsMin: 8, reps: 10, rpe: 8, restSeconds: 120 },
+  { slot: SLOTS.seatedCableRow, sets: 3, repsMin: 10, reps: 12, rpe: 8, restSeconds: 90 },
+  { slot: SLOTS.inclineDumbbellCurl, sets: 2, repsMin: 10, reps: 12, rpe: 8.5, restSeconds: 60, notes: STRETCH_NOTE },
+  { slot: SLOTS.lyingTricepsExtension, sets: 2, repsMin: 10, reps: 12, rpe: 8.5, restSeconds: 60, notes: STRETCH_NOTE },
+]
+
+const nippardLowerA: PlannedExercise[] = [
+  { slot: SLOTS.backSquat, sets: 3, repsMin: 6, reps: 8, rpe: 7.5, restSeconds: 180, notes: HEAVY_COMPOUND_NOTE },
+  { slot: SLOTS.romanianDeadlift, sets: 3, repsMin: 8, reps: 10, rpe: 7.5, restSeconds: 150, notes: `${HEAVY_COMPOUND_NOTE} ${STRETCH_NOTE}` },
+  { slot: SLOTS.legExtension, sets: 2, repsMin: 10, reps: 12, rpe: 8.5, restSeconds: 60 },
+  { slot: SLOTS.seatedLegCurl, sets: 2, repsMin: 10, reps: 12, rpe: 8.5, restSeconds: 60 },
+  { slot: SLOTS.standingCalfRaise, sets: 3, repsMin: 10, reps: 12, rpe: 8.5, restSeconds: 60, notes: STRETCH_NOTE },
+]
+
+const nippardUpperB: PlannedExercise[] = [
+  { slot: SLOTS.inclineDumbbellPress, sets: 3, repsMin: 8, reps: 10, rpe: 8, restSeconds: 150 },
+  { slot: SLOTS.chestSupportedRow, sets: 3, repsMin: 8, reps: 10, rpe: 8, restSeconds: 120 },
+  { slot: SLOTS.fly, sets: 2, repsMin: 10, reps: 12, rpe: 8.5, restSeconds: 60, notes: STRETCH_NOTE },
+  { slot: SLOTS.closeGripPulldown, sets: 2, repsMin: 10, reps: 12, rpe: 8.5, restSeconds: 90 },
+  { slot: SLOTS.lateralRaise, sets: 3, repsMin: 12, reps: 15, rpe: 8.5, restSeconds: 60 },
+  { slot: SLOTS.ropePushdown, sets: 2, repsMin: 10, reps: 12, rpe: 8.5, restSeconds: 60 },
+]
+
+const nippardLowerB: PlannedExercise[] = [
+  { slot: SLOTS.legPress, sets: 3, repsMin: 10, reps: 12, rpe: 8, restSeconds: 150 },
+  { slot: SLOTS.lyingLegCurl, sets: 3, repsMin: 8, reps: 10, rpe: 8.5, restSeconds: 90 },
+  { slot: SLOTS.lunge, sets: 2, repsMin: 8, reps: 10, rpe: 8, restSeconds: 90, notes: "Số rep tính cho mỗi chân. Bước dài để giãn cơ mông." },
+  { slot: SLOTS.seatedCalfRaise, sets: 3, repsMin: 12, reps: 15, rpe: 8.5, restSeconds: 60 },
+  { slot: SLOTS.hangingLegRaise, sets: 2, repsMin: 10, reps: 15, rpe: 8, restSeconds: 60 },
+]
+
+const NIPPARD_STYLE_UPPER_LOWER: ProgramTemplateDefinition = {
+  key: "style-jeff-nippard-upper-lower-4x",
+  name: "Kiểu Jeff Nippard · Upper/Lower",
+  description:
+    `${INFLUENCER_NOTE} Theo các nguyên tắc anh chia sẻ miễn phí, danh sách bài do app tự chọn. ` +
+    "Thân trên/thân dưới 4 buổi, mỗi nhóm cơ 2 lần/tuần, ưu tiên bài giãn cơ sâu. " +
+    "Bài nặng chừa 2–3 rep, bài cô lập chừa 1–2 rep. Tuần 8 deload.",
+  difficulty: "beginner",
+  deloadWeekIndex: 7,
+  durationWeeks: 8,
+  goal: "hypertrophy",
+  workouts: [
+    { durationMinutes: 60, exercises: nippardUpperA, kind: "other", name: "Thân trên A", scheduledDay: 1 },
+    { durationMinutes: 60, exercises: nippardLowerA, kind: "legs", name: "Thân dưới A", scheduledDay: 2 },
+    { durationMinutes: 60, exercises: nippardUpperB, kind: "other", name: "Thân trên B", scheduledDay: 4 },
+    { durationMinutes: 60, exercises: nippardLowerB, kind: "legs", name: "Thân dưới B", scheduledDay: 5 },
+  ],
+}
+
 const PROGRAM_TEMPLATE_CATALOG: ProgramTemplateDefinition[] = [
   BEGINNER_FULL_BODY,
+  NIPPARD_STYLE_UPPER_LOWER,
   INTERMEDIATE_PPL,
   CBUM_STYLE_PPL,
   DEIU_STYLE_SPLIT,
