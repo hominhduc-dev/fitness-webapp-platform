@@ -61,7 +61,7 @@ describe("program template catalog", () => {
   })
 
   it("never takes a heavy barbell compound to failure", () => {
-    const heavy = new Set([SLOTS.backSquat.key, SLOTS.benchPress.key, SLOTS.barbellRow.key, SLOTS.rackPull.key, SLOTS.inclineBarbellPress.key, SLOTS.hackSquat.key])
+    const heavy = new Set([SLOTS.backSquat.key, SLOTS.benchPress.key, SLOTS.barbellRow.key, SLOTS.rackPull.key, SLOTS.inclineBarbellPress.key, SLOTS.hackSquat.key, SLOTS.militaryPress.key])
     PROGRAM_TEMPLATE_CATALOG.flatMap((template) => template.workouts.flatMap((workout) => workout.exercises))
       .filter((exercise) => heavy.has(exercise.slot.key))
       .forEach((exercise) => {

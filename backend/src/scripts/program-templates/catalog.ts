@@ -105,6 +105,13 @@ const SLOTS = {
   straightArmPulldown: slot("straight-arm-pulldown", ["cable straight arm pulldown", "straight arm pulldown", "cable straight arm pulldown (with rope)"], "cable"),
   singleArmRow: slot("single-arm-row", ["dumbbell one arm bent over row", "one arm dumbbell row", "single arm dumbbell row", "dumbbell row"], "dumbbell"),
   shrug: slot("shrug", ["dumbbell shrug", "barbell shrug", "shrug"]),
+  pullUp: slot("pull-up", ["pull-up", "pull up", "assisted pull-up", "lever assisted pull-up", "chin-up"]),
+  militaryPress: slot("military-press", ["barbell standing military press", "barbell military press", "military press", "barbell standing overhead press", "barbell seated overhead press"], "barbell"),
+  frontRaise: slot("front-raise", ["dumbbell front raise", "front raise", "cable front raise", "barbell front raise"]),
+  hangingLegRaise: slot("hanging-leg-raise", ["hanging leg raise", "hanging knee raise", "lying leg raise", "leg raise"]),
+  lunge: slot("lunge", ["dumbbell lunge", "dumbbell walking lunge", "walking lunge", "barbell lunge", "lunge"], "dumbbell"),
+  seatedCalfRaise: slot("seated-calf-raise", ["lever seated calf raise", "seated calf raise", "dumbbell seated calf raise"]),
+  hammerCurl: slot("hammer-curl", ["dumbbell hammer curl", "hammer curl", "cable hammer curl (with rope)"], "dumbbell"),
 } satisfies Record<string, ExerciseSlot>
 
 const HEAVY_COMPOUND_NOTE = "Giữ 1–2 rep dự trữ, không tập tới thất bại ở bài này."
@@ -377,10 +384,79 @@ const SULEK_STYLE_BRO_SPLIT: ProgramTemplateDefinition = {
   ],
 }
 
+const deiuChestShoulders: PlannedExercise[] = [
+  { slot: SLOTS.inclineBarbellPress, sets: 4, repsMin: 10, reps: 12, rpe: 8.5, restSeconds: 120, notes: HEAVY_COMPOUND_NOTE },
+  { slot: SLOTS.dumbbellBenchPress, sets: 4, repsMin: 10, reps: 12, rpe: 8.5, restSeconds: 90 },
+  { slot: SLOTS.fly, sets: 3, repsMin: 12, reps: 15, rpe: 9, restSeconds: 60 },
+  { slot: SLOTS.pecDeck, sets: 3, repsMin: 12, reps: 15, rpe: 9, restSeconds: 60 },
+  { slot: SLOTS.lateralRaise, sets: 4, repsMin: 12, reps: 15, rpe: 9, restSeconds: 60 },
+]
+
+const deiuBackAbs: PlannedExercise[] = [
+  { slot: SLOTS.pullUp, sets: 4, repsMin: 8, reps: 12, rpe: 8.5, restSeconds: 120 },
+  { slot: SLOTS.latPulldown, sets: 4, repsMin: 10, reps: 12, rpe: 9, restSeconds: 90 },
+  { slot: SLOTS.barbellRow, sets: 4, repsMin: 8, reps: 10, rpe: 8, restSeconds: 120, notes: HEAVY_COMPOUND_NOTE },
+  { slot: SLOTS.seatedCableRow, sets: 3, repsMin: 10, reps: 12, rpe: 9, restSeconds: 90 },
+  { slot: SLOTS.hangingLegRaise, sets: 3, repsMin: 12, reps: 15, rpe: 8.5, restSeconds: 60 },
+]
+
+const deiuShoulders: PlannedExercise[] = [
+  { slot: SLOTS.militaryPress, sets: 4, repsMin: 8, reps: 10, rpe: 8, restSeconds: 120, notes: HEAVY_COMPOUND_NOTE },
+  { slot: SLOTS.lateralRaise, sets: 4, repsMin: 12, reps: 15, rpe: 9, restSeconds: 60 },
+  { slot: SLOTS.frontRaise, sets: 3, repsMin: 10, reps: 12, rpe: 9, restSeconds: 60 },
+  { slot: SLOTS.rearDeltRaise, sets: 4, repsMin: 12, reps: 15, rpe: 9, restSeconds: 60 },
+  { slot: SLOTS.shrug, sets: 3, repsMin: 10, reps: 12, rpe: 9, restSeconds: 60 },
+]
+
+const deiuQuadsCalves: PlannedExercise[] = [
+  { slot: SLOTS.legExtension, sets: 3, repsMin: 12, reps: 15, rpe: 8.5, restSeconds: 60, notes: "Làm nóng gối trước squat." },
+  { slot: SLOTS.backSquat, sets: 4, repsMin: 10, reps: 12, rpe: 8, restSeconds: 150, notes: HEAVY_COMPOUND_NOTE },
+  { slot: SLOTS.legPress, sets: 4, repsMin: 12, reps: 15, rpe: 9, restSeconds: 120 },
+  { slot: SLOTS.lunge, sets: 3, repsMin: 10, reps: 12, rpe: 8.5, restSeconds: 90, notes: "Số rep tính cho mỗi chân." },
+  { slot: SLOTS.standingCalfRaise, sets: 4, repsMin: 12, reps: 15, rpe: 9, restSeconds: 60 },
+]
+
+const deiuArmsAbs: PlannedExercise[] = [
+  { slot: SLOTS.barbellCurl, sets: 4, repsMin: 10, reps: 12, rpe: 9, restSeconds: 60 },
+  { slot: SLOTS.ropePushdown, sets: 4, repsMin: 10, reps: 12, rpe: 9, restSeconds: 60 },
+  { slot: SLOTS.hammerCurl, sets: 3, repsMin: 10, reps: 12, rpe: 9, restSeconds: 60 },
+  { slot: SLOTS.lyingTricepsExtension, sets: 3, repsMin: 10, reps: 12, rpe: 9, restSeconds: 60 },
+  { slot: SLOTS.sitUp, sets: 3, repsMin: 15, reps: 20, rpe: 8.5, restSeconds: 45 },
+]
+
+const deiuHamstringsCalves: PlannedExercise[] = [
+  { slot: SLOTS.lyingLegCurl, sets: 4, repsMin: 10, reps: 12, rpe: 9, restSeconds: 90 },
+  { slot: SLOTS.romanianDeadlift, sets: 4, repsMin: 8, reps: 10, rpe: 8, restSeconds: 150, notes: HEAVY_COMPOUND_NOTE },
+  { slot: SLOTS.seatedLegCurl, sets: 3, repsMin: 12, reps: 15, rpe: 9, restSeconds: 90 },
+  { slot: SLOTS.seatedCalfRaise, sets: 4, repsMin: 12, reps: 15, rpe: 9, restSeconds: 60 },
+  { slot: SLOTS.hangingLegRaise, sets: 3, repsMin: 12, reps: 15, rpe: 8.5, restSeconds: 60 },
+]
+
+const DEIU_STYLE_SPLIT: ProgramTemplateDefinition = {
+  key: "style-andrei-deiu-split-6x",
+  name: "Kiểu Andrei Deiu · Physique",
+  description:
+    `${INFLUENCER_NOTE} Chia theo nhóm cơ, vai và chân tập 2 lần/tuần để có dáng vai rộng, eo nhỏ. ` +
+    "Khoảng rep 10–15, dừng trước thất bại 1–2 rep. Thứ 5 nghỉ hoặc cardio nhẹ. Tuần 8 deload.",
+  difficulty: "intermediate",
+  deloadWeekIndex: 7,
+  durationWeeks: 8,
+  goal: "hypertrophy",
+  workouts: [
+    { durationMinutes: 70, exercises: deiuChestShoulders, kind: "push", name: "Ngực & Vai", scheduledDay: 1 },
+    { durationMinutes: 70, exercises: deiuBackAbs, kind: "pull", name: "Lưng & Bụng", scheduledDay: 2 },
+    { durationMinutes: 60, exercises: deiuShoulders, kind: "push", name: "Vai", scheduledDay: 3 },
+    { durationMinutes: 70, exercises: deiuQuadsCalves, kind: "legs", name: "Đùi trước & Bắp chân", scheduledDay: 5 },
+    { durationMinutes: 60, exercises: deiuArmsAbs, kind: "other", name: "Tay & Bụng", scheduledDay: 6 },
+    { durationMinutes: 60, exercises: deiuHamstringsCalves, kind: "legs", name: "Đùi sau & Bắp chân", scheduledDay: 0 },
+  ],
+}
+
 const PROGRAM_TEMPLATE_CATALOG: ProgramTemplateDefinition[] = [
   BEGINNER_FULL_BODY,
   INTERMEDIATE_PPL,
   CBUM_STYLE_PPL,
+  DEIU_STYLE_SPLIT,
   ADVANCED_HIT,
   SULEK_STYLE_BRO_SPLIT,
 ]
