@@ -21,6 +21,13 @@
  *
  * Idempotent: a template whose name the author already has (not archived) is
  * skipped, so a rerun only adds what is new.
+ *
+ * On deploy (see .github/workflows/deploy-backend.yml) the built script runs
+ * with --apply --skip-unconfigured, configured from backend/.env:
+ *   PROGRAM_TEMPLATES_AUTHOR_EMAIL   the author; unset means the step is skipped
+ *   PROGRAM_TEMPLATES_OVERRIDES      "<slot>=<variationId>,…", same as --override
+ *   PROGRAM_TEMPLATES_ACCEPT_FUZZY   "true", same as --accept-fuzzy
+ * Command-line options win over the environment.
  */
 import { ExerciseShareStatus, UserRole } from "@prisma/client"
 
@@ -44,11 +51,18 @@ function readValues(name: string) {
   })
 }
 
+function envValue(name: string) {
+  const value = process.env[name]?.trim()
+  return value ? value : undefined
+}
+
 function parseOverrides() {
   const knownSlots = new Set(listCatalogSlots().map((slot) => slot.key))
   const overrides = new Map<string, string>()
+  const fromEnv = (envValue("PROGRAM_TEMPLATES_OVERRIDES") ?? "").split(",").map((item) => item.trim()).filter(Boolean)
 
-  for (const value of readValues("override")) {
+  // Environment first, so a --override for the same slot replaces it.
+  for (const value of [...fromEnv, ...readValues("override")]) {
     const [slotKey, variationId] = value.split("=")
     if (!slotKey || !variationId) throw new Error(`--override expects <slot>=<variationId>, got "${value}".`)
     if (!knownSlots.has(slotKey)) throw new Error(`Unknown slot "${slotKey}". Known: ${Array.from(knownSlots).join(", ")}`)
@@ -110,8 +124,14 @@ function printResolutions(resolutions: SlotResolution[]) {
 async function main() {
   const apply = hasFlag("apply")
   if (apply === hasFlag("dry-run")) throw new Error("Choose exactly one of --dry-run or --apply.")
-  const [authorEmail] = readValues("author-email")
-  if (!authorEmail) throw new Error("--author-email is required: the coach who will own and maintain the templates.")
+  const authorEmail = readValues("author-email")[0] ?? envValue("PROGRAM_TEMPLATES_AUTHOR_EMAIL")
+  if (!authorEmail) {
+    if (hasFlag("skip-unconfigured")) {
+      console.log("PROGRAM_TEMPLATES_AUTHOR_EMAIL is not set: starter templates not seeded.")
+      return
+    }
+    throw new Error("--author-email (or PROGRAM_TEMPLATES_AUTHOR_EMAIL) is required: the coach who will own and maintain the templates.")
+  }
   if (!prisma) throw new Error("DATABASE_URL is not configured.")
 
   const author = await prisma.user.findFirst({
@@ -161,7 +181,8 @@ async function main() {
   if (missing.length > 0) {
     throw new Error(`${missing.length} slot(s) missing. Pin them with --override before applying.`)
   }
-  if (fuzzy.length > 0 && !hasFlag("accept-fuzzy")) {
+  const acceptFuzzy = hasFlag("accept-fuzzy") || envValue("PROGRAM_TEMPLATES_ACCEPT_FUZZY") === "true"
+  if (fuzzy.length > 0 && !acceptFuzzy) {
     throw new Error(`${fuzzy.length} slot(s) matched by words only. Check them above, then pass --accept-fuzzy or --override.`)
   }
 

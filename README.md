@@ -255,7 +255,14 @@ npm run prisma:deploy
 ```bash
 npm run seed:exercises
 npm run seed:foods
+npm --prefix backend run seed:program-templates -- --dry-run --author-email coach@example.com
 ```
+
+Starter program templates are also seeded on every backend deploy, once
+`backend/.env` on the VPS sets `PROGRAM_TEMPLATES_AUTHOR_EMAIL` (a coach account).
+Only templates new to the catalog are added. Optional: `PROGRAM_TEMPLATES_OVERRIDES`
+(`slot=variationId,…`) and `PROGRAM_TEMPLATES_ACCEPT_FUZZY=true`; see
+`backend/src/scripts/seed-program-templates.ts`.
 
 ### 7. Start the Apps
 
@@ -390,6 +397,7 @@ You do not commit generated Prisma Client files from `node_modules`.
 | `npm run prisma:deploy` | Deploy Prisma migrations |
 | `npm run seed:exercises` | Seed exercise data |
 | `npm run seed:foods` | Seed food data |
+| `npm --prefix backend run seed:program-templates` | Seed starter program templates (`--dry-run` / `--apply`) |
 | `npm run create:admin` | Create an admin account |
 
 ### Backend
