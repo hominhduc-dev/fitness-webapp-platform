@@ -909,6 +909,18 @@ model Program {
   forkedFromProgramId String?             @db.Uuid
   forkedFromProgram   Program?            @relation("ProgramFork", fields: [forkedFromProgramId], references: [id], onDelete: SetNull)
   forks               Program[]           @relation("ProgramFork")
+  /// A starter plan an admin published for trainees who do not know what to
+  /// train yet. Trainees never train on the template itself: adopting one
+  /// clones it into a program of their own, so the author can keep editing it
+  /// without moving anyone's plan mid-block.
+  isTemplate          Boolean             @default(false)
+  /// The template this program was cloned from. Kept apart from
+  /// forkedFromProgramId, which means "a coach's plan personalized for one
+  /// trainee" and is merged back by scripts/merge-forked-programs.ts. SetNull:
+  /// unpublishing or deleting a template must not touch anyone's copy.
+  templateSourceId    String?             @db.Uuid
+  templateSource      Program?            @relation("ProgramTemplate", fields: [templateSourceId], references: [id], onDelete: SetNull)
+  templateCopies      Program[]           @relation("ProgramTemplate")
   googleSpreadsheetId String?
   googleSheetName     String?
   /// Training intent for program-scoped analysis. Null keeps programs that
@@ -932,6 +944,8 @@ model Program {
   @@index([createdById])
   @@index([createdById, archivedAt])
   @@index([forkedFromProgramId])
+  @@index([isTemplate, difficulty])
+  @@index([templateSourceId])
 }
 
 /// One coach's Google account link, used to read program templates from their Sheets.

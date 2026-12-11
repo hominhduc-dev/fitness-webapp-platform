@@ -44,7 +44,8 @@ type SerializedAdminCoachRequest = Omit<AdminCoachRequest, "createdAt" | "update
   updatedAt: string
 }
 
-type SerializedAdminProgramSummary = Omit<AdminProgramSummary, "createdAt"> & {
+type SerializedAdminProgramSummary = Omit<AdminProgramSummary, "archivedAt" | "createdAt"> & {
+  archivedAt?: string | null
   createdAt: string
 }
 
@@ -191,6 +192,7 @@ function mapAdminCoachRequest(requestItem: SerializedAdminCoachRequest): AdminCo
 function mapAdminProgramSummary(program: SerializedAdminProgramSummary): AdminProgramSummary {
   return {
     ...program,
+    archivedAt: program.archivedAt ? new Date(program.archivedAt) : null,
     createdAt: new Date(program.createdAt),
   }
 }
@@ -514,6 +516,15 @@ async function deleteAdminProgramRequest(accessToken: string, programId: string)
   })
 }
 
+async function setAdminProgramTemplateRequest(accessToken: string, programId: string, isTemplate: boolean) {
+  const response = await request<Envelope<{ id: string; isTemplate: boolean }>>(
+    `/api/admin/programs/${programId}/template`,
+    accessToken,
+    { body: JSON.stringify({ isTemplate }), method: "PATCH" },
+  )
+  return response.data
+}
+
 async function fetchAdminExercises(
   accessToken: string,
   options?: {
@@ -809,6 +820,7 @@ export {
   deleteAdminExerciseRequest,
   deleteAdminExerciseGroupRequest,
   deleteAdminProgramRequest,
+  setAdminProgramTemplateRequest,
   fetchAdminAuditLogs,
   fetchAdminCoachRequests,
   fetchAdminCustomFoods,

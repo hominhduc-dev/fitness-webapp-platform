@@ -40,6 +40,14 @@ type CoachProgram = Program & {
   googleSheetConflict?: { conflictingCount: number; conflictingNames: string[] } | null
 }
 
+/**
+ * A starter plan an admin published, as the trainee picker shows it.
+ * `adoptedProgramId` is the trainee's own live copy, when they already took it.
+ */
+type ProgramTemplate = CoachProgram & {
+  adoptedProgramId: string | null
+}
+
 type TraineeProgram = {
   assignedAt: Date
   duration: number
@@ -869,6 +877,7 @@ export type {
   CoachNutritionSummary,
   CoachProgressSummary,
   CoachProgram,
+  ProgramTemplate,
   CoachRequestSummary,
   CoachTrainee,
   CoachNote,

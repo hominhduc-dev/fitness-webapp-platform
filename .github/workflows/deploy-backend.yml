@@ -79,6 +79,15 @@ jobs:
             echo "==> Running Prisma migrations..."
             docker compose run --rm backend npx prisma migrate deploy
 
+            # Adds the starter templates that are new in the catalog; existing ones
+            # are skipped by name. Skipped entirely until backend/.env sets
+            # PROGRAM_TEMPLATES_AUTHOR_EMAIL. A failure (an exercise the library
+            # lacks) warns instead of blocking the deploy: the API does not need it.
+            echo "==> Seeding starter program templates..."
+            if ! docker compose run --rm backend node dist/scripts/seed-program-templates.js --apply --skip-unconfigured; then
+              echo "::warning::Starter templates were not seeded. On the VPS run: docker compose run --rm backend node dist/scripts/seed-program-templates.js --dry-run"
+            fi
+
             echo "==> Restarting backend container..."
             docker compose up -d backend
 

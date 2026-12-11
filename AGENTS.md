@@ -34,7 +34,7 @@ Routes live under `app/`; `(shell)` is the signed-in layout group.
 | `app/page.tsx`, `(shell)/layout.tsx` | SSR — auth redirect |
 | `(shell)/dashboard`, `coach/` | SSR + Suspense streaming, `revalidate = 30` |
 | `(shell)/workout` | SSR fetch (`revalidate = 30`) → CSR client board |
-| `(shell)/coach/exercises`, `coach/find`, `coach/trainees/[id]` | Hybrid — SSR fetch → CSR client component |
+| `(shell)/coach/exercises`, `coach/find`, `coach/trainees/[id]`, `workout/templates` | Hybrid — SSR fetch → CSR client component |
 | `(shell)/profile`, `progress/` | Hybrid — SSR auth/fetch → CSR client component |
 | `(shell)/meals`, `schedule/` | CSR — server page only renders the client component |
 | `(shell)/trackweight` | SSR route wrapper → lazy CSR client component |

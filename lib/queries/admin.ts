@@ -166,6 +166,11 @@ export function useDeleteAdminProgramRequest() {
   return useAdminMutation(api.deleteAdminProgramRequest, [queryKeys.admin.all, queryKeys.coach.all, queryKeys.workouts.all, queryKeys.profile.all])
 }
 
+export function useSetAdminProgramTemplateRequest() {
+  // Trainees' template picker reads under `workouts`, so publishing shows up there too.
+  return useAdminMutation(api.setAdminProgramTemplateRequest, [queryKeys.admin.all, queryKeys.workouts.all])
+}
+
 export function useApplyExerciseSyncRequest() {
   return useAdminMutation(api.applyExerciseSyncRequest, [queryKeys.admin.all, queryKeys.exercises.all, queryKeys.coach.all, queryKeys.workouts.all])
 }

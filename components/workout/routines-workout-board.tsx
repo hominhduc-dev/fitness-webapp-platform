@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { Plus, Sparkles } from "lucide-react"
+import { LayoutTemplate, Plus, Sparkles } from "lucide-react"
 import { useMemo, useState } from "react"
 
 import { RoutineBuilderDialog } from "@/components/workout/routine-builder-dialog"
@@ -146,6 +146,12 @@ export function RoutinesWorkoutBoard({ initialData }: RoutinesWorkoutBoardProps 
     <>
       <div className="mb-5 flex flex-col items-start justify-end gap-3.5 sm:mb-7 sm:flex-row sm:items-end" data-tour="trainee-workout-today">
         <div className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row" data-tour="trainee-workout-actions">
+          <Link href="/workout/templates" className="min-w-0 sm:w-auto">
+            <Button variant="outline" className="h-10 w-full justify-center gap-2 rounded-lg px-4 text-sm font-semibold sm:w-auto">
+              <LayoutTemplate className="h-4 w-4" />
+              {messages.programTemplates.entryButton}
+            </Button>
+          </Link>
           <Link href="/workout/ai-generate" className="min-w-0 sm:w-auto">
             <Button variant="outline" className="h-10 w-full justify-center gap-2 rounded-lg px-4 text-sm font-semibold sm:w-auto">
               <Sparkles className="h-4 w-4" />
@@ -217,11 +223,25 @@ export function RoutinesWorkoutBoard({ initialData }: RoutinesWorkoutBoardProps 
       ) : null}
 
       {cardCount === 0 && archivedPrograms.length === 0 ? (
+        // A trainee with nothing on the board is usually new and unsure what
+        // to train, so a ready-made plan leads, ahead of building one by hand.
         <div className="rounded-lg border border-dashed border-border px-6 py-14 text-center" data-tour="trainee-workout-list">
-          <p className="text-sm font-medium text-foreground">{messages.workoutPage.noRoutinesTitle}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{messages.workoutPage.noRoutinesCopy}</p>
-          <div className="mt-5 flex justify-center">
-            <CreateRoutineButton />
+          <p className="text-sm font-medium text-foreground">{messages.programTemplates.emptyBoardTitle}</p>
+          <div className="mt-5 flex flex-col items-stretch justify-center gap-2 sm:flex-row sm:items-center">
+            <Link href="/workout/templates" className="min-w-0 sm:w-auto">
+              <Button className="h-10 w-full justify-center gap-2 rounded-lg px-4 text-sm font-semibold sm:w-auto">
+                <LayoutTemplate className="h-4 w-4" />
+                {messages.programTemplates.emptyBoardAction}
+              </Button>
+            </Link>
+            <RoutineBuilderDialog
+              trigger={
+                <Button variant="outline" className="h-10 w-full justify-center gap-2 rounded-lg px-4 text-sm font-semibold sm:w-auto">
+                  <Plus className="h-4 w-4" />
+                  {messages.workoutPage.createRoutine}
+                </Button>
+              }
+            />
           </div>
         </div>
       ) : null}

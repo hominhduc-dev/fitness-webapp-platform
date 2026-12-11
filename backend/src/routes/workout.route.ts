@@ -5,6 +5,7 @@ import { asyncHandler, validated } from "../middleware/validate"
 import { requireCurrentProfile } from "../services/auth.service"
 import {
   addWorkoutToTraineeProgram,
+  adoptProgramTemplateForTrainee,
   archiveTraineeProgram,
   copyTraineeProgramWeek,
   createPersonalWorkoutForTrainee,
@@ -20,6 +21,7 @@ import {
   getWorkoutSessionDraftForTrainee,
   listWorkoutLogsForExportTrainee,
   listWorkoutSessionDraftsForTrainee,
+  listProgramTemplatesForTrainee,
   listWorkoutsForTrainee,
   restoreTraineeProgram,
   swapExerciseForTraineeFromWorkout,
@@ -32,7 +34,7 @@ import {
   trackSessionLogged,
   trackSessionStarted,
 } from "../services/recommendation-telemetry/recommendation-telemetry.service"
-import { getAccessToken } from "./route.utils"
+import { getAccessToken, sendData } from "./route.utils"
 import {
   copyProgramWeekSchema,
   createWorkoutLogSchema,
@@ -59,6 +61,23 @@ workoutRouter.get(
   asyncHandler(async (req, res) => {
     const { profile } = await requireCurrentProfile(getAccessToken(req))
     res.json(await listWorkoutsForTrainee(profile))
+  }),
+)
+
+// Registered before "/:workoutId" so "templates" is never read as a workout id.
+workoutRouter.get(
+  "/templates",
+  asyncHandler(async (req, res) => {
+    const { profile } = await requireCurrentProfile(getAccessToken(req))
+    sendData(res, await listProgramTemplatesForTrainee(profile))
+  }),
+)
+
+workoutRouter.post(
+  "/templates/:programId/adopt",
+  validated({ params: programIdParams }, async (req, res) => {
+    const { profile } = await requireCurrentProfile(getAccessToken(req))
+    sendData(res, await adoptProgramTemplateForTrainee(profile, req.params.programId), { status: 201 })
   }),
 )
 

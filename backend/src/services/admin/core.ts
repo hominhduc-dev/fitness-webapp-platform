@@ -361,6 +361,11 @@ function serializeProgramSummary(program: ProgramSummaryRecord) {
     id: program.id,
     name: program.name,
     workoutsPerWeek: program.workoutsPerWeek || program._count.workouts,
+    isTemplate: program.isTemplate,
+    archivedAt: program.archivedAt ?? null,
+    // A trainee's own clone of a template is listed too; it can never be
+    // published, so the console hides the toggle for it.
+    isTemplateCopy: Boolean(program.templateSourceId),
   }
 }
 
@@ -1663,6 +1668,64 @@ async function listAdminPrograms(profile: SerializedProfile, options?: { search?
       matchesSearch([program.name, program.description, program.createdBy.name, program.createdBy.email], search),
     )
     .map((program) => serializeProgramSummary(program as ProgramSummaryRecord))
+}
+
+/**
+ * Publishes a program as a starter template, or takes it back. The program's
+ * own difficulty decides which level it is listed under for trainees.
+ *
+ * Unpublishing only hides it from the picker: trainees who already adopted it
+ * train on their own clone, which this does not touch.
+ */
+async function setAdminProgramTemplate(profile: SerializedProfile, programId: string, isTemplate: boolean) {
+  assertAdmin(profile)
+  const db = ensurePrisma()
+  const program = await db.program.findUnique({
+    include: {
+      _count: { select: { workouts: true } },
+      createdBy: true,
+    },
+    where: { id: programId },
+  })
+
+  if (!program) {
+    throw new NotFoundError("Không tìm thấy chương trình.")
+  }
+
+  if (isTemplate) {
+    if (program.templateSourceId) {
+      throw new ConflictError("Đây là bản sao trainee tạo từ template, không thể đăng làm template.")
+    }
+
+    if (program.archivedAt) {
+      throw new ConflictError("Chương trình đã lưu trữ, hãy khôi phục trước khi đăng làm template.")
+    }
+
+    if (program._count.workouts === 0) {
+      throw new ConflictError("Chương trình chưa có buổi tập nào, chưa thể đăng làm template.")
+    }
+  }
+
+  await db.$transaction(async (transaction) => {
+    await transaction.program.update({
+      data: { isTemplate },
+      where: { id: program.id },
+    })
+
+    await logAdminAudit(transaction, profile.id, {
+      action: isTemplate ? "program.template_published" : "program.template_unpublished",
+      entityId: program.id,
+      entityLabel: program.name,
+      entityType: "program",
+      metadata: {
+        createdById: program.createdById,
+        createdByName: program.createdBy.name,
+        difficulty: program.difficulty,
+      },
+    })
+  })
+
+  return { id: program.id, isTemplate }
 }
 
 async function deleteAdminProgram(profile: SerializedProfile, programId: string) {
@@ -3488,6 +3551,7 @@ export {
   deleteAdminExercise,
   deleteAdminExerciseGroup,
   deleteAdminProgram,
+  setAdminProgramTemplate,
   getAdminDashboard,
   getAdminUserDetail,
   listAdminAuditLogs,

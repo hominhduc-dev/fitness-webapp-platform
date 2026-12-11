@@ -17,6 +17,7 @@ import { profileMessages } from "@/lib/i18n/messages/profile"
 import { progressMessages } from "@/lib/i18n/messages/progress"
 import { scheduleMessages } from "@/lib/i18n/messages/schedule"
 import { workoutMessages } from "@/lib/i18n/messages/workout"
+import { programTemplatesMessages } from "@/lib/i18n/messages/program-templates"
 import { traineeHubMessages } from "@/lib/i18n/messages/trainee-hub"
 import { trainingRecommendationMessages } from "@/lib/i18n/messages/training-recommendation"
 import { volumeRecoveryMessages } from "@/lib/i18n/messages/volume-recovery"
@@ -37,6 +38,7 @@ const enMessages = {
   ...dashboardMessages.en,
   ...scheduleMessages.en,
   ...workoutMessages.en,
+  ...programTemplatesMessages.en,
   ...volumeRecoveryMessages.en,
   ...trainingRecommendationMessages.en,
   ...progressMessages.en,
@@ -63,6 +65,7 @@ const viMessages: AppMessages = {
   ...dashboardMessages.vi,
   ...scheduleMessages.vi,
   ...workoutMessages.vi,
+  ...programTemplatesMessages.vi,
   ...volumeRecoveryMessages.vi,
   ...trainingRecommendationMessages.vi,
   ...progressMessages.vi,

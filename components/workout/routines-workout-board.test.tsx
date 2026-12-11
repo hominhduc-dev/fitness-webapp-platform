@@ -90,3 +90,18 @@ describe("RoutinesWorkoutBoard", () => {
     expect(screen.getByRole("heading", { name: "My AI program" })).toBeInTheDocument()
   })
 })
+
+describe("RoutinesWorkoutBoard starter plans", () => {
+  it("always offers the starter plans next to the AI builder", () => {
+    renderBoard({ programs: [coachProgram] })
+
+    expect(screen.getByRole("link", { name: messages.en.programTemplates.entryButton })).toHaveAttribute("href", "/workout/templates")
+  })
+
+  it("leads an empty board with a ready-made plan", () => {
+    renderBoard({})
+
+    expect(screen.getByText(messages.en.programTemplates.emptyBoardTitle)).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: messages.en.programTemplates.emptyBoardAction })).toHaveAttribute("href", "/workout/templates")
+  })
+})
