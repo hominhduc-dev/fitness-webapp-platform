@@ -41,7 +41,7 @@ UI copy is localized for Vietnamese and English.
 
 ## Screenshots
 
-Captured from the running app with demo data (fictional users, Vietnamese UI). More in [`docs/screenshots/`](docs/screenshots).
+Captured from the running app with demo data (fictional users, Vietnamese UI). More in [`docs/screenshots/`](docs/screenshots); retake them with `npm run screenshots` ([how](scripts/screenshots/README.md)).
 
 ### Trainee – mobile
 
@@ -418,6 +418,7 @@ You do not commit generated Prisma Client files from `node_modules`.
 | `npm run seed:exercises` | Seed exercise data |
 | `npm run seed:foods` | Seed food data |
 | `npm run create:admin` | Create an admin account |
+| `npm run screenshots` | Retake the README screenshots with demo data ([details](scripts/screenshots/README.md)) |
 
 ### Backend
 
