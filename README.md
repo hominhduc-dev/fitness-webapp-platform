@@ -17,6 +17,7 @@ UI copy is localized for Vietnamese and English.
 
 ## Contents
 
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [Screens and Roles](#screens-and-roles)
 - [Tech Stack](#tech-stack)
@@ -35,6 +36,32 @@ UI copy is localized for Vietnamese and English.
 - [Security](#security)
 - [Third-party Assets](#third-party-assets)
 - [License](#license)
+
+---
+
+## Screenshots
+
+Captured from the running app with demo data (fictional users, Vietnamese UI). More in [`docs/screenshots/`](docs/screenshots); retake them with `npm run screenshots` ([how](scripts/screenshots/README.md)).
+
+### Trainee – mobile
+
+| Dashboard | Workout session | Meal tracking | Progress |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/mobile-dashboard.png" width="200" alt="Trainee dashboard with today's workout, quick actions and readiness" /> | <img src="docs/screenshots/mobile-workout-session.png" width="200" alt="Live workout session logging sets, reps, weight and RIR" /> | <img src="docs/screenshots/mobile-meals.png" width="200" alt="Daily calories and macros against the goal" /> | <img src="docs/screenshots/mobile-progress.png" width="200" alt="Weekly readiness ring and body weight trend" /> |
+
+### Trainee – desktop
+
+| Dashboard | Progress |
+| --- | --- |
+| <img src="docs/screenshots/trainee-dashboard.png" alt="Desktop dashboard: today's workout, readiness, nutrition, weekly progress and recent activity" /> | <img src="docs/screenshots/trainee-progress.png" alt="Progress: weekly summary, body weight trend and 90-day stats" /> |
+
+### Coach and admin
+
+| Coach dashboard | Trainee detail |
+| --- | --- |
+| <img src="docs/screenshots/coach-dashboard.png" alt="Coach dashboard: weekly overview, pending requests and training rhythm" /> | <img src="docs/screenshots/coach-trainee-detail.png" alt="Trainee detail: adherence, check-in, readiness and strength trends" /> |
+| **Program builder** | **Admin overview** |
+| <img src="docs/screenshots/coach-program-builder.png" alt="Program builder with the weekly structure of a 6-week program" /> | <img src="docs/screenshots/admin-dashboard.png" alt="Admin overview: users, activity charts, newest users and pending approvals" /> |
 
 ---
 
@@ -399,6 +426,7 @@ You do not commit generated Prisma Client files from `node_modules`.
 | `npm run seed:foods` | Seed food data |
 | `npm --prefix backend run seed:program-templates` | Seed starter program templates (`--dry-run` / `--apply`) |
 | `npm run create:admin` | Create an admin account |
+| `npm run screenshots` | Retake the README screenshots with demo data ([details](scripts/screenshots/README.md)) |
 
 ### Backend
 
