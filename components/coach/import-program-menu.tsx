@@ -11,10 +11,11 @@ import { fetchGoogleConnection } from "@/lib/fitness/api"
 import { programImportMessages } from "@/lib/i18n/messages/program-import"
 import { useCoachData } from "@/lib/queries/coach-data"
 import { queryKeys } from "@/lib/queries/keys"
+import { cn } from "@/lib/utils"
 
 export type ProgramImportSource = "excel" | "image" | "google"
 
-export function ImportProgramMenu({ onSelect }: { onSelect: (source: ProgramImportSource) => void }) {
+export function ImportProgramMenu({ onSelect, compact = false }: { onSelect: (source: ProgramImportSource) => void; compact?: boolean }) {
   const { locale, messages } = useLocale()
   const [open, setOpen] = useState(false)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -37,7 +38,12 @@ export function ImportProgramMenu({ onSelect }: { onSelect: (source: ProgramImpo
         <Button
           type="button"
           variant="outline"
-          className="rounded-xl bg-transparent"
+          aria-label={compact ? messages.coach.importProgram : undefined}
+          className={cn(
+            "rounded-xl bg-transparent",
+            compact && "h-9 min-w-0 flex-1 shrink gap-1 rounded-lg px-2 text-xs sm:h-10 sm:flex-none sm:gap-2 sm:px-3 sm:text-sm",
+          )}
+          title={compact ? messages.coach.importProgram : undefined}
           onPointerEnter={(event) => {
             if (event.pointerType !== "mouse") return
             cancelClose()
@@ -48,7 +54,12 @@ export function ImportProgramMenu({ onSelect }: { onSelect: (source: ProgramImpo
           }}
         >
           <Upload className="size-4" />
-          {messages.coach.importProgram}
+          {compact ? (
+            <>
+              <span className="min-w-0 truncate sm:hidden">{messages.coach.importProgramCompact}</span>
+              <span className="hidden min-w-0 truncate sm:inline">{messages.coach.importProgram}</span>
+            </>
+          ) : messages.coach.importProgram}
           <ChevronDown className="size-3.5" />
         </Button>
       </DropdownMenuTrigger>

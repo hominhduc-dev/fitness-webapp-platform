@@ -22,6 +22,7 @@ type ExportProgramLogsDialogProps = {
   /** Controlled open state, for opening it from elsewhere (e.g. a card menu). */
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  compactTrigger?: boolean
 }
 
 export function ExportProgramLogsDialog({
@@ -32,6 +33,7 @@ export function ExportProgramLogsDialog({
   programStartDate,
   open,
   onOpenChange,
+  compactTrigger = false,
 }: ExportProgramLogsDialogProps) {
   const queries = useExportQueries()
   const sheetsExport = useCoachSheetsExport()
@@ -116,6 +118,7 @@ export function ExportProgramLogsDialog({
       }))}
       title={`${messages.workoutPage.exportLogs} - ${programName}`}
       triggerLabel={messages.workoutPage.exportLogs}
+      triggerClassName={compactTrigger ? "h-9 min-w-0 flex-1 shrink gap-1 rounded-lg px-2 text-xs sm:h-10 sm:flex-none sm:gap-2 sm:px-3 sm:text-sm" : undefined}
       open={open}
       onOpenChange={onOpenChange}
     />
