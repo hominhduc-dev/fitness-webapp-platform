@@ -78,7 +78,7 @@ jobs:
             MIGRATION_DIR=$(mktemp -d)
             trap 'rm -rf "$MIGRATION_DIR"' EXIT
             DB_PASSWORD=$(docker exec supabase-db sh -c 'printf %s "$POSTGRES_PASSWORD"')
-            DB_PASSWORD_ENCODED=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.stdin.read(), safe=""))' <<< "$DB_PASSWORD")
+            DB_PASSWORD_ENCODED=$(printf %s "$DB_PASSWORD" | python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.stdin.read(), safe=""))')
             unset DB_PASSWORD
             cat > "$MIGRATION_DIR/compose.override.yml" <<EOF
             services:
