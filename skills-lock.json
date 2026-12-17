@@ -1,6 +1,30 @@
 {
   "version": 1,
   "skills": {
+    "academic-report-docx": {
+      "source": "hominhduc-dev/ai-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/academic-report-docx/SKILL.md",
+      "computedHash": "18b8dcde9cb5872d29c460772b449b7e2188cba73cf507f8896f894dd14feadf"
+    },
+    "demo-video-production": {
+      "source": "hominhduc-dev/ai-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/demo-video-production/SKILL.md",
+      "computedHash": "2ae13debd1a22e46b0a8ab21c31dcd4cabf2e8f923398b63fa96264fafbb0b8c"
+    },
+    "e2e-report-screenshots": {
+      "source": "hominhduc-dev/ai-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/e2e-report-screenshots/SKILL.md",
+      "computedHash": "1ba2a8197730e48f88eeb7af94084378044aedff6ecfc94db83804a152ab335a"
+    },
+    "security-audit": {
+      "source": "hominhduc-dev/ai-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/security-audit/SKILL.md",
+      "computedHash": "e4deb40fed0406683e07ab5801552929327ac089001797f4ac0db8d8b669d712"
+    },
     "supabase": {
       "source": "supabase/agent-skills",
       "sourceType": "github",
@@ -12,6 +36,12 @@
       "sourceType": "github",
       "skillPath": "skills/supabase-postgres-best-practices/SKILL.md",
       "computedHash": "3639bed1f40b3fbadae79fee631c42c89b2d1f5c30b05d5aa3cca06422a6bbbc"
+    },
+    "technical-diagrams-drawio": {
+      "source": "hominhduc-dev/ai-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/technical-diagrams-drawio/SKILL.md",
+      "computedHash": "7ac6a5051d90e759fe2585752a1d4118d1ae69837d2a87eefba3d74a691fe7df"
     }
   }
 }

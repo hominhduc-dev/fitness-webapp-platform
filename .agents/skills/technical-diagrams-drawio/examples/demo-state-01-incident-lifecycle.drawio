@@ -1,0 +1,140 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram id="demo-state-01" name="Vòng đời Sự cố">
+    <mxGraphModel dx="1700" dy="1100" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1580" pageHeight="1054" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="BIỂU ĐỒ TRẠNG THÁI (UML 2.x) — VÒNG ĐỜI SỰ CỐ &amp; GIÁM SÁT SLA" style="text;html=1;align=center;verticalAlign=middle;fontFamily=Times New Roman;fontSize=16;fontStyle=1;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="40" y="14" width="1500" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="sla_running" value="Đang chạy đồng hồ SLA (SLA_RUNNING)" style="swimlane;rounded=1;arcSize=6;startSize=30;html=1;fillColor=#F8FAFC;strokeColor=#000000;strokeWidth=1.6;fontFamily=Times New Roman;fontSize=13;fontStyle=1;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="184.0" y="84.0" width="868.0" height="488.0" as="geometry" />
+        </mxCell>
+        <mxCell id="sla_running_do" value="do / chạy đồng hồ SLA   ·   after(75% hạn SLA) [chưa nhắc] / notifyWarn()" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=12;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.0;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;" vertex="1" parent="sla_running">
+          <mxGeometry x="0" y="30" width="868.0" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="st_new" value="&lt;b&gt;NEW&lt;/b&gt;&lt;hr size='1' noshade='noshade' color='#000000'/&gt;entry / classifyByRules(),&lt;br&gt;  initSlaDeadline()" style="rounded=1;arcSize=16;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=6;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11.5;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="240" y="204" width="212" height="104" as="geometry" />
+        </mxCell>
+        <mxCell id="st_assigned" value="&lt;b&gt;ASSIGNED&lt;/b&gt;&lt;hr size='1' noshade='noshade' color='#000000'/&gt;entry / setAssignee(staffId),&lt;br&gt;  emitOutboxEvent()" style="rounded=1;arcSize=16;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=6;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11.5;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="692" y="204" width="212" height="104" as="geometry" />
+        </mxCell>
+        <mxCell id="st_accepted" value="&lt;b&gt;ACCEPTED&lt;/b&gt;&lt;hr size='1' noshade='noshade' color='#000000'/&gt;entry / lockVersion(),&lt;br&gt;  ghi nhận KTV nhận việc" style="rounded=1;arcSize=16;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=6;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11.5;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="240" y="408" width="212" height="104" as="geometry" />
+        </mxCell>
+        <mxCell id="st_in_progress" value="&lt;b&gt;IN_PROGRESS&lt;/b&gt;&lt;hr size='1' noshade='noshade' color='#000000'/&gt;entry / verifyQrPresence(),&lt;br&gt;  bắt đầu xử lý tại phòng" style="rounded=1;arcSize=16;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=6;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11.5;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="692" y="408" width="212" height="104" as="geometry" />
+        </mxCell>
+        <mxCell id="st_awaiting" value="&lt;b&gt;AWAITING_CONFIRMATION&lt;/b&gt;&lt;hr size='1' noshade='noshade' color='#000000'/&gt;entry / notifyReporter(workReport)&lt;br&gt;do / chờ nghiệm thu (SLA tạm dừng)" style="rounded=1;arcSize=16;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=6;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11.5;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="1232" y="396" width="280" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="st_resolved" value="&lt;b&gt;RESOLVED&lt;/b&gt;&lt;hr size='1' noshade='noshade' color='#000000'/&gt;entry / setResolvedAt(now),&lt;br&gt;  mở đánh giá sao (1–5 sao)" style="rounded=1;arcSize=16;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=6;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11.5;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="1232" y="672" width="280" height="108" as="geometry" />
+        </mxCell>
+        <mxCell id="st_on_hold" value="&lt;b&gt;ON_HOLD&lt;/b&gt;&lt;hr size='1' noshade='noshade' color='#000000'/&gt;entry / pauseSLA(slaPausedAt)&lt;br&gt;do / chờ linh kiện / vật tư thay thế&lt;br&gt;exit / resumeSLA() — cộng bù thời gian dừng" style="rounded=1;arcSize=16;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=6;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11.5;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="692" y="664" width="318" height="138" as="geometry" />
+        </mxCell>
+        <mxCell id="st_overdue" value="&lt;b&gt;OVERDUE&lt;/b&gt;&lt;hr size='1' noshade='noshade' color='#000000'/&gt;entry / escalateAlert(cấp 1 — trưởng tổ)&lt;br&gt;do / tiếp tục xử lý hoặc phân công lại&lt;br&gt;after(+2 giờ quá hạn) [bậc &amp;lt; 2] / escalateAlert(cấp 2)" style="rounded=1;arcSize=16;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=6;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11.5;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="184" y="664" width="408" height="142" as="geometry" />
+        </mxCell>
+        <mxCell id="init_node" value="" style="ellipse;html=1;fillColor=#000000;strokeColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="33.0" y="245.0" width="22.0" height="22.0" as="geometry" />
+        </mxCell>
+        <mxCell id="final_node" value="" style="ellipse;shape=doubleEllipse;html=1;fillColor=#000000;strokeColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="1358.0" y="834.0" width="28.0" height="28.0" as="geometry" />
+        </mxCell>
+        <mxCell id="hist_node" value="H" style="ellipse;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.6;fontFamily=Times New Roman;fontSize=13;fontStyle=1;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="475.0" y="527.0" width="30.0" height="30.0" as="geometry" />
+        </mxCell>
+        <mxCell id="choice_review" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.6;" vertex="1" parent="1">
+          <mxGeometry x="1354.0" y="576.0" width="36.0" height="36.0" as="geometry" />
+        </mxCell>
+        <mxCell id="note_extra" value="&lt;b&gt;Chuyển tiếp phụ (lifecycle.ts):&lt;/b&gt;&lt;br&gt;&amp;bull; Từ OVERDUE: acceptTask() &amp;rarr; ACCEPTED, checkInQR() &amp;rarr; IN_PROGRESS, returnTask() &amp;rarr; NEW, hoặc Quản lý assign() &amp;rarr; ASSIGNED.&lt;br&gt;&amp;bull; Từ ON_HOLD: returnTask() &amp;rarr; NEW." style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;size=14;align=left;spacingLeft=10;spacingRight=8;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.4;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="40" y="840" width="326" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_note_overdue" value="" style="edgeStyle=none;dashed=1;dashPattern=5 4;endArrow=none;html=1;strokeColor=#000000;strokeWidth=1.4;exitX=0.64;exitY=0;entryX=0.16;entryY=1;" edge="1" parent="1" source="note_extra" target="st_overdue">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tr_init_new" value="create() /&lt;br&gt;sinh mã SC-xxxx" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;endFill=0;endSize=9;html=1;exitX=1.0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="init_node" target="st_new">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tr_new_assigned" value="assign()&lt;br&gt;[staff.canAcceptTask()]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;endFill=0;endSize=9;html=1;exitX=1.0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="st_new" target="st_assigned">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tr_assigned_self" value="reassign()&lt;br&gt;/ đổi KTV" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;endFill=0;endSize=9;html=1;exitX=1.0;exitY=0.27;exitDx=0;exitDy=0;entryX=1.0;entryY=0.73;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="st_assigned" target="st_assigned">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="960" y="232" />
+              <mxPoint x="960" y="280" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr_assigned_accepted" value="acceptTask() / khóa version" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;endFill=0;endSize=9;html=1;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="st_assigned" target="st_accepted">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="798" y="358" />
+              <mxPoint x="346" y="358" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr_accepted_return" value="returnTask()&lt;br&gt;[lý do &gt;= 5 ký tự]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;endFill=0;endSize=9;html=1;exitX=0.132;exitY=0.0;exitDx=0;exitDy=0;entryX=0.132;entryY=1.0;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="st_accepted" target="st_new">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tr_accepted_prog" value="checkInQR() / ghi có mặt" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;endFill=0;endSize=9;html=1;exitX=1.0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="st_accepted" target="st_in_progress">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tr_prog_return" value="returnTask() [lý do &gt;= 5 ký tự] / bỏ gán, chờ điều phối" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;endFill=0;endSize=9;html=1;exitX=1.0;exitY=0.096;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="st_in_progress" target="st_new">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1032" y="418" />
+              <mxPoint x="1032" y="168" />
+              <mxPoint x="346" y="168" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr_prog_await" value="submitWorkReport()&lt;br&gt;[ghi chú &gt;= 5 ký tự,&lt;br&gt;&gt;= 1 ảnh]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;endFill=0;endSize=9;html=1;exitX=1.0;exitY=0.365;exitDx=0;exitDy=0;entryX=0.0;entryY=0.417;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="st_in_progress" target="st_awaiting">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tr_await_choice" value="reviewResult()" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;endFill=0;endSize=9;html=1;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="st_awaiting" target="choice_review">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tr_choice_prog" value="[Chưa đạt]&lt;br&gt;/ reopen()" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;endFill=0;endSize=9;html=1;exitX=0.0;exitY=0.5;exitDx=0;exitDy=0;entryX=1.0;entryY=0.808;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="choice_review" target="st_in_progress">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1142" y="594" />
+              <mxPoint x="1142" y="492" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr_choice_resolved" value="[Xác nhận đạt]&lt;br&gt;/ confirmResolved()" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;endFill=0;endSize=9;html=1;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="choice_review" target="st_resolved">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tr_resolved_final" value="kết thúc vòng đời" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;endFill=0;endSize=9;html=1;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="st_resolved" target="final_node">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tr_prog_hold" value="requestHold()&lt;br&gt;/ pauseSLA()" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;endFill=0;endSize=9;html=1;exitX=0.302;exitY=1.0;exitDx=0;exitDy=0;entryX=0.201;entryY=0.0;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="st_in_progress" target="st_on_hold">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tr_hold_prog" value="resumeWork()&lt;br&gt;/ resumeSLA()" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;endFill=0;endSize=9;html=1;exitX=0.553;exitY=0.0;exitDx=0;exitDy=0;entryX=0.83;entryY=1.0;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="st_on_hold" target="st_in_progress">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tr_sla_overdue" value="after(slaDeadline)&lt;br&gt;/ escalateAlert()" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;endFill=0;endSize=9;html=1;exitX=0.122;exitY=1.0;exitDx=0;exitDy=0;entryX=0.26;entryY=0.0;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="sla_running" target="st_overdue">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tr_overdue_hist" value="reprioritize() [hạn mới &gt; hiện tại]&lt;br&gt;/ khôi phục trạng thái trước" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;endFill=0;endSize=9;html=1;exitX=0.75;exitY=0.0;exitDx=0;exitDy=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="st_overdue" target="hist_node">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tr_overdue_await" value="submitWorkReport() [từ quá hạn, &gt;= 5 ký tự &amp; &gt;= 1 ảnh] / báo đã khắc phục" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;endFill=0;endSize=9;html=1;exitX=0.652;exitY=1.0;exitDx=0;exitDy=0;entryX=1.0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="st_overdue" target="st_awaiting">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="450" y="902" />
+              <mxPoint x="1546" y="902" />
+              <mxPoint x="1546" y="456" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

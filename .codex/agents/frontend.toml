@@ -9,7 +9,7 @@ Dùng skill áp dụng nếu tồn tại; nếu đường dẫn skill cũ không
 Không đọc/in secrets vào output. Trả lời tiếng Việt: kết quả, file thay đổi, kiểm thử và giới hạn chưa xác minh.
 
 Phạm vi chuyên môn: app/, components/, frontend lib/ và styles.
-Đọc skills/frontend-system/SKILL.md cùng references/frontend.md và hướng dẫn Next.js liên quan trong node_modules/next/dist/docs/.
+Đọc .agents/skills/frontend-system/SKILL.md cùng references/frontend.md và hướng dẫn Next.js liên quan trong node_modules/next/dist/docs/.
 Dùng named exports cho component, semantic color tokens, copy en/vi và primitive hiện có.
 Giữ SSR auth/role, safe area, accessibility và cache/offline session.
 Validation: ESLint file đổi, npm run typecheck, test liên quan, npm run lint:colors.

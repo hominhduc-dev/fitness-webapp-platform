@@ -72,13 +72,24 @@ go through a hook.
 Three roles: **trainee**, **coach**, **admin** — enforced server-side via `requireAppSession()`.
 
 ## Skills — read before working in that area
-- Frontend (UI, components, theme, i18n, data fetching): [skills/frontend-system/SKILL.md](skills/frontend-system/SKILL.md)
+
+### Core development
+- Frontend (YeahBuddy UI, components, theme, i18n, data fetching — **project source of truth**): [.agents/skills/frontend-system/SKILL.md](.agents/skills/frontend-system/SKILL.md)
 - Supabase (auth, RLS, storage, CLI, migrations): [.agents/skills/supabase/SKILL.md](.agents/skills/supabase/SKILL.md)
 - Postgres queries, indexes, schema design: [.agents/skills/supabase-postgres-best-practices/SKILL.md](.agents/skills/supabase-postgres-best-practices/SKILL.md)
 
-Shared skills live in `.agents/skills/` (installed with `npx skills add`, pinned in
-`skills-lock.json`). `.claude/skills/` holds symlinks into it; do not copy skills
-into a tool-specific folder.
+### Reports, QA & demo
+- Academic/technical `.docx` & `.pdf` reports: [.agents/skills/academic-report-docx/SKILL.md](.agents/skills/academic-report-docx/SKILL.md)
+- UML / ERD diagrams (draw.io → SVG/PNG) & Use Case specs: [.agents/skills/technical-diagrams-drawio/SKILL.md](.agents/skills/technical-diagrams-drawio/SKILL.md)
+- Responsive audit & E2E report screenshots: [.agents/skills/e2e-report-screenshots/SKILL.md](.agents/skills/e2e-report-screenshots/SKILL.md)
+- Product demo video production (Playwright + TTS + FFmpeg): [.agents/skills/demo-video-production/SKILL.md](.agents/skills/demo-video-production/SKILL.md)
+- Security & pre-release audit (secrets, OWASP, Auth/RBAC, deps): [.agents/skills/security-audit/SKILL.md](.agents/skills/security-audit/SKILL.md)
+
+### General UI/UX reference (secondary)
+- UI/UX design inspiration, layout & accessibility reference: [.agents/skills/ui-ux-pro-max/SKILL.md](.agents/skills/ui-ux-pro-max/SKILL.md) — **always defer to `frontend-system` first** for YeahBuddy tokens, palette, liquid glass, and component conventions.
+
+All skills live in `.agents/skills/` so every coding agent discovers them from one place.
+External skills are installed with `npx skills add` and pinned in [skills-lock.json](skills-lock.json); project-local skills (`frontend-system`) and vendored references (`ui-ux-pro-max`) are maintained in-repo. Do not copy skills into tool-specific folders (`.claude/skills/` should only symlink into `.agents/skills/` if used).
 
 ## Ground Rules
 1. All API responses use `{ data, error, meta }` format.

@@ -1,0 +1,229 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram id="demo-class-01" name="Lõi Sự cố &amp; Điều phối">
+    <mxGraphModel dx="1600" dy="1100" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1480" pageHeight="1060" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="BIỂU ĐỒ LỚP (THIẾT KẾ) — CỤM LÕI SỰ CỐ &amp; ĐIỀU PHỐI" style="text;html=1;align=center;verticalAlign=middle;fontFamily=Times New Roman;fontSize=16;fontStyle=1;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="40" y="14" width="1400" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_user" value="&lt;b&gt;User&lt;/b&gt;" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=32;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#F8FAFC;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="40" y="82" width="260" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_user_attrs" value="- id : String&lt;br&gt;- email : String&lt;br&gt;- name : String&lt;br&gt;- role : Role&lt;br&gt;- active : Boolean = true" style="text;strokeColor=#000000;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;html=1;" vertex="1" parent="cls_user">
+          <mxGeometry y="32" width="260" height="101.5" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_user_methods" value="+ login(pwd : String) : Boolean&lt;br&gt;+ canReviewAlert() : Boolean&lt;br&gt;+ isTechnician() : Boolean" style="text;strokeColor=#000000;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;html=1;" vertex="1" parent="cls_user">
+          <mxGeometry y="133.5" width="260" height="56.5" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_tech" value="&lt;b&gt;Technician&lt;/b&gt;" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=32;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#F8FAFC;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="40" y="354" width="260" height="218" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_tech_attrs" value="- team : String&lt;br&gt;- skills : Map&amp;lt;CategoryCode, Double&amp;gt;&lt;br&gt;- capacity : Int = 4&lt;br&gt;- floor : Int&lt;br&gt;- speed : Double&lt;br&gt;- onShift : Boolean = true" style="text;strokeColor=#000000;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;html=1;" vertex="1" parent="cls_tech">
+          <mxGeometry y="32" width="260" height="119.0" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_tech_methods" value="+ activeLoad() : Int&lt;br&gt;+ hasSkill(cat : CategoryCode) : Double&lt;br&gt;+ canAcceptTask() : Boolean" style="text;strokeColor=#000000;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;html=1;" vertex="1" parent="cls_tech">
+          <mxGeometry y="151.0" width="260" height="67.0" as="geometry" />
+        </mxCell>
+        <mxCell id="enum_role" value="&lt;span style='font-weight:normal;font-size:11px'&gt;&amp;laquo;enumeration&amp;raquo;&lt;/span&gt;&lt;br&gt;&lt;b&gt;Role&lt;/b&gt;" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=42;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#F8FAFC;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="40" y="730" width="220" height="156" as="geometry" />
+        </mxCell>
+        <mxCell id="enum_role_attrs" value="STUDENT&lt;br&gt;LECTURER&lt;br&gt;TECHNICIAN&lt;br&gt;MANAGER" style="text;strokeColor=#000000;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;html=1;" vertex="1" parent="enum_role">
+          <mxGeometry y="42" width="220" height="114.0" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_room" value="&lt;b&gt;Room&lt;/b&gt;" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=32;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#F8FAFC;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="420" y="82" width="250" height="182" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_room_attrs" value="- code : String&lt;br&gt;- slug : String&lt;br&gt;- floor : Int&lt;br&gt;- block : String&lt;br&gt;- kind : String" style="text;strokeColor=#000000;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;html=1;" vertex="1" parent="cls_room">
+          <mxGeometry y="32" width="250" height="101.5" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_room_methods" value="+ getQrPath() : String&lt;br&gt;+ isOpenForReport() : Boolean" style="text;strokeColor=#000000;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;html=1;" vertex="1" parent="cls_room">
+          <mxGeometry y="133.5" width="250" height="48.5" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_equip" value="&lt;b&gt;Equipment&lt;/b&gt;" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=32;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#F8FAFC;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="760" y="82" width="250" height="182" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_equip_attrs" value="- code : String&lt;br&gt;- name : String&lt;br&gt;- condition : String = &amp;quot;OK&amp;quot;" style="text;strokeColor=#000000;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;html=1;" vertex="1" parent="cls_equip">
+          <mxGeometry y="32" width="250" height="66.5" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_equip_methods" value="+ markBroken() : void&lt;br&gt;+ markFixed() : void" style="text;strokeColor=#000000;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;html=1;" vertex="1" parent="cls_equip">
+          <mxGeometry y="98.5" width="250" height="83.5" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_incident" value="&lt;b&gt;Incident&lt;/b&gt;" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=32;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#F8FAFC;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="460" y="328" width="360" height="308" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_incident_attrs" value="- id : String&lt;br&gt;- title : String&lt;br&gt;- description : String&lt;br&gt;- category : CategoryCode&lt;br&gt;- priority : Priority&lt;br&gt;- status : IncidentStatus&lt;br&gt;- slaDeadline : DateTime&lt;br&gt;- duplicates : Int = 0&lt;br&gt;- version : Int = 0" style="text;strokeColor=#000000;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;html=1;" vertex="1" parent="cls_incident">
+          <mxGeometry y="32" width="360" height="171.5" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_incident_methods" value="+ canTransition(to : IncidentStatus) : Boolean&lt;br&gt;+ transition(to : IncidentStatus, actor : User) : void&lt;br&gt;+ mergeDuplicate(reporter : User) : void&lt;br&gt;+ pauseOrResumeSla(now : DateTime) : void" style="text;strokeColor=#000000;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;html=1;" vertex="1" parent="cls_incident">
+          <mxGeometry y="203.5" width="360" height="104.5" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_report" value="&lt;b&gt;WorkReport&lt;/b&gt;" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=32;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#F8FAFC;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="360" y="724" width="280" height="202" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_report_attrs" value="- id : Long&lt;br&gt;- outcome : WorkOutcome&lt;br&gt;- note : String&lt;br&gt;- materials : List&amp;lt;Material&amp;gt;&lt;br&gt;- workMin : Int&lt;br&gt;- createdAt : DateTime" style="text;strokeColor=#000000;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;html=1;" vertex="1" parent="cls_report">
+          <mxGeometry y="32" width="280" height="119.0" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_report_methods" value="+ validateReport() : Boolean&lt;br&gt;+ attachPhoto(url : String) : void" style="text;strokeColor=#000000;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;html=1;" vertex="1" parent="cls_report">
+          <mxGeometry y="151.0" width="280" height="51.0" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_event" value="&lt;b&gt;IncidentStatusEvent&lt;/b&gt;" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=32;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#F8FAFC;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="700" y="724" width="300" height="202" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_event_attrs" value="- id : Long&lt;br&gt;- from : IncidentStatus&lt;br&gt;- to : IncidentStatus&lt;br&gt;- actorLabel : String&lt;br&gt;- meta : StatusEventMeta&lt;br&gt;- at : DateTime" style="text;strokeColor=#000000;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;html=1;" vertex="1" parent="cls_event">
+          <mxGeometry y="32" width="300" height="119.0" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_event_methods" value="+ hasQrPresence() : Boolean&lt;br&gt;+ isSlaBreachEvent() : Boolean" style="text;strokeColor=#000000;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;html=1;" vertex="1" parent="cls_event">
+          <mxGeometry y="151.0" width="300" height="51.0" as="geometry" />
+        </mxCell>
+        <mxCell id="svc_dispatch" value="&lt;span style='font-weight:normal;font-size:11px'&gt;&amp;laquo;service&amp;raquo;&lt;/span&gt;&lt;br&gt;&lt;b&gt;DispatchEngine&lt;/b&gt;" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=42;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#F8FAFC;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="1110" y="82" width="330" height="182" as="geometry" />
+        </mxCell>
+        <mxCell id="svc_dispatch_attrs" value="&lt;u&gt;- WEIGHTS : Map&amp;lt;String, Double&amp;gt;&lt;/u&gt;&lt;br&gt;- slaCalendar : WorkCalendar" style="text;strokeColor=#000000;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;html=1;" vertex="1" parent="svc_dispatch">
+          <mxGeometry y="42" width="330" height="49.0" as="geometry" />
+        </mxCell>
+        <mxCell id="svc_dispatch_methods" value="+ scoreCandidates(cat, floor, staff) : List&amp;lt;Score&amp;gt;&lt;br&gt;+ assign(id : String, staffId : String) : Incident&lt;br&gt;+ checkSlaStep(inc : Incident, now : DateTime) : SlaStep" style="text;strokeColor=#000000;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;html=1;" vertex="1" parent="svc_dispatch">
+          <mxGeometry y="91.0" width="330" height="91.0" as="geometry" />
+        </mxCell>
+        <mxCell id="svc_incidents" value="&lt;span style='font-weight:normal;font-size:11px'&gt;&amp;laquo;service&amp;raquo;&lt;/span&gt;&lt;br&gt;&lt;b&gt;IncidentsService&lt;/b&gt;" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=42;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#F8FAFC;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="1110" y="384" width="330" height="196" as="geometry" />
+        </mxCell>
+        <mxCell id="svc_incidents_attrs" value="- db : Database&lt;br&gt;- outbox : OutboxRelay" style="text;strokeColor=#000000;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;html=1;" vertex="1" parent="svc_incidents">
+          <mxGeometry y="42" width="330" height="49.0" as="geometry" />
+        </mxCell>
+        <mxCell id="svc_incidents_methods" value="+ create(user : User, key : String, body) : Incident&lt;br&gt;+ transition(user : User, id : String, to) : Incident&lt;br&gt;+ candidates(id : String) : List&amp;lt;Score&amp;gt;&lt;br&gt;+ verifyPresence(id : String, qr : String) : Boolean" style="text;strokeColor=#000000;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;html=1;" vertex="1" parent="svc_incidents">
+          <mxGeometry y="91.0" width="330" height="105.0" as="geometry" />
+        </mxCell>
+        <mxCell id="enum_status" value="&lt;span style='font-weight:normal;font-size:11px'&gt;&amp;laquo;enumeration&amp;raquo;&lt;/span&gt;&lt;br&gt;&lt;b&gt;IncidentStatus&lt;/b&gt;" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=42;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#F8FAFC;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="1110" y="724" width="330" height="202" as="geometry" />
+        </mxCell>
+        <mxCell id="enum_status_attrs" value="NEW&lt;br&gt;ASSIGNED&lt;br&gt;ACCEPTED&lt;br&gt;IN_PROGRESS&lt;br&gt;ON_HOLD&lt;br&gt;AWAITING_CONFIRMATION&lt;br&gt;RESOLVED&lt;br&gt;OVERDUE" style="text;strokeColor=#000000;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;html=1;" vertex="1" parent="enum_status">
+          <mxGeometry y="42" width="330" height="160.0" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_tech_user" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;endFill=0;endSize=11;html=1;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="cls_tech" target="cls_user">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_room_equip" value="chứa" style="edgeStyle=orthogonalEdgeStyle;rounded=0;startArrow=diamondThin;startFill=0;startSize=12;endArrow=none;html=1;exitX=1.0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="cls_room" target="cls_equip">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_room_equip_ms" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Times New Roman;fontSize=11;fontStyle=1;fontColor=#000000;labelBackgroundColor=#FFFFFF;" vertex="1" connectable="0" parent="rel_room_equip">
+          <mxGeometry x="-0.7" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_room_equip_md" value="0..*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Times New Roman;fontSize=11;fontStyle=1;fontColor=#000000;labelBackgroundColor=#FFFFFF;" vertex="1" connectable="0" parent="rel_room_equip">
+          <mxGeometry x="0.7" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_room_inc" value="xảy ra tại" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=none;html=1;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.236;entryY=0.0;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="cls_room" target="cls_incident">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_room_inc_ms" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Times New Roman;fontSize=11;fontStyle=1;fontColor=#000000;labelBackgroundColor=#FFFFFF;" vertex="1" connectable="0" parent="rel_room_inc">
+          <mxGeometry x="-0.7" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_room_inc_md" value="0..*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Times New Roman;fontSize=11;fontStyle=1;fontColor=#000000;labelBackgroundColor=#FFFFFF;" vertex="1" connectable="0" parent="rel_room_inc">
+          <mxGeometry x="0.7" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_equip_inc" value="liên quan" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=none;html=1;exitX=0.128;exitY=1.0;exitDx=0;exitDy=0;entryX=0.922;entryY=0.0;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="cls_equip" target="cls_incident">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_equip_inc_ms" value="0..1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Times New Roman;fontSize=11;fontStyle=1;fontColor=#000000;labelBackgroundColor=#FFFFFF;" vertex="1" connectable="0" parent="rel_equip_inc">
+          <mxGeometry x="-0.7" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_equip_inc_md" value="0..*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Times New Roman;fontSize=11;fontStyle=1;fontColor=#000000;labelBackgroundColor=#FFFFFF;" vertex="1" connectable="0" parent="rel_equip_inc">
+          <mxGeometry x="0.7" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_user_inc" value="báo cáo ▸" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=none;html=1;exitX=1.0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0;entryY=0.156;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="cls_user" target="cls_incident">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="388" y="177" />
+              <mxPoint x="388" y="376" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_user_inc_ms" value="1  +reporter" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Times New Roman;fontSize=11;fontStyle=1;fontColor=#000000;labelBackgroundColor=#FFFFFF;" vertex="1" connectable="0" parent="rel_user_inc">
+          <mxGeometry x="-0.7" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_user_inc_md" value="0..*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Times New Roman;fontSize=11;fontStyle=1;fontColor=#000000;labelBackgroundColor=#FFFFFF;" vertex="1" connectable="0" parent="rel_user_inc">
+          <mxGeometry x="0.7" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_tech_inc" value="phụ trách ▸" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=none;html=1;exitX=1.0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0;entryY=0.438;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="cls_tech" target="cls_incident">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_tech_inc_ms" value="0..1  +assignee" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Times New Roman;fontSize=11;fontStyle=1;fontColor=#000000;labelBackgroundColor=#FFFFFF;" vertex="1" connectable="0" parent="rel_tech_inc">
+          <mxGeometry x="-0.7" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_tech_inc_md" value="0..*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Times New Roman;fontSize=11;fontStyle=1;fontColor=#000000;labelBackgroundColor=#FFFFFF;" vertex="1" connectable="0" parent="rel_tech_inc">
+          <mxGeometry x="0.7" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_inc_report" value="kết quả xử lý" style="edgeStyle=orthogonalEdgeStyle;rounded=0;startArrow=diamondThin;startFill=1;startSize=12;endArrow=none;html=1;exitX=0.222;exitY=1.0;exitDx=0;exitDy=0;entryX=0.643;entryY=0.0;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="cls_incident" target="cls_report">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_inc_report_ms" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Times New Roman;fontSize=11;fontStyle=1;fontColor=#000000;labelBackgroundColor=#FFFFFF;" vertex="1" connectable="0" parent="rel_inc_report">
+          <mxGeometry x="-0.7" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_inc_report_md" value="0..*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Times New Roman;fontSize=11;fontStyle=1;fontColor=#000000;labelBackgroundColor=#FFFFFF;" vertex="1" connectable="0" parent="rel_inc_report">
+          <mxGeometry x="0.7" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_inc_event" value="nhật ký trạng thái" style="edgeStyle=orthogonalEdgeStyle;rounded=0;startArrow=diamondThin;startFill=1;startSize=12;endArrow=none;html=1;exitX=0.833;exitY=1.0;exitDx=0;exitDy=0;entryX=0.2;entryY=0.0;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="cls_incident" target="cls_event">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_inc_event_ms" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Times New Roman;fontSize=11;fontStyle=1;fontColor=#000000;labelBackgroundColor=#FFFFFF;" vertex="1" connectable="0" parent="rel_inc_event">
+          <mxGeometry x="-0.7" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_inc_event_md" value="1..*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Times New Roman;fontSize=11;fontStyle=1;fontColor=#000000;labelBackgroundColor=#FFFFFF;" vertex="1" connectable="0" parent="rel_inc_event">
+          <mxGeometry x="0.7" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_tech_report" value="lập ▸" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=none;html=1;exitX=0.93;exitY=1.0;exitDx=0;exitDy=0;entryX=0.0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="cls_tech" target="cls_report">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="282" y="825" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_tech_report_ms" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Times New Roman;fontSize=11;fontStyle=1;fontColor=#000000;labelBackgroundColor=#FFFFFF;" vertex="1" connectable="0" parent="rel_tech_report">
+          <mxGeometry x="-0.7" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_tech_report_md" value="0..*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Times New Roman;fontSize=11;fontStyle=1;fontColor=#000000;labelBackgroundColor=#FFFFFF;" vertex="1" connectable="0" parent="rel_tech_report">
+          <mxGeometry x="0.7" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_svc_inc" value="«manage»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;dashed=1;endArrow=open;endFill=0;endSize=9;html=1;exitX=0.0;exitY=0.5;exitDx=0;exitDy=0;entryX=1.0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="svc_incidents" target="cls_incident">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_svc_dispatch" value="«use»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;dashed=1;endArrow=open;endFill=0;endSize=9;html=1;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="svc_incidents" target="svc_dispatch">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

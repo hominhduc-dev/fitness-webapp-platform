@@ -1,0 +1,86 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram id="demo-deploy-01" name="Triển khai Production">
+    <mxGraphModel dx="1780" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1680" pageHeight="960" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="BIỂU ĐỒ TRIỂN KHAI (UML 2.x DEPLOYMENT DIAGRAM) — HẠ TẦNG PRODUCTION" style="text;html=1;align=center;verticalAlign=middle;fontFamily=Times New Roman;fontSize=16;fontStyle=1;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="40" y="14" width="1600" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="n_client" value="&amp;laquo;device&amp;raquo;&lt;br&gt;&lt;b&gt;Thiết bị Người dùng&lt;/b&gt;&lt;br&gt;Trình duyệt Web / Mobile PWA&lt;br&gt;[«artifact» Next.js Client Bundle]&lt;br&gt;[«artifact» public/sw.js (Background Sync)]&lt;br&gt;[«artifact» IndexedDB (queue · sent · meta)]" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=14;verticalAlign=top;spacingTop=8;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="40.0" y="106.0" width="280" height="228" as="geometry" />
+        </mxCell>
+        <mxCell id="n_vercel" value="&amp;laquo;executionEnvironment&amp;raquo;&lt;br&gt;&lt;b&gt;Vercel Edge / Cloud&lt;/b&gt;&lt;br&gt;dau-smart-campus.vercel.app&lt;br&gt;[«artifact» apps/web (Next.js 16 build)]&lt;br&gt;[«deployment spec» Biến môi trường: NEXT_PUBLIC_API_URL NEXT_PUBLIC_QR_BASE_URL]" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=14;verticalAlign=top;spacingTop=8;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="40.0" y="464.0" width="280" height="228" as="geometry" />
+        </mxCell>
+        <mxCell id="n_vps" value="&amp;laquo;device&amp;raquo;&lt;br&gt;&lt;b&gt;VPS Linux (Production)&lt;/b&gt;&lt;br&gt;Reverse Proxy + Docker Engine (IPv4)" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=14;verticalAlign=top;spacingTop=8;fillColor=#F8FAFC;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="488.0" y="100.0" width="646" height="614" as="geometry" />
+        </mxCell>
+        <mxCell id="n_nginx" value="&amp;laquo;executionEnvironment&amp;raquo;&lt;br&gt;&lt;b&gt;Nginx Reverse Proxy&lt;/b&gt;&lt;br&gt;dau-api.&lt;IP&gt;.sslip.io · TLS Let's Encrypt :443 · Upgrade /socket.io" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=14;verticalAlign=top;spacingTop=8;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;" vertex="1" parent="n_vps">
+          <mxGeometry x="32" y="76" width="582" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="n_compose" value="&amp;laquo;executionEnvironment&amp;raquo;&lt;br&gt;&lt;b&gt;Docker Compose (docker-compose.prod.yml)&lt;/b&gt;&lt;br&gt;Internal Bridge Network (chỉ gồm redis &amp; api)" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=14;verticalAlign=top;spacingTop=8;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;" vertex="1" parent="n_vps">
+          <mxGeometry x="32" y="256" width="582" height="330" as="geometry" />
+        </mxCell>
+        <mxCell id="n_redis" value="&amp;laquo;executionEnvironment&amp;raquo;&lt;br&gt;&lt;b&gt;Container: redis&lt;/b&gt;&lt;br&gt;redis:7-alpine · :6379&lt;br&gt;128MB · healthcheck&lt;br&gt;[BullMQ queues: &amp;#x27;sla&amp;#x27;, &amp;#x27;ai-classify&amp;#x27;]&lt;br&gt;[Auth RateLimit store]" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=14;verticalAlign=top;spacingTop=8;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;" vertex="1" parent="n_compose">
+          <mxGeometry x="24" y="90" width="192" height="214" as="geometry" />
+        </mxCell>
+        <mxCell id="n_api" value="&amp;laquo;executionEnvironment&amp;raquo;&lt;br&gt;&lt;b&gt;Container: api&lt;/b&gt;&lt;br&gt;ghcr.io/.../dau-smart-campus-api&lt;br&gt;127.0.0.1:4100 → :4000 · 512MB&lt;br&gt;[«artifact» dist/db/migrate.js + drizzle/*.sql (chạy trước khi boot)]&lt;br&gt;[«artifact» dist/main.js (NestJS 12) «manifest» OutboxRelay · Gateway &amp;amp; SlaWorker]" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=14;verticalAlign=top;spacingTop=8;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;" vertex="1" parent="n_compose">
+          <mxGeometry x="306" y="76" width="252" height="242" as="geometry" />
+        </mxCell>
+        <mxCell id="n_supabase" value="&amp;laquo;executionEnvironment&amp;raquo;&lt;br&gt;&lt;b&gt;Supabase Cloud (Singapore)&lt;/b&gt;&lt;br&gt;Managed Database &amp; Object Storage" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=14;verticalAlign=top;spacingTop=8;fillColor=#F8FAFC;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="1306.0" y="106.0" width="334" height="344" as="geometry" />
+        </mxCell>
+        <mxCell id="n_pooler" value="&amp;laquo;executionEnvironment&amp;raquo;&lt;br&gt;&lt;b&gt;Supavisor Session Pooler (:5432)&lt;/b&gt;&lt;br&gt;PostgreSQL 17 (27 bảng · IPv4 · DB_POOL_MAX=5)&lt;br&gt;[«artifact» PostgreSQL Data &amp;amp; Indexes]" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=14;verticalAlign=top;spacingTop=8;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;" vertex="1" parent="n_supabase">
+          <mxGeometry x="22" y="76" width="290" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="n_storage_node" value="&amp;laquo;executionEnvironment&amp;raquo;&lt;br&gt;&lt;b&gt;Supabase Storage (REST API)&lt;/b&gt;&lt;br&gt;Bucket: incident-photos" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=14;verticalAlign=top;spacingTop=8;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;" vertex="1" parent="n_supabase">
+          <mxGeometry x="22" y="222" width="290" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="n_saas" value="&amp;laquo;executionEnvironment&amp;raquo;&lt;br&gt;&lt;b&gt;Dịch vụ Ngoài (SaaS Nodes)&lt;/b&gt;&lt;br&gt;Các node dịch vụ độc lập bên ngoài" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=14;verticalAlign=top;spacingTop=8;fillColor=#F8FAFC;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="1306.0" y="516.0" width="334" height="198" as="geometry" />
+        </mxCell>
+        <mxCell id="n_saas_inner" value="&amp;laquo;executionEnvironment&amp;raquo;&lt;br&gt;&lt;b&gt;Gemini LLM · Web Push (VAPID) · Resend / SMTP&lt;/b&gt;&lt;br&gt;Tích hợp qua HTTPS / VAPID / SMTP" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=14;verticalAlign=top;spacingTop=8;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=11;fontColor=#000000;" vertex="1" parent="n_saas">
+          <mxGeometry x="22" y="76" width="290" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="cp_client_vercel" value="«HTTPS :443»&lt;br&gt;HTML / Static Assets" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=none;html=1;exitX=0.5;exitY=1.0;entryX=0.5;entryY=0.0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=10.5;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="n_client" target="n_vercel">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cp_client_nginx" value="«HTTPS &amp; WSS :443»&lt;br&gt;REST + Socket.IO" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=none;html=1;exitX=1.0;exitY=0.518;entryX=0.0;entryY=0.5;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=10.5;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="n_client" target="n_nginx">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cp_nginx_api" value="«HTTP :4100→4000»&lt;br&gt;proxy_pass" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=none;html=1;exitX=0.742;exitY=1.0;entryX=0.5;entryY=0.0;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=10.5;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="n_nginx" target="n_api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cp_api_redis" value="«TCP :6379»&lt;br&gt;BullMQ · Limit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=none;html=1;exitX=0.0;exitY=0.504;entryX=1.0;entryY=0.486;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=10.5;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="n_api" target="n_redis">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cp_api_pg" value="«TLS :5432»&lt;br&gt;Session Pooler (IPv4)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=none;html=1;exitX=1.0;exitY=0.248;entryX=0.0;entryY=0.5;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=10.5;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="n_api" target="n_pooler">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1186" y="490" />
+              <mxPoint x="1186" y="238" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="cp_api_storage" value="«HTTPS :443»&lt;br&gt;Supabase Storage REST" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=none;html=1;exitX=1.0;exitY=0.462;entryX=0.0;entryY=0.5;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=10.5;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="n_api" target="n_storage_node">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1220" y="540" />
+              <mxPoint x="1220" y="376" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="cp_api_saas" value="«HTTPS / VAPID / SMTP»&lt;br&gt;AI · Web Push · Email" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=none;html=1;exitX=1.0;exitY=0.786;entryX=0.0;entryY=0.5;strokeColor=#000000;strokeWidth=1.5;fontFamily=Times New Roman;fontSize=10.5;fontColor=#000000;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="n_api" target="n_saas_inner">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1220" y="616" />
+              <mxPoint x="1220" y="640" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
