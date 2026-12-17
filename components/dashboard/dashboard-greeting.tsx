@@ -5,6 +5,7 @@ import { CircleCheck, User } from "lucide-react"
 import { useSyncExternalStore } from "react"
 
 import { NotificationBell } from "@/components/layout/notification-bell"
+import { SyncStatusBadge } from "@/components/offline/sync-status-badge"
 import { useLocale } from "@/components/providers/locale-provider"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import type { fetchDashboard } from "@/lib/fitness/api"
@@ -128,7 +129,7 @@ export function DashboardGreeting({
   return (
     <section className="min-w-0">
       <div className="min-w-0 md:hidden">
-        <div className="fixed inset-x-0 top-0 z-50 flex items-start justify-between gap-2 bg-background px-2 pb-2 pt-[calc(0.45rem+env(safe-area-inset-top))]">
+        <div className="fixed inset-x-0 top-0 z-50 flex items-start justify-between gap-2 bg-background pb-2 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-[calc(0.45rem+env(safe-area-inset-top))]">
           <div className="flex min-w-0 items-start gap-2">
             <div className="flex shrink-0 flex-col items-center">
               <button
@@ -153,6 +154,7 @@ export function DashboardGreeting({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
+            <SyncStatusBadge />
             <Link
               href="/progress"
               className="inline-flex h-8 items-center rounded-full border border-primary/25 bg-primary-soft px-3 text-xs font-semibold leading-none text-primary"
@@ -205,7 +207,8 @@ export function DashboardGreeting({
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{copy.motto}</p>
         </div>
-        <div className="flex shrink-0 items-center">
+        <div className="flex shrink-0 items-center gap-2">
+          <SyncStatusBadge />
           <Link
             href="/progress"
             className="inline-flex h-8 items-center rounded-full border border-primary/25 bg-primary-soft px-4 text-sm font-semibold leading-none text-primary transition-colors hover:bg-primary/15"

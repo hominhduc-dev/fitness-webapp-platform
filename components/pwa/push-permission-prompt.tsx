@@ -9,6 +9,8 @@ import { useLocale } from "@/components/providers/locale-provider"
 import { useToast } from "@/components/providers/toast-provider"
 import { Button } from "@/components/ui/button"
 import { usePushNotifications } from "@/lib/push-notifications"
+import { canInstallFrom, readInstallPlatform } from "@/lib/pwa/install-platform"
+import { canShowInstallPrompt } from "@/lib/pwa/install-prompt-state"
 import { canShowPushPrompt, snoozePushPrompt, stopAskingForPushPrompt } from "@/lib/pwa/push-prompt-state"
 import { cn } from "@/lib/utils"
 import { scanActiveSessions } from "@/lib/workout/session-storage"
@@ -59,8 +61,10 @@ export function PushPermissionPrompt() {
     if (!eligible || !canShowPushPrompt()) return
 
     const timer = setTimeout(() => {
-      // The resume-workout chip owns this lane and outranks a soft-ask.
+      // The resume-workout chip and the Home Screen install sheet both outrank
+      // the push soft-ask, so never stack two prompts on top of each other.
       if (scanActiveSessions().length > 0) return
+      if (canInstallFrom(readInstallPlatform()) && canShowInstallPrompt()) return
       setArmed(true)
     }, ENGAGEMENT_DELAY_MS)
 
@@ -105,8 +109,8 @@ export function PushPermissionPrompt() {
       aria-label={copy.title}
       className={cn(
         "fixed z-40 pointer-events-auto",
-        "bottom-[calc(var(--mobile-nav-offset)+4.25rem)] left-1/2 w-[calc(100%-2rem)] max-w-[390px] -translate-x-1/2",
-        "md:left-[280px] md:w-[360px] md:max-w-none md:translate-x-0 md:bottom-6",
+        "bottom-[calc(var(--mobile-nav-offset)+4.5rem)] left-1/2 w-[calc(100%-2rem-env(safe-area-inset-left)-env(safe-area-inset-right))] max-w-[390px] -translate-x-1/2",
+        "md:bottom-6 md:left-auto md:right-6 md:w-[360px] md:max-w-none md:translate-x-0",
       )}
     >
       <div

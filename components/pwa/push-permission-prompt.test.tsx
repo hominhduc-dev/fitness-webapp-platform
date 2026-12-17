@@ -8,6 +8,7 @@ import { PushPermissionPrompt } from "./push-permission-prompt"
 
 const state = vi.hoisted(() => ({
   activeSessions: [] as unknown[],
+  installPlatform: "desktop" as string,
   push: {
     enabled: false,
     isBusy: false,
@@ -32,10 +33,16 @@ vi.mock("@/components/providers/toast-provider", () => ({ useToast: () => ({ toa
 
 vi.mock("@/lib/push-notifications", () => ({ usePushNotifications: () => state.push }))
 
+vi.mock("@/lib/pwa/install-platform", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/pwa/install-platform")>("@/lib/pwa/install-platform")
+  return { ...actual, readInstallPlatform: () => state.installPlatform }
+})
+
 vi.mock("@/lib/workout/session-storage", () => ({ scanActiveSessions: () => state.activeSessions }))
 
 function resetState() {
   state.activeSessions = []
+  state.installPlatform = "desktop"
   state.push = { enabled: false, isBusy: false, state: "disabled", subscribe: vi.fn().mockResolvedValue(undefined) }
   state.session = { access_token: "token" }
   state.toast = vi.fn()
@@ -108,6 +115,12 @@ describe("PushPermissionPrompt", () => {
 
     expect(state.push.subscribe).toHaveBeenCalledOnce()
     expect(screen.queryByText("Turn on notifications")).not.toBeInTheDocument()
+  })
+
+  it("defers to the Home Screen install sheet on Android browsers so prompts never collide", async () => {
+    state.installPlatform = "android"
+    await renderAfterDelay()
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
   it("keeps quiet for signed-out visitors and while a workout is in progress", async () => {

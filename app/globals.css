@@ -461,12 +461,41 @@
   html,
   body {
     touch-action: pan-x pan-y;
+    overscroll-behavior: none;
+  }
+
+  nav,
+  header,
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"] {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+
+  input,
+  textarea,
+  [contenteditable="true"] {
+    -webkit-touch-callout: default;
+    user-select: text;
   }
 }
 
 html[data-pwa="standalone"],
 html[data-pwa="standalone"] body {
   touch-action: pan-x pan-y;
+  overscroll-behavior: none;
+}
+
+html[data-pwa="standalone"] :is(nav, header, button, [role="button"], [role="tab"], [role="menuitem"]) {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+html[data-pwa="standalone"] :is(input, textarea, [contenteditable="true"]) {
+  -webkit-touch-callout: default;
+  user-select: text;
 }
 
 /* `manipulation` opts controls out of double-tap zoom only so taps fire

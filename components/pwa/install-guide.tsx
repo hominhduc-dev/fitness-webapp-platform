@@ -3,6 +3,7 @@
 import Link from "next/link"
 import {
   Bell,
+  ChevronDown,
   CircleCheck,
   Compass,
   Copy,
@@ -207,10 +208,14 @@ export function InstallGuide({ copy }: { copy: InstallCopy }) {
         <div className="space-y-2">
           {copy.troubleshooting.map((item) => (
             <details key={item.question} className="group rounded-2xl border border-border bg-card p-4">
-              <summary className="cursor-pointer list-none font-medium text-foreground marker:hidden">
-                {item.question}
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-medium text-foreground marker:hidden">
+                <span>{item.question}</span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+                />
               </summary>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">{item.answer}</p>
+              <p className="mt-2.5 text-sm leading-6 text-muted-foreground">{item.answer}</p>
             </details>
           ))}
         </div>

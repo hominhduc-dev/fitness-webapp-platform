@@ -6,9 +6,11 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
-  "background_color": "#0d0f0e",
-  "theme_color": "#0d0f0e",
+  "categories": ["health", "fitness", "lifestyle"],
+  "background_color": "#e8ecf3",
+  "theme_color": "#e8ecf3",
   "shortcuts": [
     {
       "name": "Start Workout",

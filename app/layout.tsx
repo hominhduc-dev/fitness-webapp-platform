@@ -214,11 +214,11 @@ export const metadata: Metadata = {
     "msapplication-TileImage": "/ms-icon-144x144.png",
     "msapplication-config": "/browserconfig.xml",
   },
-  // -- iOS "Add to Home Screen" — run fullscreen like a native app -----
+  // -- iOS "Add to Home Screen" — run edge-to-edge under the status bar -----
   appleWebApp: {
     capable: true,
     title: "YeahBuddy",
-    statusBarStyle: "default",
+    statusBarStyle: "black-translucent",
   },
 }
 

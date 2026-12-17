@@ -3,29 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#e8ecf3">
+  <meta name="theme-color" content="#e8ecf3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d0f0e" media="(prefers-color-scheme: dark)">
   <title>Offline | YeahBuddy</title>
   <link rel="manifest" href="/manifest.json">
   <style>
     :root {
       --bg: #e8ecf3;
       --card: #ffffff;
-      --fg: #0f172a;
-      --muted: #5b6475;
-      --border: rgba(15, 23, 42, 0.1);
-      --primary: #0f172a;
+      --fg: #171717;
+      --muted: #6b6b6b;
+      --border: #dde3ec;
+      --primary: #1349ec;
       --primary-fg: #ffffff;
+      --subtle: #eef3fb;
+      --warn-bg: #fef3c7;
+      --warn-fg: #92400e;
       color-scheme: light dark;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #080a0f;
-        --card: #11141b;
-        --fg: #f1f5f9;
-        --muted: #94a3b8;
-        --border: rgba(241, 245, 249, 0.1);
-        --primary: #f1f5f9;
-        --primary-fg: #080a0f;
+        --bg: #0d0f0e;
+        --card: #171a18;
+        --fg: #f7f9f7;
+        --muted: #a5ada7;
+        --border: #2b302c;
+        --primary: #b6f23a;
+        --primary-fg: #0d0f0e;
+        --subtle: #242824;
+        --warn-bg: #3b2608;
+        --warn-fg: #fde68a;
       }
     }
     * { box-sizing: border-box; }
@@ -34,44 +41,91 @@
       min-height: 100dvh;
       display: grid;
       place-items: center;
-      padding: 24px 16px;
+      padding:
+        max(24px, env(safe-area-inset-top))
+        max(16px, env(safe-area-inset-right))
+        max(24px, env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
       background: var(--bg);
       color: var(--fg);
       font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
     }
     main {
       width: 100%;
       max-width: 400px;
       padding: 28px 24px;
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 20px;
       background: var(--card);
       text-align: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
     }
-    img { width: 48px; height: 48px; border-radius: 12px; }
-    h1 { margin: 16px 0 8px; font-size: 20px; }
-    p { margin: 0 0 8px; color: var(--muted); font-size: 15px; line-height: 1.5; }
-    button {
-      margin-top: 16px;
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      font-size: 12px;
+      font-weight: 600;
+      margin-top: 14px;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    img {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+    }
+    h1 { margin: 14px 0 8px; font-size: 20px; letter-spacing: -0.02em; }
+    p { margin: 0 0 10px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+    .actions { display: grid; gap: 10px; margin-top: 18px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       width: 100%;
       min-height: 44px;
+      padding: 0 16px;
+      border-radius: 12px;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .btn-primary {
       border: 0;
-      border-radius: 10px;
       background: var(--primary);
       color: var(--primary-fg);
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
+    }
+    .btn-secondary {
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      color: var(--fg);
     }
   </style>
 </head>
 <body>
   <main>
-    <img src="/yeahbuddy-mark.png" alt="YeahBuddy">
-    <h1>Bạn đang offline</h1>
-    <p>Trang này chưa được lưu để dùng khi mất mạng. Buổi tập đã được chuẩn bị hoặc mở trước đó vẫn ghi được set và sẽ tự đồng bộ khi có mạng lại.</p>
-    <p lang="en">You're offline. This page hasn't been saved for offline use yet — prepared or previously opened sessions keep logging and sync when you're back online.</p>
-    <button type="button" onclick="window.location.reload()">Thử lại · Retry</button>
+    <img src="/apple-touch-icon.png" alt="YeahBuddy">
+    <div><span class="badge"><span class="dot"></span>Offline</span></div>
+    <h1>Bạn đang ngoại tuyến</h1>
+    <p>Trang này chưa được lưu cho chế độ ngoại tuyến. Buổi tập đã mở trước đó vẫn ghi được set và sẽ tự đồng bộ khi có mạng lại.</p>
+    <p lang="en">You're offline. Prepared or previously opened sessions keep logging and sync automatically when you're back online.</p>
+    <div class="actions">
+      <button type="button" class="btn btn-primary" onclick="window.location.reload()">Thử lại · Retry</button>
+      <a href="/dashboard" class="btn btn-secondary">Về trang đã lưu · Open cached app</a>
+    </div>
   </main>
   <script>
     window.addEventListener("online", function () { window.location.reload() })

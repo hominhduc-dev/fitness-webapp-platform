@@ -11,6 +11,7 @@ const OFFLINE_URL = "/offline.html"
 const PRECACHE_URLS = [
   OFFLINE_URL,
   "/manifest.json",
+  "/apple-touch-icon.png",
   "/favicon-yeahbuddy/favicon.ico",
   "/favicon-yeahbuddy/android-icon-96x96.png",
   "/favicon-yeahbuddy/android-icon-192x192.png",

@@ -131,8 +131,8 @@ export function ResumeWorkoutCard() {
       hidden={hiddenByInline}
       className={cn(
         "workout-floating-chip fixed z-40 pointer-events-auto",
-        "bottom-[calc(var(--mobile-nav-offset)+4.25rem)] left-1/2 w-[calc(100%-2rem)] max-w-[390px] -translate-x-1/2",
-        "md:left-[280px] md:right-24 md:w-auto md:max-w-none md:translate-x-0 md:bottom-6",
+        "bottom-[calc(var(--mobile-nav-offset)+4.5rem)] left-1/2 w-[calc(100%-2rem-env(safe-area-inset-left)-env(safe-area-inset-right))] max-w-[390px] -translate-x-1/2",
+        "md:bottom-6 md:left-auto md:right-6 md:w-[min(560px,calc(100vw-6rem))] md:max-w-none md:translate-x-0",
         "transition-opacity duration-[400ms] motion-reduce:transition-none",
         visible ? "opacity-100" : "opacity-0",
       )}

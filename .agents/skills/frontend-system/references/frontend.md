@@ -129,7 +129,7 @@ Route-specific `layout.tsx` files enforce role early bằng `requireAppUser({ ro
 - `/coach/programs/[id]?adjustTrainee=...` mở `ProgramEditorLazy` dạng modal qua `closeHref`, dùng cùng portal/layout với editor trong Programs board. Đóng, hủy hoặc lưu thành công quay về trang học viên; URL không có `adjustTrainee` giữ editor trong trang.
 - Trainee hub: danh sách ở cột trái bám khi cuộn trên desktop (`lg`), có nút thu gọn/mở rộng khi đang xem học viên. Thu gọn thành dải avatar 72px, vẫn chọn được học viên; hover/focus icon Users ở đầu hiện nút mở, chỉ bấm mới mở. Giữ roster mounted để bảo toàn tìm kiếm và bộ lọc, lưu trạng thái sau reload; mobile giữ luồng danh sách/chi tiết riêng.
 - `ShellMain` dùng `overflow-clip` tại `/coach/trainees` và các route con để sticky roster/tabs bám document scroll; không tạo scroll container `overflow-auto` không giới hạn chiều cao tại đây.
-- Trang chi tiết học viên truyền header SSR vào `CoachTraineeDetailClient`; thông tin học viên và thanh tab nằm chung một sticky wrapper, bám đầu viewport khi cuộn.
+- Trang chi tiết học viên truyền `headerFacts` từ SSR vào `CoachTraineeDetailClient`; header học viên + thanh 5 tab (`Overview`, `Progress`, `Nutrition`, `Workout logs`, `AI`) nằm trong một sticky wrapper và tự thu gọn thành một hàng mảnh khi cuộn trên desktop (`md+`). Nút `Assign program` mở Dialog từ mọi tab; Overview giữ cockpit hành động gọn (cảnh báo thu gọn khi trống, KPI, Today Status, Program thống nhất, Recent Activity, Body Metrics kèm TB 7 ngày/mục tiêu, Coach Notes) còn biểu đồ Strength/Volume/Readiness/Compliance/Consistency nằm ở tab `Progress`. Trạng thái rỗng desktop của `/coach/trainees` (`TraineeHubEmpty`) hiển thị tổng quan roster và nhóm cần chú ý.
 
 ### Streaming/loading
 
@@ -435,7 +435,7 @@ Token của thẻ nằm trong `exercise-group-grid.module.css`. Nền thẻ lấ
 - Dashboard và Routine dùng `scheduleEntries` từ cùng bộ dựng lịch backend: buổi recurring chưa hoàn thành dời về ngày trống từ hôm nay trong tuần hiện tại, buổi có ngày cố định giữ nguyên. Week Strip và Next Workout không suy lại từ `scheduledDay`. Start từ lịch hiệu lực truyền `logDate` là ngày thực tế; `plannedDate` vẫn theo lịch gốc. TodayWorkout ưu tiên session đang tập trong danh sách workout hiện hành; buổi hoàn thành dẫn về lịch để review.
 
 - Thứ tự phone: greeting → `WeekStrip` → `CheckInPrompt` (ẩn khi đã check-in hôm nay theo giờ Việt Nam) → `ReadinessCard` → `QuickActions` → `TodayWorkout` → `WeeklyProgressCard` → nutrition, muscle volume, recent activity → quote. Brand/account header thuộc shell.
-- Từ `lg`, `dashboard-overview-client.tsx` dùng grid ba cột theo ma trận dashboard: workout chiếm hai hàng bên trái; readiness trên weekly progress ở giữa; nutrition trên recent activity bên phải; weekly muscle volume trải hai cột trái ở hàng cuối. Vị trí `order` riêng dưới `lg` giữ reading order mobile mà không duplicate component/query.
+- Từ `lg`, `dashboard-overview-client.tsx` dùng grid ba cột với `TodayWorkout` dẫn đầu hàng 1 bên trái (`row-span-2`); `ReadinessCard` trên `WeeklyProgressCard` ở cột giữa; `NutritionSummary` trên `RecentActivity` ở cột phải; `WeeklyVolumeCard` trải hai cột trái ở hàng 3; `QuickActions` thu gọn thành thanh pill ngang ở hàng cuối desktop (mobile giữ `order` 5 ô ngang ngay dưới `TodayWorkout`). `RecentActivity` mở dialog `WorkoutLogReview` khi bấm vào từng buổi; `WeekStrip` desktop dùng cùng bộ chỉ báo trạng thái (tick, gạch bỏ lỡ, chấm màu split) với dải tuần mobile.
 - Nội dung phụ thuộc giờ/ngày của người xem (lời chào, dải ngày) đọc qua `useSyncExternalStore` với server snapshot `null`, để markup SSR không mang timezone của server.
 
 ### Touch và safe area
@@ -467,7 +467,9 @@ Nguồn duy nhất: `components/layout/shell-nav.ts`.
 - Coach desktop sidebar có nút thu gọn/mở rộng trong `BaseSidebar`: mở rộng 232px, thu gọn 72px với icon điều hướng và nhãn trợ năng. Nút Add client và menu tài khoản vẫn dùng được khi thu gọn; mobile giữ navigation hiện tại.
 - Nút thu gọn dùng `PanelLeftClose`/`PanelLeftOpen`; roster dùng Button outline, Coach sidebar dùng ghost. `usePersistedCollapse` lưu preference riêng cho sidebar Coach, sidebar Trainee và roster trong localStorage, khôi phục sau reload và đồng bộ giữa các tab; server snapshot mở rộng để tránh hydration mismatch.
 - Sidebar thu gọn thành dải icon 72px. Hover hoặc focus vào logo brand ở đầu chỉ đổi logo thành icon mở rộng; chỉ bấm nút mới mở sidebar 232px. Không tự mở hoặc overlay khi hover. Trạng thái mở/đóng được lưu sau reload.
-- Cả Trainee, Coach và Admin dùng cùng layout trong `BaseSidebar`, giữ active style và điều hướng theo role. Admin có preference `yeahbuddy-admin-sidebar-collapsed`; các role lưu trạng thái độc lập.
+- `SHELL_CONTAINER` trong `components/layout/shell-container.ts` chuẩn hoá 4 bậc container (`narrow` `3xl`, `compact` `5xl`, `default` `7xl`, `wide` `1500px`) dùng chung cho tiêu đề desktop (`ShellHeader`) và nội dung route để `h1` luôn thẳng mép trái với thẻ nội dung.
+- `ShellMain` sở hữu thẻ `<main>` duy nhất của tài liệu; các trang con không được lồng `<main>` thứ hai. `ShellPageTitle` hỗ trợ `as="p"` ở trang detail có `h1` riêng (`/coach/trainees/[id]`) và hiển thị subtitle theo từng route từ `messages.shell.subtitles`.
+- Cả Trainee, Coach và Admin dùng chung `activeStyle="primary"` trên `BaseSidebar`, gom `BrandLogo`, `NotificationBell` và nút thu gọn trên cùng một hàng khi mở rộng, bỏ link `← Back to Athlete View` bị redirect vòng và không lặp `/profile` trong danh sách Admin sidebar. Admin có preference `yeahbuddy-admin-sidebar-collapsed`; các role lưu trạng thái độc lập. Mobile bottom nav thống nhất `rounded-full` cho cả 3 role và hiển thị đủ 5 mục chính cho Coach.
 
 ## 10. i18n, accessibility và PWA
 
@@ -489,8 +491,9 @@ Nguồn duy nhất: `components/layout/shell-nav.ts`.
 
 ### PWA
 
-- `public/manifest.json`: standalone, portrait, shortcuts Workout/Meals/Progress/Schedule.
-- `app/layout.tsx`: icons, apple web app, theme color, viewport-fit cover.
+- `public/manifest.json`: standalone (`display_override: ["standalone", "minimal-ui"]`), portrait, `background_color`/`theme_color` đồng bộ `#e8ecf3` với theme sáng mặc định (`ThemeProvider`), shortcuts Workout/Meals/Progress/Schedule.
+- `app/layout.tsx`: icons, `appleWebApp.statusBarStyle: "black-translucent"` để header bám sát mép trên dưới status bar iOS ở cả theme sáng và tối, `viewport-fit: cover`.
+- Chế độ standalone PWA (`@media (display-mode: standalone)` & `html[data-pwa="standalone"]`) tắt `user-select`/`-webkit-touch-callout` trên chrome/nav/button (giữ nguyên trên input/textarea) và chặn `overscroll-behavior: none`. `InstallPrompt` luôn ưu tiên trước `PushPermissionPrompt` trên trình duyệt mobile (không đè nhau ở mốc 8s); cả `PushPermissionPrompt` lẫn `ResumeWorkoutCard` neo mép phải trên desktop (`md:right-6`) để độc lập với trạng thái thu gọn sidebar. `SyncStatusBadge` hiện diện cả ở `DashboardGreeting` (mobile/desktop `/dashboard`) lẫn `ShellHeader`; `PullToRefresh` bỏ qua `/chat` và `/workout/*/start`, có phản hồi ngưỡng màu primary + haptic nhẹ.
 - App icons sinh bằng `npm run icons`.
 - `ServiceWorkerRegistrar` đăng ký `public/sw.js`; push permission chỉ được hỏi từ thao tác bật switch của người dùng.
 - Shell trainee idle-prefetch workout collection rồi chuẩn bị offline cho session đang active, workout hiệu lực hôm nay và session chưa hoàn thành kế tiếp: detail được seed vào TanStack Query, full logger snapshot nằm trong IndexedDB và exact `/workout/[id]/start` page shell được Service Worker warm. Offline Start/Resume dùng document navigation để worker phục vụ shell; logger ghi draft/log vào queue và tự sync khi online/foreground.
@@ -610,8 +613,8 @@ Sau khi sửa:
 - Visual verify đúng breakpoint/theme nếu là UI bug.
 - Cập nhật file này nếu architecture, token, route strategy, shared component hoặc convention thay đổi.
 
-### Trainee dashboard (2026-11-07)
-- Mobile retains the compact dashboard reference: the daily task/compact coach insight precedes today’s workout, then five quick actions on one row, followed by square readiness/nutrition cards side by side with centered rings and 2×2 metric slots.
+### Trainee dashboard (2026-12-17)
+- Mobile giữ bố cục gọn: daily task/compact coach insight trước today’s workout, 5 quick actions trên một hàng, tiếp theo là cặp readiness/nutrition cạnh nhau cùng chiều cao tự nhiên (không ép `aspect-square`) với vòng tròn 68px và nhãn ngắn hiển thị rõ trên từng ô `2×2`. `TodayTasks` giữ chỗ bằng skeleton trước hydration khi server seed cho thấy có task/insight để tránh layout shift.
 - Active inline workout links expose `data-workout-resume-id`; the shared resume card observes this matching CTA on dashboard to avoid duplicated visible resume actions. Discard requires confirmation before clearing local/offline drafts.
 
 - Workout completion reuses the existing actual-date dialog when the suggested log date differs from the coach schedule. URL logDate and restored start dates must pass the same check; explicit scheduledDate takes priority over scheduledDay. See lib/workout/log-date.ts.

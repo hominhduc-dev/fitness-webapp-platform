@@ -1,6 +1,6 @@
 "use client"
 
-import { Copy, Download, EllipsisVertical, Compass, Smartphone } from "lucide-react"
+import { Compass, Copy, Download, EllipsisVertical } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react"
@@ -103,9 +103,14 @@ export function InstallPrompt() {
     <BottomSheet ariaLabel={copy.prompt.title} onClose={later}>
       <BottomSheetHeader>
         <div className="flex items-start gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <Smartphone aria-hidden className="size-5" />
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/apple-touch-icon.png"
+            alt=""
+            width={48}
+            height={48}
+            className="size-12 shrink-0 rounded-2xl border border-border bg-card object-cover shadow-sm"
+          />
           <div className="min-w-0">
             <h2 className="text-lg font-semibold leading-6 text-foreground">{copy.prompt.title}</h2>
             <p className="mt-1 text-sm leading-5 text-muted-foreground">{copy.prompt.body}</p>
@@ -152,7 +157,7 @@ export function InstallPrompt() {
         <Button variant="ghost" className="w-full sm:w-auto" onClick={neverAgain}>
           {copy.prompt.neverAgain}
         </Button>
-        <Button className="w-full sm:w-auto" onClick={later}>
+        <Button variant={installEvent ? "outline" : "default"} className="w-full sm:w-auto" onClick={later}>
           {copy.prompt.later}
         </Button>
       </BottomSheetFooter>
