@@ -11,8 +11,8 @@ export default async function ProgramTemplatesPage() {
   const initialData = await fetchProgramTemplates(accessToken).catch(() => undefined)
 
   return (
-    <main className="mx-auto w-full max-w-5xl min-w-0 overflow-x-hidden px-4 pb-6 pt-page md:px-6">
+    <div className="mx-auto w-full max-w-5xl min-w-0 overflow-x-hidden px-4 pb-6 pt-page md:px-6">
       <ProgramTemplatesBrowser initialData={initialData} />
-    </main>
+    </div>
   )
 }

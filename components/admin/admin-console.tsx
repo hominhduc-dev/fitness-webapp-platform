@@ -2028,7 +2028,7 @@ export function AdminConsole() {
 
           A plain div, not <main>: the shell already owns the document's one
           <main>, and nesting a second is invalid. */}
-      <div className="space-y-5 px-4 pb-4 pt-page md:px-9 md:pb-6">
+      <div className="mx-auto w-full max-w-7xl space-y-5 px-4 pb-4 pt-page md:px-6 md:pb-6">
           <div className="space-y-3">
 
             {error ? (

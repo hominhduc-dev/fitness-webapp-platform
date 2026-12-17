@@ -9,43 +9,50 @@ type TitleSize = "compact" | "large"
 
 /**
  * The page's title in the app shell: the active destination's name, the role
- * badge and a one-line subtitle. Pages no longer carry their own headline, so
- * this is the page's only visible `h1` — compact in the phone header, large
- * above the content on desktop.
+ * badge and a one-line contextual subtitle. Uses `h1` by default; nested detail
+ * pages that render their own entity `h1` pass `as="p"` so each document keeps
+ * a single top-level heading.
  */
 export function ShellPageTitle({
+  as = "h1",
   badge,
   className,
   size = "compact",
   subtitle,
   title,
 }: {
+  as?: "h1" | "p"
   badge?: string
   className?: string
   size?: TitleSize
-  subtitle: string
+  subtitle?: string
   title: string
 }) {
   const large = size === "large"
+  const Heading = as
 
   return (
     <div className={cn("min-w-0", className)}>
       <div className="flex min-w-0 items-center gap-2">
-        <h1
+        <Heading
           className={cn(
             "truncate font-semibold text-foreground",
             large ? "text-2xl leading-tight tracking-[-0.02em]" : "text-base leading-tight",
           )}
         >
           {title}
-        </h1>
+        </Heading>
         {badge ? (
           <span className="shrink-0 rounded-full bg-primary-soft px-2 py-0.5 font-mono text-micro font-semibold uppercase tracking-[0.08em] text-primary">
             {badge}
           </span>
         ) : null}
       </div>
-      <p className={cn("truncate leading-tight text-muted-foreground", large ? "mt-1 text-sm" : "mt-0.5 text-xs")}>{subtitle}</p>
+      {subtitle ? (
+        <p className={cn("truncate leading-tight text-muted-foreground", large ? "mt-1 text-sm" : "mt-0.5 text-xs")}>
+          {subtitle}
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -57,17 +64,25 @@ export function ShellPageTitle({
 export function ActiveShellPageTitle({
   items,
   pathname,
+  subtitle,
   ...props
 }: {
+  as?: "h1" | "p"
   badge?: string
   className?: string
   /** Nav destinations, plus any page reached from elsewhere that still needs a title. */
-  items: Array<Pick<ShellNavItem, "exact" | "href" | "label">>
+  items: Array<Pick<ShellNavItem, "exact" | "href" | "label" | "subtitle">>
   pathname: string
   size?: TitleSize
-  subtitle: string
+  subtitle?: string
 }) {
   const section = useSearchParams().get("s")
   const activeItem = items.find((item) => isNavItemActive(pathname, item, section))
-  return <ShellPageTitle {...props} title={activeItem?.label ?? "YeahBuddy"} />
+  return (
+    <ShellPageTitle
+      {...props}
+      subtitle={activeItem?.subtitle ?? subtitle}
+      title={activeItem?.label ?? "YeahBuddy"}
+    />
+  )
 }

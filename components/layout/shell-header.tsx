@@ -13,6 +13,7 @@ import { LanguageToggle } from "@/components/layout/language-toggle"
 import { SyncStatusBadge } from "@/components/offline/sync-status-badge"
 import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { NotificationBell } from "@/components/layout/notification-bell"
+import { getShellHeaderContainerClass } from "@/components/layout/shell-container"
 import { ActiveShellPageTitle, ShellPageTitle } from "@/components/layout/shell-page-title"
 import { useAuth } from "@/components/providers/auth-provider"
 import { useLocale } from "@/components/providers/locale-provider"
@@ -244,11 +245,13 @@ export function ShellHeader({ role = "trainee" }: { role?: AppRole }) {
         : getTraineeNavItems(messages)
 
   const badge = ROLE_BADGE[role]
-  // Pages opened from menus rather than the nav still get a title.
+  const sub = messages.shell.subtitles
+  // Pages opened from menus rather than the nav still get a title and subtitle.
   const titleItems = [
     ...navItems,
-    { href: "/profile", label: messages.profile.title },
-    { href: "/trackweight", label: messages.progressPage.title },
+    { href: "/chat", label: messages.dashboard.aiCoach, subtitle: sub.chat },
+    { href: "/profile", label: messages.profile.title, subtitle: sub.profile },
+    { href: "/trackweight", label: messages.progressPage.title, subtitle: sub.trackweight },
   ]
   const profileName = profile?.name ?? profile?.email ?? "YeahBuddy"
   const primaryItems = role === "trainee"
@@ -271,7 +274,7 @@ export function ShellHeader({ role = "trainee" }: { role?: AppRole }) {
             .map((href) => adminItems.find((item) => item.href === href))
             .filter((item): item is ShellNavItem => Boolean(item))
         })()
-      : navItems.slice(0, 4)
+      : navItems.slice(0, 5)
 
   const primaryHrefs = new Set(primaryItems.map((item) => item.href))
   const moreItems = navItems.filter((item) => !primaryHrefs.has(item.href))
@@ -290,27 +293,32 @@ export function ShellHeader({ role = "trainee" }: { role?: AppRole }) {
   // The trainee dashboard opens with its own greeting, so neither title bar shows there.
   const isChat = pathname === "/chat"
   const hideTitle = role === "trainee" && pathname === "/dashboard"
+  // Detail pages render the entity name as their own h1; keep the shell label as a section heading.
+  const pageOwnsH1 = /^\/coach\/trainees\/[^/]+/.test(pathname)
+  const desktopContainerClass = getShellHeaderContainerClass(pathname)
 
   return (
     <Fragment>
-      {/* Desktop: the sidebar already carries navigation and the bell, so this
-          is only the page title above the content. */}
-      <header className={cn("hidden px-6 pb-1 pt-6 md:block lg:px-9", hideTitle && "md:hidden")}>
-        <Suspense fallback={<ShellPageTitle size="large" subtitle={messages.dashboard.welcomeBack} title="YeahBuddy" />}>
-          <ActiveShellPageTitle
-            badge={badge}
-            items={titleItems}
-            pathname={pathname}
-            size="large"
-            subtitle={messages.dashboard.welcomeBack}
-          />
-        </Suspense>
+      {/* Desktop: aligned with the page container so the heading sits flush above the cards. */}
+      <header className={cn("hidden pb-1 pt-6 md:block", hideTitle && "md:hidden")}>
+        <div className={cn(desktopContainerClass, "flex items-center justify-between gap-4")}>
+          <Suspense fallback={<ShellPageTitle as={pageOwnsH1 ? "p" : "h1"} size="large" title="YeahBuddy" />}>
+            <ActiveShellPageTitle
+              as={pageOwnsH1 ? "p" : "h1"}
+              badge={badge}
+              items={titleItems}
+              pathname={pathname}
+              size="large"
+            />
+          </Suspense>
+          <SyncStatusBadge />
+        </div>
       </header>
 
       {/* Pinned: the page scrolls under it, so the account menu and the
           notification bell stay reachable without scrolling back up. */}
       <header className={cn(
-        "sticky top-0 z-40 bg-background px-3 pb-2 pt-[calc(0.45rem+env(safe-area-inset-top))] md:hidden",
+        "sticky top-0 z-40 bg-background pb-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[calc(0.45rem+env(safe-area-inset-top))] md:hidden",
         (hideTitle || isChat) && "hidden",
       )}>
         <div className="mx-auto flex w-full max-w-[96rem] items-start justify-between gap-2">
@@ -330,13 +338,13 @@ export function ShellHeader({ role = "trainee" }: { role?: AppRole }) {
                 </AvatarFallback>
               </Avatar>
             </button>
-            <Suspense fallback={<ShellPageTitle className="pt-1" subtitle={messages.dashboard.welcomeBack} title="YeahBuddy" />}>
+            <Suspense fallback={<ShellPageTitle as={pageOwnsH1 ? "p" : "h1"} className="pt-1" title="YeahBuddy" />}>
               <ActiveShellPageTitle
+                as={pageOwnsH1 ? "p" : "h1"}
                 badge={badge}
                 className="pt-1"
                 items={titleItems}
                 pathname={pathname}
-                subtitle={messages.dashboard.welcomeBack}
               />
             </Suspense>
           </div>
@@ -350,10 +358,10 @@ export function ShellHeader({ role = "trainee" }: { role?: AppRole }) {
         </div>
       </header>
 
-      <div className="mobile-liquid-glass-root fixed bottom-[var(--mobile-nav-offset)] left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-[390px] -translate-x-1/2 items-stretch gap-2 md:hidden">
+      <div className="mobile-liquid-glass-root fixed bottom-[var(--mobile-nav-offset)] left-1/2 z-50 flex w-[calc(100%-2rem-env(safe-area-inset-left)-env(safe-area-inset-right))] max-w-[390px] -translate-x-1/2 items-stretch gap-2 md:hidden">
         <div className="relative min-w-0 flex-1">
           <div aria-hidden="true" className="mobile-liquid-glass-scene pointer-events-none absolute inset-0 rounded-full" />
-          <nav className={cn("mobile-floating-nav glass-surface relative w-full border p-1.5", role === "trainee" ? "rounded-full" : "rounded-[1.75rem]")}>
+          <nav className="mobile-floating-nav glass-surface relative w-full rounded-full border p-1.5">
             <Suspense
               fallback={<MobileNavLinkList items={primaryItems} onSelect={() => setOpen(false)} open={open} pathname={pathname} section={null} />}
             >

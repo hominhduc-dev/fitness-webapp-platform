@@ -9,8 +9,8 @@ export default async function WorkoutPage() {
   const initialData = await fetchWorkouts(accessToken)
 
   return (
-    <main className="mx-auto w-full max-w-5xl min-w-0 overflow-x-hidden px-4 pb-6 pt-page md:px-6">
+    <div className="mx-auto w-full max-w-5xl min-w-0 overflow-x-hidden px-4 pb-6 pt-page md:px-6">
       <RoutinesWorkoutBoard initialData={initialData} />
-    </main>
+    </div>
   )
 }
