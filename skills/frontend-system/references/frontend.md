@@ -117,6 +117,7 @@ app/layout.tsx
 | `/workout/[id]/start` | CSR focused session/logger | `app/workout/[id]/start/page.tsx` |
 | `/workout/ai-generate` | CSR generator | `app/workout/ai-generate/page.tsx` |
 | `/workout/templates` | SSR trainee fetch (seed lỗi → client tự fetch) → client picker; giáo án mẫu admin đăng, nhóm theo `difficulty`, "Dùng" clone thành program riêng của trainee. Thẻ ít chữ (tên, chip, dải ngày tập); mô tả và bài tập nằm trong dialog "Chi tiết" (dùng lại `WorkoutPlanPreview`). Nút "Gợi ý cho tôi" mở quiz 3 câu (dùng `SingleChoice` của form AI), logic ở `lib/fitness/template-recommendation.ts` | `components/workout/program-templates-browser.tsx` |
+| `/forgot-password` | Public SSR 3-step OTP recovery (`request` → 6-digit `InputOTP` → new password); `?lang=vi/en` + `?identifier=...` | `components/auth/forgot-password-form.tsx` |
 | `/reset-password` | CSR auth recovery | `app/reset-password/page.tsx` |
 | `/dev/muscle-map` | CSR isolated preview | `app/dev/muscle-map/page.tsx` |
 | `/dev/design-system` | CSR visual contract lab, không cần session | `app/dev/design-system/page.tsx` |
@@ -192,7 +193,7 @@ Không có global Redux/Zustand store. Không thêm global store nếu state ch�
 
 | Thư mục | Trách nhiệm |
 |---|---|
-| `components/ui` | Primitive dùng chung: button, input, dialog, bottom sheet, select, tabs, glass filters |
+| `components/ui` | Primitive dùng chung: button, input, input-otp (`input-otp`), dialog, bottom sheet, select, tabs, glass filters |
 | `components/providers` | Theme, locale, auth và provider composition |
 | `components/layout` | Sidebar, mobile nav, account menu, splash/loading shell, theme/language controls |
 | `components/dashboard` | Dashboard cards, quick actions, nutrition, recent activity |
@@ -442,7 +443,7 @@ Token của thẻ nằm trong `exercise-group-grid.module.css`. Nền thẻ lấ
 - Dùng `env(safe-area-inset-*)` ở shell và fixed footer; sheet/modal thì để `BottomSheet` lo (xem Primitive conventions).
 - Touch control mặc định tối thiểu 44px qua `pointer-coarse:*`; chip dense tối thiểu khoảng 40px.
 - Input/select/textarea trên iOS có font floor 16px để tránh auto zoom.
-- `touch-action: manipulation` trên interactive controls; pinch zoom của trang vẫn bật.
+- `touch-action: manipulation` trên interactive controls; trình duyệt thường vẫn bật pinch zoom, còn chế độ PWA đã cài đặt (`display-mode: standalone` / `html[data-pwa="standalone"]`) khóa zoom bằng `touch-action: pan-x pan-y`, `meta[name="viewport"]` (`maximum-scale=1, user-scalable=no`) và `PwaZoomLock`.
 - Dùng `100dvh`/`100svh`, không dựa vào `100vh` cho full-screen mobile.
 
 - `/chat` là màn hình mobile toàn viewport: ẩn shell header, resume chip và cả bottom nav suốt thời gian màn mở (`body:has([data-chat-page]) .mobile-liquid-glass-root`), nên composer chỉ chừa `env(safe-area-inset-bottom)` chứ không chừa chỗ cho nav; lối ra là back link theo role; header/composer có safe area, chiều cao và offset theo `visualViewport` khi bàn phím thay đổi. Desktop giữ shell và panel như bình thường. Message area cuộn riêng với overscroll containment.
@@ -484,7 +485,7 @@ Nguồn duy nhất: `components/layout/shell-nav.ts`.
 - Icon-only control phải có `aria-label`; decorative label dùng `sr-only` khi cần.
 - Body map dùng `role="img"`, group label và `data-muscle` cho vùng tương tác.
 - Giữ focus ring semantic và keyboard action; không xóa outline mà không thay thế.
-- Tôn trọng reduced motion/transparency và cho phép zoom.
+- Tôn trọng reduced motion/transparency; cho phép zoom ở tab trình duyệt thường và khóa zoom ở chế độ PWA standalone (`PwaZoomLock`).
 
 ### PWA
 

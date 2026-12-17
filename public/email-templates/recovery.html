@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Reset your password</title>
+  <title>Reset your YeahBuddy Fitness password</title>
 </head>
 
 <!--
-  Supabase Auth "Reset password" email. Self-hosted Auth fetches this file via
-  GOTRUE_MAILER_TEMPLATES_RECOVERY; on Supabase Cloud paste it into
-  Authentication → Emails → Reset password. {{ .ConfirmationURL }} is filled
-  in by Auth. Images must be absolute public URLs.
+  Supabase Auth "Reset password" OTP email. Self-hosted Auth fetches this file
+  via GOTRUE_MAILER_TEMPLATES_RECOVERY; on Supabase Cloud paste it into
+  Authentication → Emails → Reset password. {{ .Token }} is the 6-digit OTP
+  filled in by Auth. Images must be absolute public URLs.
 -->
 <body style="
   margin:0;
@@ -22,7 +22,7 @@
 
   <!-- Inbox preview text -->
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">
-    Choose a new password for your YeahBuddy Fitness account.
+    Your YeahBuddy Fitness password reset code is {{ .Token }}.
   </div>
 
   <table
@@ -93,8 +93,8 @@
                 line-height:1.7;
                 color:#4b5563;
               ">
-                We received a request to reset the password for your
-                YeahBuddy Fitness account.
+                We received a request to reset the password for your YeahBuddy
+                Fitness account.
               </p>
 
               <p style="
@@ -103,11 +103,10 @@
                 line-height:1.7;
                 color:#4b5563;
               ">
-                Click the button below to choose a new password and
-                get back to your training.
+                Enter the 6-digit code below in the app to choose a new password.
               </p>
 
-              <!-- RESET BUTTON -->
+              <!-- ONE-TIME CODE -->
               <table
                 cellpadding="0"
                 cellspacing="0"
@@ -118,46 +117,37 @@
                 <tr>
                   <td
                     align="center"
-                    bgcolor="#155EEF"
-                    style="border-radius:10px;"
+                    bgcolor="#f0f5ff"
+                    style="
+                      padding:16px 28px;
+                      background-color:#f0f5ff;
+                      border:1px dashed #155EEF;
+                      border-radius:12px;
+                    "
                   >
-                    <a
-                      href="{{ .ConfirmationURL }}"
-                      target="_blank"
-                      style="
-                        display:inline-block;
-                        padding:14px 30px;
-                        font-size:15px;
-                        font-weight:700;
-                        line-height:20px;
-                        color:#ffffff;
-                        text-decoration:none;
-                        background-color:#155EEF;
-                        border-radius:10px;
-                      "
-                    >
-                      Reset Password
-                    </a>
+                    <span style="
+                      display:inline-block;
+                      font-family:'Courier New',Courier,monospace;
+                      font-size:32px;
+                      line-height:40px;
+                      font-weight:700;
+                      letter-spacing:8px;
+                      padding-left:8px;
+                      color:#111827;
+                      user-select:all;
+                    ">{{ .Token }}</span>
                   </td>
                 </tr>
               </table>
 
-              <!-- FALLBACK LINK -->
               <p style="
-                margin:24px 0 0 0;
+                margin:16px 0 0 0;
                 font-size:13px;
                 line-height:1.6;
                 color:#6b7280;
               ">
-                Button not working? Copy and paste this link into your browser:
-              </p>
-              <p style="
-                margin:6px 0 0 0;
-                font-size:12px;
-                line-height:1.5;
-                word-break:break-all;
-              ">
-                <a href="{{ .ConfirmationURL }}" target="_blank" style="color:#155EEF;text-decoration:underline;">{{ .ConfirmationURL }}</a>
+                Enter this code in the app. Never share it with anyone —
+                YeahBuddy will never ask you for it.
               </p>
 
               <!-- SECURITY NOTE -->
@@ -167,9 +157,9 @@
                 line-height:1.6;
                 color:#9ca3af;
               ">
-                This link expires in 15 minutes and can be used once.
-                If you didn't request a password reset, you can safely
-                ignore this email. Your password will remain unchanged.
+                This code expires in 15 minutes and can be used once. If you
+                didn't request a password reset, you can safely ignore this
+                email — your password will remain unchanged.
               </p>
 
             </td>

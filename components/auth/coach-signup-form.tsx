@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Lock, Mail, Phone, ShieldCheck, User } from "lucide-react"
 
+import { OtpVerificationPanel } from "@/components/auth/otp-verification-panel"
 import { GoogleIcon } from "@/components/ui/brand-icons"
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile"
 
@@ -13,7 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { trackRegistrationEvent } from "@/lib/analytics/registration"
-import { ApiError, registerRequest } from "@/lib/auth/api"
+import { ApiError, registerRequest, resendSignupOtpRequest, verifySignupOtpRequest } from "@/lib/auth/api"
 import { getOptionalBrowserSupabaseClient } from "@/lib/supabase/client"
 import { getAppBaseUrl, getSupabasePublicConfigError } from "@/lib/supabase/config"
 
@@ -50,8 +51,12 @@ export function CoachSignupForm({
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [acceptTerms, setAcceptTerms] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false)
+  const [isResendingOtp, setIsResendingOtp] = useState(false)
   const [isGoogleRedirecting, setIsGoogleRedirecting] = useState(false)
   const [error, setError] = useState<string | null>(defaultError)
+  const [otpStatus, setOtpStatus] = useState<string | null>(null)
+  const [otpCode, setOtpCode] = useState("")
   const [submittedResult, setSubmittedResult] = useState<CoachSignupResult | null>(null)
   const result = submittedResult ?? initialResult
   const turnstileRef = useRef<TurnstileInstance | null>(null)
@@ -166,15 +171,89 @@ export function CoachSignupForm({
     }
   }
 
+  const handleVerifyOtp = async (code: string) => {
+    const trimmed = code.trim()
+    if (trimmed.length < 6) {
+      setError(messages.auth.otpIncomplete)
+      return
+    }
+
+    setError(null)
+    setOtpStatus(null)
+    setIsVerifyingOtp(true)
+
+    try {
+      await verifySignupOtpRequest({
+        email: email.trim(),
+        token: trimmed,
+      })
+      setOtpCode("")
+      setSubmittedResult("email-confirmed")
+    } catch (rawError) {
+      setError(
+        rawError instanceof ApiError || rawError instanceof Error
+          ? rawError.message
+          : messages.auth.otpInvalidOrExpired,
+      )
+    } finally {
+      setIsVerifyingOtp(false)
+    }
+  }
+
+  const handleResendOtp = async () => {
+    setError(null)
+    setOtpStatus(null)
+    setIsResendingOtp(true)
+
+    try {
+      await resendSignupOtpRequest({
+        captchaToken: captchaToken ?? undefined,
+        email: email.trim(),
+      })
+      setOtpStatus(messages.auth.otpResent)
+      return true
+    } catch (rawError) {
+      setError(
+        rawError instanceof ApiError || rawError instanceof Error ? rawError.message : messages.auth.registerFailed,
+      )
+      return false
+    } finally {
+      setIsResendingOtp(false)
+      resetCaptcha()
+    }
+  }
+
+  if (result === "check-email") {
+    return (
+      <div className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <OtpVerificationPanel
+          title={messages.auth.coachSignupCheckEmailTitle}
+          description={messages.auth.coachSignupCheckEmailCopy}
+          destination={email.trim()}
+          error={error}
+          isResending={isResendingOtp}
+          isVerifying={isVerifyingOtp}
+          onChange={(nextValue) => {
+            setOtpCode(nextValue)
+            if (error) setError(null)
+          }}
+          onResend={handleResendOtp}
+          onSubmit={handleVerifyOtp}
+          statusMessage={otpStatus}
+          value={otpCode}
+        />
+      </div>
+    )
+  }
+
   if (result) {
     const [title, description] = {
       pending: [messages.auth.coachSignupPendingTitle, messages.auth.coachSignupPendingCopy],
-      "check-email": [messages.auth.coachSignupCheckEmailTitle, messages.auth.coachSignupCheckEmailCopy],
       "email-return": [messages.auth.coachSignupCheckingEmail, null],
       "email-confirmed": [messages.auth.coachSignupEmailConfirmedTitle, messages.auth.coachSignupEmailConfirmedCopy],
       "email-failed": [messages.auth.coachSignupEmailFailedTitle, messages.auth.coachSignupEmailFailedCopy],
     }[result]
-    const Icon = result === "check-email" || result === "email-failed" ? Mail
+    const Icon = result === "email-failed" ? Mail
       : result === "email-return" ? Loader2 : CheckCircle2
     return (
       <div role="status" className="rounded-2xl border border-border bg-card p-6 text-center sm:p-8">
@@ -190,11 +269,7 @@ export function CoachSignupForm({
         )}
         {result !== "email-return" && (
           <Button asChild variant="outline" className={result === "email-failed" ? "mx-auto mt-2 flex w-fit" : "mt-6"}>
-            {result === "check-email" ? (
-              <Link href="/">{messages.auth.coachSignupBackHome}</Link>
-            ) : (
-              <Link href="/?auth=login">{messages.auth.login}</Link>
-            )}
+            <Link href="/?auth=login">{messages.auth.login}</Link>
           </Button>
         )}
       </div>

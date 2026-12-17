@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { registerSchema, updateProfileSchema } from "./auth.schemas"
+import {
+  registerSchema,
+  resendSignupOtpSchema,
+  updateProfileSchema,
+  verifyRecoveryOtpSchema,
+  verifySignupOtpSchema,
+} from "./auth.schemas"
 
 const minimalSignup = { email: "trainee@example.com", name: "New Trainee", password: "strong-password" }
 
@@ -32,5 +38,28 @@ describe("updateProfileSchema nullable numbers", () => {
 
   it("leaves a field out when it is not part of the update", () => {
     expect(updateProfileSchema.parse({ name: "Coach Duc" })).toEqual({ name: "Coach Duc" })
+  })
+})
+
+describe("OTP auth schemas", () => {
+  it("parses signup OTP verification and resend payloads", () => {
+    expect(verifySignupOtpSchema.parse({ email: " trainee@example.com ", token: " 012345 " })).toEqual({
+      email: "trainee@example.com",
+      token: "012345",
+    })
+    expect(resendSignupOtpSchema.parse({ email: "trainee@example.com" })).toEqual({
+      email: "trainee@example.com",
+    })
+  })
+
+  it("normalizes identifier or legacy email for recovery OTP verification", () => {
+    expect(verifyRecoveryOtpSchema.parse({ identifier: " 0912345678 ", token: "654321" })).toEqual({
+      identifier: "0912345678",
+      token: "654321",
+    })
+    expect(verifyRecoveryOtpSchema.parse({ email: "trainee@example.com", token: "654321" })).toEqual({
+      identifier: "trainee@example.com",
+      token: "654321",
+    })
   })
 })

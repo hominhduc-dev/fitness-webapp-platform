@@ -3,12 +3,22 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 
 import { CoachSignupForm } from "./coach-signup-form"
 
-const api = vi.hoisted(() => ({ registerRequest: vi.fn(), signInWithOAuth: vi.fn() }))
+const api = vi.hoisted(() => ({
+  registerRequest: vi.fn(),
+  resendSignupOtpRequest: vi.fn(),
+  signInWithOAuth: vi.fn(),
+  verifySignupOtpRequest: vi.fn(),
+}))
 
 vi.mock("@/lib/auth/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/auth/api")>("@/lib/auth/api")
 
-  return { ApiError: actual.ApiError, registerRequest: api.registerRequest }
+  return {
+    ApiError: actual.ApiError,
+    registerRequest: api.registerRequest,
+    resendSignupOtpRequest: api.resendSignupOtpRequest,
+    verifySignupOtpRequest: api.verifySignupOtpRequest,
+  }
 })
 vi.mock("@/lib/analytics/registration", () => ({ trackRegistrationEvent: vi.fn() }))
 vi.mock("@/lib/supabase/client", () => ({
@@ -40,6 +50,19 @@ describe("coach signup form", () => {
       profile: null,
       requiresApproval: true,
       requiresEmailConfirmation: false,
+      session: null,
+      user: null,
+    })
+    api.verifySignupOtpRequest.mockReset().mockResolvedValue({
+      message: "verified",
+      profile: null,
+      requiresApproval: true,
+      session: null,
+      user: null,
+    })
+    api.resendSignupOtpRequest.mockReset().mockResolvedValue({
+      message: "resent",
+      profile: null,
       session: null,
       user: null,
     })
@@ -103,7 +126,7 @@ describe("coach signup form", () => {
     expect(screen.queryByRole("button", { name: /Apply as a coach/ })).not.toBeInTheDocument()
   })
 
-  it("tells the coach to confirm their email before signing in", async () => {
+  it("tells the coach to confirm their email with OTP before signing in", async () => {
     api.registerRequest.mockResolvedValue({ requiresApproval: true, requiresEmailConfirmation: true, session: null })
     render(<CoachSignupForm />)
     fillForm()
@@ -113,6 +136,17 @@ describe("coach signup form", () => {
     expect(api.registerRequest).toHaveBeenCalledWith(expect.objectContaining({
       redirectTo: "https://yeahbuddy.test/auth/callback?flow=coach-email",
     }))
+
+    const otpInput = screen.getByLabelText("6-digit verification code")
+    fireEvent.change(otpInput, { target: { value: "654321" } })
+
+    await waitFor(() =>
+      expect(api.verifySignupOtpRequest).toHaveBeenCalledWith({
+        email: "coach@example.com",
+        token: "654321",
+      }),
+    )
+    expect(await screen.findByRole("heading", { name: "Email confirmed" })).toBeInTheDocument()
   })
 
   it("shows the next approval step after email confirmation", () => {

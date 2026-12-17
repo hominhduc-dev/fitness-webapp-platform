@@ -141,6 +141,30 @@ async function forgotPasswordRequest(input: { captchaToken?: string; identifier:
   })
 }
 
+async function verifySignupOtpRequest(input: { email: string; token: string }) {
+  return request<AuthResponse>("/api/auth/verify-signup-otp", {
+    body: JSON.stringify(input),
+    headers: createHeaders(),
+    method: "POST",
+  })
+}
+
+async function resendSignupOtpRequest(input: { captchaToken?: string; email: string }) {
+  return request<AuthResponse>("/api/auth/resend-signup-otp", {
+    body: JSON.stringify(input),
+    headers: createHeaders(),
+    method: "POST",
+  })
+}
+
+async function verifyRecoveryOtpRequest(input: { identifier: string; token: string }) {
+  return request<AuthResponse>("/api/auth/verify-recovery-otp", {
+    body: JSON.stringify(input),
+    headers: createHeaders(),
+    method: "POST",
+  })
+}
+
 async function fetchCurrentProfile(accessToken: string) {
   const response = await request<AuthResponse>("/api/auth/me", {
     headers: createHeaders(accessToken),
@@ -183,6 +207,9 @@ export {
   resetCurrentTraineeDataRequest,
   refreshSessionRequest,
   registerRequest,
+  resendSignupOtpRequest,
   uploadAvatarRequest,
   updateProfileRequest,
+  verifyRecoveryOtpRequest,
+  verifySignupOtpRequest,
 }

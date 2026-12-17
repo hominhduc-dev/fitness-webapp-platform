@@ -4,6 +4,7 @@ import Script from "next/script"
 import { Geist, Geist_Mono } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
 import { SpeedInsights } from "@vercel/speed-insights/next"
+import { PwaZoomLock } from "@/components/pwa/pwa-zoom-lock"
 import { ServiceWorkerRegistrar } from "@/components/pwa/service-worker-registrar"
 import { LiquidGlassFilters } from "@/components/ui/liquid-glass-filters"
 import { defaultLocale } from "@/lib/i18n/config"
@@ -97,6 +98,19 @@ const themeInitScript = `
     var opaquePreferred = window.matchMedia && window.matchMedia("(prefers-reduced-transparency: reduce)").matches;
     if (isChromium && !opaquePreferred && window.CSS && CSS.supports("backdrop-filter", "url(#lg-sheet)")) {
       root.dataset.liquidGlass = "on";
+    }
+    var isStandalonePwa = (window.matchMedia && (window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(display-mode: fullscreen)").matches))
+      || Boolean(navigator.standalone);
+    if (isStandalonePwa) {
+      root.dataset.pwa = "standalone";
+      var viewportMeta = document.querySelector('meta[name="viewport"]');
+      if (viewportMeta) {
+        var currentViewport = viewportMeta.getAttribute("content") || "";
+        viewportMeta.dataset.baseContent = currentViewport;
+        if (!/user-scalable\\s*=/i.test(currentViewport)) {
+          viewportMeta.setAttribute("content", currentViewport + ", maximum-scale=1, user-scalable=no");
+        }
+      }
     }
   } catch (error) {}
 })();
@@ -234,6 +248,7 @@ export default function RootLayout({
       </head>
       <body className={`${geist.variable} ${geistMono.variable} font-sans antialiased`}>
         <LiquidGlassFilters />
+        <PwaZoomLock />
         <ServiceWorkerRegistrar />
         {children}
         {gaMeasurementId ? (

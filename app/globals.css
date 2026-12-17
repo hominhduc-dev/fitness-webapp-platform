@@ -454,10 +454,23 @@
    the denser desktop layout is untouched.
    ============================================================ */
 
-/* Pinch-zoom is deliberately left enabled (see `viewport` in app/layout.tsx).
-   The cost on iOS Safari is that every tap re-arms the ~300ms double-tap-to-
-   zoom wait. `manipulation` opts controls out of double-tap zoom only — pinch
-   still works on the page, but taps on these elements fire immediately. */
+/* Pinch-zoom stays available in normal browser tabs (see `viewport` in
+   app/layout.tsx). In installed standalone PWA mode, disable pinch/double-tap
+   zoom at the compositor level while preserving vertical & horizontal scroll. */
+@media (display-mode: standalone) {
+  html,
+  body {
+    touch-action: pan-x pan-y;
+  }
+}
+
+html[data-pwa="standalone"],
+html[data-pwa="standalone"] body {
+  touch-action: pan-x pan-y;
+}
+
+/* `manipulation` opts controls out of double-tap zoom only so taps fire
+   immediately on iOS Safari even outside standalone PWA mode. */
 button,
 a[href],
 label,
@@ -1650,7 +1663,7 @@ aside.glass-surface::after {
   backdrop-filter: none;
 }
 
-:root:not(.dark) input:not(.onboarding-measure-input),
+:root:not(.dark) input:not(.onboarding-measure-input):not([data-input-otp]),
 :root:not(.dark) textarea,
 :root:not(.dark) select {
   background-color: var(--card);
@@ -1791,4 +1804,20 @@ aside.glass-surface::after {
   [data-chat-page]:has(:is(input, textarea, [contenteditable="true"]):focus) {
     padding-bottom: env(safe-area-inset-bottom);
   }
+}
+
+@keyframes otp-caret-blink {
+  0%,
+  70%,
+  100% {
+    opacity: 1;
+  }
+  20%,
+  50% {
+    opacity: 0;
+  }
+}
+
+.animate-otp-caret-blink {
+  animation: otp-caret-blink 1.1s ease-out infinite;
 }

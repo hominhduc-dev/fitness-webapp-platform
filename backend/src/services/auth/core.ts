@@ -558,9 +558,19 @@ function getPasswordResetRedirectUrl(redirectTo?: string) {
   return redirectTo ?? `${env.frontendUrl}/auth/callback?next=/reset-password`
 }
 
+function normalizeOtpToken(value?: string | null) {
+  const trimmed = value?.trim() ?? ""
+
+  if (!/^\d{6}$/.test(trimmed)) {
+    throw new AuthServiceError("Mã xác thực phải gồm 6 chữ số.")
+  }
+
+  return trimmed
+}
+
 function getPasswordResetSuccessResult() {
   return {
-    message: "Email đặt lại mật khẩu đã được gửi nếu tài khoản tồn tại.",
+    message: "Mã xác thực đặt lại mật khẩu đã được gửi nếu tài khoản tồn tại.",
     profile: null,
     session: null,
     user: null,
@@ -961,7 +971,7 @@ async function registerUser(input: {
     message: requiresApproval
       ? "Hồ sơ coach đã được tạo và đang chờ quản trị viên duyệt. Chúng tôi sẽ mở khoá đăng nhập ngay khi hồ sơ được duyệt."
       : requiresEmailConfirmation
-        ? "Tài khoản đã được tạo. Vui lòng xác nhận email để hoàn tất đăng nhập."
+        ? "Tài khoản đã được tạo. Vui lòng nhập mã xác thực 6 chữ số đã gửi đến email của bạn."
         : "Đăng ký thành công.",
     profile: serializeProfile(profile),
     requiresApproval,
@@ -970,6 +980,67 @@ async function registerUser(input: {
     // browser from signing a coach in before the account has been approved.
     session: requiresApproval ? null : serializeSession(data.session),
     user: serializeAuthUser(data.user),
+  } satisfies AuthResult
+}
+
+async function verifySignupOtp(input: { email: string; token: string }) {
+  const client = ensureAuthClient()
+  const email = normalizeEmail(input.email)
+  const token = normalizeOtpToken(input.token)
+
+  if (!email) {
+    throw new AuthServiceError("Vui lòng nhập email cần xác thực.")
+  }
+
+  const { data, error } = await client.auth.verifyOtp({
+    email,
+    token,
+    type: "signup",
+  })
+
+  if (error || !data.user) {
+    throw new AuthServiceError("Mã xác thực không đúng hoặc đã hết hạn.", 400)
+  }
+
+  const profile = await syncProfile(data.user)
+  const requiresApproval = profile?.coachApprovalStatus === CoachApprovalStatus.pending
+
+  return {
+    message: requiresApproval
+      ? "Đã xác thực email. Hồ sơ coach của bạn đang chờ quản trị viên duyệt."
+      : "Xác thực tài khoản thành công.",
+    profile: serializeProfile(profile),
+    requiresApproval,
+    session: requiresApproval ? null : serializeSession(data.session),
+    user: serializeAuthUser(data.user),
+  } satisfies AuthResult
+}
+
+async function resendSignupOtp(input: { captchaToken?: string; email: string }) {
+  const client = ensureAuthClient()
+  const email = normalizeEmail(input.email)
+
+  if (!email) {
+    throw new AuthServiceError("Vui lòng nhập email cần gửi lại mã xác thực.")
+  }
+
+  const { error } = await client.auth.resend({
+    email,
+    options: {
+      captchaToken: input.captchaToken,
+    },
+    type: "signup",
+  })
+
+  if (error) {
+    throw new AuthServiceError(error.message, 400)
+  }
+
+  return {
+    message: "Mã xác thực mới đã được gửi đến email của bạn.",
+    profile: null,
+    session: null,
+    user: null,
   } satisfies AuthResult
 }
 
@@ -1391,6 +1462,45 @@ async function requestPasswordReset(input: { captchaToken?: string; email: strin
   return sendWithSupabase()
 }
 
+async function verifyRecoveryOtp(input: { identifier: string; token: string }) {
+  const client = ensureAuthClient()
+  const token = normalizeOtpToken(input.token)
+  let email: string
+
+  try {
+    email = await resolveLoginEmail(input.identifier)
+  } catch (error) {
+    if (error instanceof AuthServiceError && error.status === 401) {
+      throw new AuthServiceError("Mã xác thực không đúng hoặc đã hết hạn.", 400)
+    }
+
+    throw error
+  }
+
+  const { data, error } = await client.auth.verifyOtp({
+    email,
+    token,
+    type: "recovery",
+  })
+
+  if (error || !data.user || !data.session) {
+    throw new AuthServiceError("Mã xác thực không đúng hoặc đã hết hạn.", 400)
+  }
+
+  const profile = await syncProfile(data.user)
+
+  if (profile) {
+    assertProfileIsActive(profile)
+  }
+
+  return {
+    message: "Xác thực mã thành công. Vui lòng nhập mật khẩu mới.",
+    profile: serializeProfile(profile),
+    session: serializeSession(data.session),
+    user: serializeAuthUser(data.user),
+  } satisfies AuthResult
+}
+
 async function logoutCurrentSession(accessToken: string) {
   await getVerifiedUser(accessToken)
   invalidateCachedProfileToken(accessToken)
@@ -1414,9 +1524,12 @@ export {
   registerUser,
   requireCurrentProfile,
   requestPasswordReset,
+  resendSignupOtp,
   serializeProfile,
   type AuthenticatedProfileContext,
   type SerializedProfile,
   uploadCurrentProfileAvatar,
   updateCurrentProfile,
+  verifyRecoveryOtp,
+  verifySignupOtp,
 }

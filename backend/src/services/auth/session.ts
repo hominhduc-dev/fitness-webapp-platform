@@ -5,4 +5,7 @@ export {
   refreshAuthSession,
   registerUser,
   requestPasswordReset,
+  resendSignupOtp,
+  verifyRecoveryOtp,
+  verifySignupOtp,
 } from "./core"

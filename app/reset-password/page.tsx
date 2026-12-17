@@ -164,10 +164,13 @@ export default function ResetPasswordPage() {
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         ) : mode === "signed-out" ? (
-          <div className="space-y-4">
+          <div className="space-y-3">
             <p className="text-sm text-muted-foreground">{messages.auth.resetSessionMissing}</p>
-            <Button asChild className="w-full">
+            <Button asChild className="h-11 w-full sm:h-10">
               <Link href="/?auth=login">{messages.auth.backToLogin}</Link>
+            </Button>
+            <Button asChild variant="outline" className="h-11 w-full sm:h-10">
+              <Link href="/forgot-password">{messages.auth.sendResetLink}</Link>
             </Button>
           </div>
         ) : (

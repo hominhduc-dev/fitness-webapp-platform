@@ -11,8 +11,11 @@ import {
   claimOAuthSignupRole,
   registerUser,
   requestPasswordReset,
+  resendSignupOtp,
   uploadCurrentProfileAvatar,
   updateCurrentProfile,
+  verifyRecoveryOtp,
+  verifySignupOtp,
 } from "../services/auth.service"
 import { resetCurrentTraineeData } from "../services/fitness-data.service"
 import {
@@ -22,7 +25,10 @@ import {
   refreshSchema,
   claimOAuthRoleSchema,
   registerSchema,
+  resendSignupOtpSchema,
   updateProfileSchema,
+  verifyRecoveryOtpSchema,
+  verifySignupOtpSchema,
 } from "./auth.schemas"
 import { getAccessToken } from "./route.utils"
 
@@ -38,6 +44,22 @@ authRouter.post(
   validated({ body: registerSchema }, async (req, res) => {
     const result = await registerUser(req.body)
     res.status(result.requiresEmailConfirmation ? 202 : 201).json(result)
+  }),
+)
+
+authRouter.post(
+  "/verify-signup-otp",
+  authLimiter,
+  validated({ body: verifySignupOtpSchema }, async (req, res) => {
+    res.json(await verifySignupOtp(req.body))
+  }),
+)
+
+authRouter.post(
+  "/resend-signup-otp",
+  authLimiter,
+  validated({ body: resendSignupOtpSchema }, async (req, res) => {
+    res.json(await resendSignupOtp(req.body))
   }),
 )
 
@@ -73,6 +95,14 @@ authRouter.post(
   authLimiter,
   validated({ body: forgotPasswordSchema }, async (req, res) => {
     res.json(await requestPasswordReset(req.body))
+  }),
+)
+
+authRouter.post(
+  "/verify-recovery-otp",
+  authLimiter,
+  validated({ body: verifyRecoveryOtpSchema }, async (req, res) => {
+    res.json(await verifyRecoveryOtp(req.body))
   }),
 )
 

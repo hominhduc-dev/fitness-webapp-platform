@@ -28,6 +28,29 @@ const registerSchema = z.object({
   username: z.string().trim().max(60).optional(),
 })
 
+const otpToken = z.string().trim().max(16)
+
+const verifySignupOtpSchema = z.object({
+  email,
+  token: otpToken,
+})
+
+const resendSignupOtpSchema = z.object({
+  captchaToken,
+  email,
+})
+
+const verifyRecoveryOtpSchema = z
+  .object({
+    email: email.optional(),
+    identifier: z.string().trim().max(320).optional(),
+    token: otpToken,
+  })
+  .transform((value) => ({
+    identifier: value.identifier || value.email || "",
+    token: value.token,
+  }))
+
 /** The callback tells us which signup the OAuth round-trip started from. */
 const claimOAuthRoleSchema = z.object({
   role: z.enum(["trainee", "coach"]),
@@ -102,5 +125,8 @@ export {
   refreshSchema,
   claimOAuthRoleSchema,
   registerSchema,
+  resendSignupOtpSchema,
   updateProfileSchema,
+  verifyRecoveryOtpSchema,
+  verifySignupOtpSchema,
 }

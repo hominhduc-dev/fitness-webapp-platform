@@ -11,3 +11,9 @@ if (!("ResizeObserver" in globalThis)) {
 
   globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver
 }
+
+// jsdom has no layout hit-testing, which input-otp calls on a timer to detect
+// overlapping password-manager badges.
+if (typeof document !== "undefined" && typeof document.elementFromPoint !== "function") {
+  document.elementFromPoint = () => null
+}
