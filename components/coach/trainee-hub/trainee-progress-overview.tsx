@@ -1,8 +1,9 @@
 "use client"
 
-import { Activity, BellRing, ChevronRight, Dumbbell, Gauge, ListChecks, Scale, TrendingUp } from "lucide-react"
+import { Activity, BellRing, CheckCircle2, ChevronRight, Dumbbell, Gauge, ListChecks, TrendingUp } from "lucide-react"
 import Link from "next/link"
 import { useMemo, useSyncExternalStore, type ReactNode } from "react"
+import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 
 import { ConsistencyCard } from "@/components/progress/overview/consistency-card"
 import { MuscleZoneCard } from "@/components/progress/overview/muscle-zone-card"
@@ -11,7 +12,6 @@ import { useLocale } from "@/components/providers/locale-provider"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { CoachTraineeProgressOverview } from "@/lib/fitness/api"
 import { buildConsistencyGrid, buildStrengthCards } from "@/lib/fitness/progress-overview"
-import { buildWeightTrend } from "@/lib/fitness/weight-trend"
 import { useCoachTraineeProgress } from "@/lib/queries/coach"
 import { cn } from "@/lib/utils"
 
@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils"
  * A trainee's progress as their coach reads it, most actionable first: what
  * needs attention, whether the program is producing strength, which muscles
  * are under- or over-dosed, how recovery is trending, whether the trainee
- * follows the engine, how consistent they are, and where body weight is going.
+ * follows the engine, and how consistent they are.
  */
 
 type Messages = ReturnType<typeof useLocale>["messages"]
@@ -56,40 +56,84 @@ function alertHref(traineeId: string, alert: Data["alerts"][number]) {
   return `/coach/trainees/${traineeId}/alerts/${alert.kind}?week=${alert.weekStart}`
 }
 
-function AlertsBlock({ data, messages, traineeId }: { data: Data; messages: Messages; traineeId: string }) {
-  const copy = messages.coachProgress.alerts
+function describeAlert(alert: Data["alerts"][number], messages: Messages) {
   const describe = messages.notificationCenter.copy.coachTraineeAlert
-  const message = (alert: Data["alerts"][number]) => {
-    if (alert.kind === "plateau") return describe.plateau(alert.exercises.join(", "))
-    if (alert.kind === "missed_workouts") return describe.missedWorkouts(alert.completed ?? 0, alert.planned ?? 0)
-    return describe.lowReadiness(alert.days ?? 0, alert.averageReadiness ?? 0)
+  if (alert.kind === "plateau") return describe.plateau(alert.exercises.join(", "))
+  if (alert.kind === "missed_workouts") return describe.missedWorkouts(alert.completed ?? 0, alert.planned ?? 0)
+  return describe.lowReadiness(alert.days ?? 0, alert.averageReadiness ?? 0)
+}
+
+/**
+ * Compact alert strip for the Overview tab: stays a quiet one-line bar when
+ * there are no open alerts, and expands into the full actionable list only when
+ * something needs the coach's attention.
+ */
+export function TraineeAlertsBanner({
+  onViewProgress,
+  traineeId,
+}: {
+  onViewProgress?: () => void
+  traineeId: string
+}) {
+  const { messages } = useLocale()
+  const query = useCoachTraineeProgress(traineeId)
+  const copy = messages.coachProgress.alerts
+  const hubCopy = messages.traineeHub
+
+  if (query.isPending) {
+    return <Skeleton className="h-11 rounded-2xl" />
+  }
+  if (query.isError || !query.data) {
+    return null
+  }
+
+  const alerts = query.data.alerts
+
+  if (alerts.length === 0) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card px-4 py-2.5 shadow-sm">
+        <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground sm:text-sm">
+          <CheckCircle2 className="size-4 shrink-0 text-success-text" aria-hidden="true" />
+          <span className="truncate">{hubCopy.alertsAllClear}</span>
+        </div>
+        {onViewProgress ? (
+          <button
+            type="button"
+            onClick={onViewProgress}
+            className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline sm:text-sm"
+          >
+            {hubCopy.viewProgress}
+            <ChevronRight className="size-3.5" aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
+    )
   }
 
   return (
-    <Block icon={<BellRing />} title={copy.title} className="@4xl:col-span-2">
-      {data.alerts.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{copy.empty}</p>
-      ) : (
-        <ul className="divide-y divide-border">
-          {data.alerts.map((alert) => (
-            <li key={alert.id}>
-              <Link href={alertHref(traineeId, alert)} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0 hover:text-foreground">
-                <span className="shrink-0 rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning-text">
-                  {messages.coachAlert.kind[alert.kind]}
-                </span>
-                <span className="min-w-0 flex-1 text-sm text-foreground">
-                  {message(alert)}
-                  {!alert.read ? <span className="ml-1.5 text-[11px] font-semibold text-primary">{copy.unread}</span> : null}
-                </span>
-                <span className="flex shrink-0 items-center text-xs text-muted-foreground">
-                  {copy.open}
-                  <ChevronRight className="size-3.5" aria-hidden="true" />
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+    <Block icon={<BellRing />} title={copy.title}>
+      <ul className="divide-y divide-border">
+        {alerts.map((alert) => (
+          <li key={alert.id}>
+            <Link
+              href={alertHref(traineeId, alert)}
+              className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0 hover:text-foreground"
+            >
+              <span className="shrink-0 rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning-text">
+                {messages.coachAlert.kind[alert.kind]}
+              </span>
+              <span className="min-w-0 flex-1 text-sm text-foreground">
+                {describeAlert(alert, messages)}
+                {!alert.read ? <span className="ml-1.5 text-[11px] font-semibold text-primary">{copy.unread}</span> : null}
+              </span>
+              <span className="flex shrink-0 items-center text-xs text-muted-foreground">
+                {copy.open}
+                <ChevronRight className="size-3.5" aria-hidden="true" />
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </Block>
   )
 }
@@ -207,8 +251,21 @@ function VolumeBlock({ data, messages }: { data: Data; messages: Messages }) {
 
 function ReadinessBlock({ data, locale, messages }: { data: Data; locale: string; messages: Messages }) {
   const copy = messages.coachProgress.readiness
-  const entries = data.recovery.entries.slice().sort((left, right) => left.checkInDate.localeCompare(right.checkInDate))
-  const day = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" })
+  const dateLocale = locale === "vi" ? "vi-VN" : "en-US"
+  const day = useMemo(() => new Intl.DateTimeFormat(dateLocale, { day: "numeric", month: "short", timeZone: "UTC" }), [dateLocale])
+  const entries = useMemo(
+    () =>
+      data.recovery.entries
+        .slice()
+        .sort((left, right) => left.checkInDate.localeCompare(right.checkInDate))
+        .map((entry) => ({
+          dateLabel: day.format(new Date(`${entry.checkInDate}T00:00:00Z`)),
+          score: entry.readinessScore ?? 0,
+          hasScore: entry.readinessScore != null,
+          sleepHours: entry.sleepMinutes != null ? Math.round((entry.sleepMinutes / 60) * 10) / 10 : null,
+        })),
+    [data.recovery.entries, day],
+  )
   const average = data.recovery.averages.readinessScore
   const sleep = data.recovery.averages.sleepMinutes
 
@@ -222,26 +279,55 @@ function ReadinessBlock({ data, locale, messages }: { data: Data; locale: string
             {average != null ? <span className="font-semibold text-foreground">{copy.average(Math.round(average))}</span> : null}
             {sleep != null ? <span className="text-muted-foreground">{copy.sleep(Math.round((sleep / 60) * 10) / 10)}</span> : null}
           </div>
-          {/* One bar per check-in on a 0–100 scale; below the alert line reads as a warning. */}
-          <div className="relative mt-3 flex h-24 items-end gap-1 rounded-md bg-muted/50 px-1" role="img" aria-label={copy.title}>
-            <div className="absolute inset-x-0 border-t border-dashed border-warning" style={{ bottom: `${LOW_READINESS}%` }} aria-hidden="true" />
-            {entries.map((entry) => (
-              <div
-                key={entry.checkInDate}
-                title={`${day.format(new Date(`${entry.checkInDate}T00:00:00Z`))}: ${entry.readinessScore ?? "–"}`}
-                className={cn(
-                  "min-w-0 flex-1 rounded-t-sm",
-                  entry.readinessScore == null ? "bg-transparent" : entry.readinessScore < LOW_READINESS ? "bg-warning" : "bg-success",
-                )}
-                style={{ height: `${entry.readinessScore ?? 0}%` }}
-              />
-            ))}
+          <div className="mt-3 h-36 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={entries} margin={{ bottom: 0, left: -24, right: 4, top: 8 }}>
+                <CartesianGrid strokeDasharray="2 4" vertical={false} stroke="var(--border)" />
+                <XAxis
+                  dataKey="dateLabel"
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                  minTickGap={16}
+                />
+                <YAxis
+                  domain={[0, 100]}
+                  ticks={[0, 50, 100]}
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                />
+                <ReferenceLine y={LOW_READINESS} stroke="var(--warning)" strokeDasharray="4 4" />
+                <Tooltip
+                  cursor={{ fill: "var(--muted)" }}
+                  formatter={(value: number, _name, item) => {
+                    const payload = item.payload as { hasScore?: boolean; sleepHours?: number | null } | undefined
+                    if (!payload?.hasScore) return ["—", messages.traineeHub.readiness]
+                    const sleepText = payload.sleepHours != null ? ` · ${copy.sleep(payload.sleepHours)}` : ""
+                    return [`${value}/100${sleepText}`, messages.traineeHub.readiness]
+                  }}
+                  contentStyle={{
+                    background: "var(--card)",
+                    border: "1px solid var(--border)",
+                    borderRadius: 12,
+                    color: "var(--foreground)",
+                    fontSize: 12,
+                  }}
+                  itemStyle={{ color: "var(--foreground)" }}
+                  labelStyle={{ color: "var(--muted-foreground)", fontWeight: 600 }}
+                />
+                <Bar dataKey="score" radius={[4, 4, 0, 0]} maxBarSize={24}>
+                  {entries.map((entry, index) => (
+                    <Cell
+                      key={`${entry.dateLabel}-${index}`}
+                      fill={!entry.hasScore ? "transparent" : entry.score < LOW_READINESS ? "var(--warning)" : "var(--success)"}
+                    />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
           </div>
-          <div className="mt-1 flex justify-between text-[11px] tnum text-muted-foreground">
-            <span>{day.format(new Date(`${entries[0].checkInDate}T00:00:00Z`))}</span>
-            <span>{day.format(new Date(`${entries.at(-1)!.checkInDate}T00:00:00Z`))}</span>
-          </div>
-          <p className="mt-2 text-[11px] text-muted-foreground">{copy.threshold}</p>
+          <p className="mt-1.5 text-[11px] text-muted-foreground">{copy.threshold}</p>
         </>
       )}
     </Block>
@@ -279,32 +365,30 @@ function ComplianceBlock({ data, messages }: { data: Data; messages: Messages })
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{copy.empty}</p>
       ) : (
-        <>
-          <ul className="space-y-3">
-            {rows.map(([action, row]) => {
-              const evaluated = row.followed + row.partial + row.modified + row.notAttempted
-              return (
-                <li key={action}>
-                  <div className="flex items-baseline justify-between gap-3 text-sm">
-                    <span className="font-medium text-foreground">{copy.action[action as keyof typeof copy.action] ?? action}</span>
-                    <span className="text-xs text-muted-foreground">{copy.shown(row.shown)}</span>
+        <ul className="space-y-3">
+          {rows.map(([action, row]) => {
+            const evaluated = row.followed + row.partial + row.modified + row.notAttempted
+            return (
+              <li key={action}>
+                <div className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="font-medium text-foreground">{copy.action[action as keyof typeof copy.action] ?? action}</span>
+                  <span className="text-xs text-muted-foreground">{copy.shown(row.shown)}</span>
+                </div>
+                {evaluated > 0 ? (
+                  <div className="mt-1.5 flex h-2.5 overflow-hidden rounded-full bg-border" aria-hidden="true">
+                    {segments.map((segment) => (
+                      <div key={segment.key} className={segment.className} style={{ width: `${(row[segment.key] / evaluated) * 100}%` }} />
+                    ))}
                   </div>
-                  {evaluated > 0 ? (
-                    <div className="mt-1.5 flex h-2.5 overflow-hidden rounded-full bg-border" aria-hidden="true">
-                      {segments.map((segment) => (
-                        <div key={segment.key} className={segment.className} style={{ width: `${(row[segment.key] / evaluated) * 100}%` }} />
-                      ))}
-                    </div>
-                  ) : null}
-                  <p className="mt-1 text-[11px] tnum text-muted-foreground">
-                    {evaluated > 0 ? segments.map((segment) => `${segment.label} ${Math.round((row[segment.key] / evaluated) * 100)}%`).join(" · ") : null}
-                    {row.judged > 0 ? `${evaluated > 0 ? " · " : ""}${copy.rollback(Math.round((row.rolledBack / row.judged) * 100))}` : null}
-                  </p>
-                </li>
-              )
-            })}
-          </ul>
-        </>
+                ) : null}
+                <p className="mt-1 text-[11px] tnum text-muted-foreground">
+                  {evaluated > 0 ? segments.map((segment) => `${segment.label} ${Math.round((row[segment.key] / evaluated) * 100)}%`).join(" · ") : null}
+                  {row.judged > 0 ? `${evaluated > 0 ? " · " : ""}${copy.rollback(Math.round((row.rolledBack / row.judged) * 100))}` : null}
+                </p>
+              </li>
+            )
+          })}
+        </ul>
       )}
     </Block>
   )
@@ -314,45 +398,8 @@ function ConsistencyBlock({ data, messages }: { data: Data; messages: Messages }
   const today = useClientToday()
   const grid = useMemo(() => (today ? buildConsistencyGrid(data.consistencyDays, new Date(today), 12) : null), [data.consistencyDays, today])
   return (
-    <Block icon={<Activity />} title={messages.coachProgress.consistency.title}>
+    <Block icon={<Activity />} title={messages.coachProgress.consistency.title} className="@4xl:col-span-2">
       {grid ? <ConsistencyCard activeDays={grid.activeDays} columns={grid.columns} weekStreak={grid.weekStreak} /> : <Skeleton className="h-28 rounded-xl" />}
-    </Block>
-  )
-}
-
-function WeightBlock({ data, locale, messages }: { data: Data; locale: string; messages: Messages }) {
-  const copy = messages.coachProgress.weight
-  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1, signDisplay: "auto" })
-  const signed = new Intl.NumberFormat(locale, { maximumFractionDigits: 2, signDisplay: "exceptZero" })
-  const entries = useMemo(
-    () => data.bodyMetrics.filter((entry) => typeof entry.weightKg === "number").sort((left, right) => right.recordedAt.getTime() - left.recordedAt.getTime()),
-    [data.bodyMetrics],
-  )
-  const trend = useMemo(() => buildWeightTrend(entries), [entries])
-  const values = entries.slice(0, 30).reverse().map((entry) => entry.weightKg as number)
-  const toGoal = data.targetWeightKg != null && trend.sevenDayAverageKg != null ? data.targetWeightKg - trend.sevenDayAverageKg : null
-
-  return (
-    <Block icon={<Scale />} title={copy.title}>
-      {entries.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{copy.empty}</p>
-      ) : (
-        <div className="flex items-end gap-4">
-          <dl className="grid min-w-0 flex-1 grid-cols-3 gap-2">
-            {[
-              [copy.average, trend.sevenDayAverageKg != null ? `${number.format(trend.sevenDayAverageKg)} kg` : "—"],
-              [copy.rate, trend.ratePerWeekKg != null ? `${signed.format(trend.ratePerWeekKg)} kg` : "—"],
-              [copy.toGoal, toGoal != null ? `${signed.format(Math.round(toGoal * 10) / 10)} kg` : "—"],
-            ].map(([label, value]) => (
-              <div key={label} className="min-w-0">
-                <dt className="text-[11px] leading-tight text-muted-foreground">{label}</dt>
-                <dd className="text-sm font-semibold tnum text-foreground">{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <Sparkline values={values} className="h-10 w-24 shrink-0 text-primary" />
-        </div>
-      )}
     </Block>
   )
 }
@@ -375,13 +422,11 @@ export function TraineeProgressOverview({ traineeId }: { traineeId: string }) {
   const data = query.data
   return (
     <div className="grid gap-4 @4xl:grid-cols-2">
-      <AlertsBlock data={data} messages={messages} traineeId={traineeId} />
       <StrengthBlock data={data} locale={locale} messages={messages} traineeId={traineeId} />
       <VolumeBlock data={data} messages={messages} />
       <ReadinessBlock data={data} locale={locale} messages={messages} />
       <ComplianceBlock data={data} messages={messages} />
       <ConsistencyBlock data={data} messages={messages} />
-      <WeightBlock data={data} locale={locale} messages={messages} />
     </div>
   )
 }

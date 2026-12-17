@@ -1,13 +1,15 @@
 "use client"
 
 import Link from "next/link"
-import { CalendarDays, ChevronRight } from "lucide-react"
+import { CalendarDays, ChevronRight, CircleCheck } from "lucide-react"
 import { useSyncExternalStore } from "react"
 
 import { useLocale } from "@/components/providers/locale-provider"
 import { Skeleton } from "@/components/ui/skeleton"
-import { cn } from "@/lib/utils"
+import { inferRoutineTag, TAG_DOT_COLOR } from "@/lib/fitness/routine-tag"
 import { shortWeekday } from "@/lib/i18n/weekday"
+import type { Workout } from "@/lib/types"
+import { cn } from "@/lib/utils"
 
 const subscribeNever = () => () => {}
 
@@ -33,15 +35,32 @@ function mondayWeek(todayKey: string) {
   return Array.from({ length: 7 }, (_value, index) => {
     const date = new Date(monday)
     date.setDate(monday.getDate() + index)
-    return { date, isToday: date.getTime() === today.getTime() }
+    return {
+      date,
+      isFuture: date.getTime() > today.getTime(),
+      isToday: date.getTime() === today.getTime(),
+    }
   })
 }
 
 export type WeekDayPlan = {
   /** A session was logged on this day. */
   completed: boolean
+  /** A past day whose scheduled session was never logged. */
+  missed?: boolean
+  /** Scheduled or logged workout, used to color-code the split dot like mobile. */
+  workout?: Workout | null
   /** The logged session if there is one, otherwise the scheduled workout. */
   workoutName: string | null
+}
+
+type DayStatus = "done" | "missed" | "planned" | "rest"
+
+function resolveDayStatus(plan: WeekDayPlan, day: { isFuture: boolean; isToday: boolean }): DayStatus {
+  if (plan.completed) return "done"
+  if (!plan.workoutName && !plan.workout) return "rest"
+  if (plan.missed || (!day.isToday && !day.isFuture)) return "missed"
+  return "planned"
 }
 
 // Phones: a tall pill, since seven columns leave ~44px, too tight for three
@@ -50,9 +69,9 @@ const CIRCLE_CLASS_NAME =
   "flex h-16 w-full max-w-16 min-w-0 flex-col items-center justify-center gap-0.5 justify-self-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:aspect-square md:h-auto md:max-w-[4.5rem]"
 
 /**
- * One row of day circles. The dot carries the day's status: trained (success),
- * planned (primary) or rest (muted). Planned days without a session stay
- * neutral rather than "missed". From md up a "This week" button leads the row.
+ * One row of day circles on desktop, using the same visual vocabulary as the
+ * mobile greeting strip: checkmark for trained, dash for missed, split-colored
+ * dot for planned, and neutral for rest.
  */
 export function WeekStrip({ getDayPlan }: { getDayPlan: (date: Date) => WeekDayPlan }) {
   const { locale, messages } = useLocale()
@@ -90,14 +109,26 @@ export function WeekStrip({ getDayPlan }: { getDayPlan: (date: Date) => WeekDayP
       {thisWeekButton}
 
       <nav aria-label={copy.thisWeekDays} className="grid min-w-0 flex-1 grid-cols-7 gap-1.5 md:gap-3">
-        {mondayWeek(todayKey).map(({ date, isToday }) => {
+        {mondayWeek(todayKey).map(({ date, isFuture, isToday }) => {
           const plan = getDayPlan(date)
+          const status = resolveDayStatus(plan, { isFuture, isToday })
+          const weekday = shortWeekday(date, dateLocale)
+          const statusLabel =
+            status === "done"
+              ? copy.dayDone
+              : status === "missed"
+                ? copy.dayMissed
+                : status === "planned"
+                  ? copy.dayPlanned
+                  : copy.rest
+          const splitColor = plan.workout ? TAG_DOT_COLOR[inferRoutineTag(plan.workout)] : "var(--primary)"
 
           return (
             <Link
               key={date.toISOString()}
               href="/schedule"
               aria-current={isToday ? "date" : undefined}
+              aria-label={`${weekday} ${date.getDate()}, ${statusLabel}${plan.workoutName ? `: ${plan.workoutName}` : ""}`}
               title={plan.workoutName ?? copy.rest}
               className={cn(
                 CIRCLE_CLASS_NAME,
@@ -106,26 +137,27 @@ export function WeekStrip({ getDayPlan }: { getDayPlan: (date: Date) => WeekDayP
                   : "day-card-glow bg-card text-foreground hover:bg-surface-hover",
               )}
             >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "size-1.5 shrink-0 rounded-full",
-                  isToday
-                    ? "bg-primary-foreground"
-                    : plan.completed
-                      ? "bg-success"
-                      : plan.workoutName
-                        ? "bg-primary"
-                        : "bg-muted-foreground/35",
+              <span className="flex h-3.5 items-center justify-center" aria-hidden="true">
+                {status === "done" ? (
+                  <CircleCheck className={cn("size-3.5", isToday ? "text-primary-foreground" : "text-success-text")} strokeWidth={2.25} />
+                ) : status === "missed" ? (
+                  <span className="h-0.5 w-3 rounded-full bg-muted-foreground/60" />
+                ) : status === "planned" ? (
+                  <span
+                    className="size-2 rounded-full"
+                    style={{ background: isToday ? "var(--primary-foreground)" : splitColor }}
+                  />
+                ) : (
+                  <span className={cn("size-1.5 rounded-full", isToday ? "bg-primary-foreground/60" : "bg-muted-foreground/30")} />
                 )}
-              />
+              </span>
               <span
                 className={cn(
                   "truncate text-[11px] font-medium leading-none md:text-xs",
                   isToday ? "text-primary-foreground/85" : "text-muted-foreground",
                 )}
               >
-                {shortWeekday(date, dateLocale)}
+                {weekday}
               </span>
               <span className="font-mono text-lg font-semibold leading-none tnum md:text-xl">{date.getDate()}</span>
             </Link>

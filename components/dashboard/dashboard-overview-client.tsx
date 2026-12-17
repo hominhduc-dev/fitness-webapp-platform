@@ -2,28 +2,28 @@
 
 import { useRouter } from "next/navigation"
 
-
 import { WorkoutCelebration } from "@/components/workout/workout-celebration"
-import { CoachInviteCard } from "./coach-invite-card"
-import { NutritionSummary } from "./nutrition-summary"
-import { QuickActions } from "./quick-actions"
-import { TodayTasks } from "./today-tasks"
-import { ReadinessCard } from "./readiness-card"
-import { RecentActivity } from "./recent-activity"
-import { TodayWorkout } from "./today-workout"
-import { WeekStrip } from "./week-strip"
-import { WeeklyProgressCard } from "./weekly-progress-card"
-import { WeeklyVolumeCard } from "./weekly-volume-card"
 import { useLocale } from "@/components/providers/locale-provider"
 import type { fetchProgressAnalytics, fetchRecoveryHistory, fetchVolumeRecovery } from "@/lib/fitness/api"
 import { fetchDashboard } from "@/lib/fitness/api"
 import { READINESS_TREND_DEFAULT_DAYS } from "@/lib/fitness/progress-ranges"
-import { useNutritionDay } from "@/lib/queries/meals"
+import type { AppMessages } from "@/lib/i18n/messages"
 import { useHasHydrated } from "@/lib/queries/hydration"
+import { useNutritionDay } from "@/lib/queries/meals"
 import { useProgressAnalytics, useRecoveryHistory, useVolumeRecovery } from "@/lib/queries/progress"
 import { useUserQuery } from "@/lib/queries/scoped"
 import { requireAccessToken } from "@/lib/queries/token"
-import type { AppMessages } from "@/lib/i18n/messages"
+import { CoachInviteCard } from "./coach-invite-card"
+import { NutritionSummary } from "./nutrition-summary"
+import { QuickActions } from "./quick-actions"
+import { ReadinessCard } from "./readiness-card"
+import { RecentActivity } from "./recent-activity"
+import { TodayTasks } from "./today-tasks"
+import { TodayWorkout } from "./today-workout"
+import { WeekStrip } from "./week-strip"
+import { WeeklyProgressCard } from "./weekly-progress-card"
+import { WeeklyVolumeCard } from "./weekly-volume-card"
+
 type DashboardMessages = AppMessages
 type DashboardData = Awaited<ReturnType<typeof fetchDashboard>>
 
@@ -44,8 +44,20 @@ function resolveNextWorkoutLabel(entries: DashboardData["scheduleEntries"], mess
   const today = formatDateKey(now)
   const next = entries.find((entry) => formatDateKey(entry.date) >= today && entry.workout && !entry.isCompleted)
   if (!next?.workout) return { subtitle: messages.dashboard.noWorkoutScheduled, value: messages.dashboard.rest }
-  const offset = Math.round((Date.UTC(next.date.getFullYear(), next.date.getMonth(), next.date.getDate()) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000)
-  return { subtitle: next.workout.name, value: offset === 0 ? messages.common.today : offset === 1 ? messages.dashboard.tomorrow : messages.dashboard.inDays(offset) }
+  const offset = Math.round(
+    (Date.UTC(next.date.getFullYear(), next.date.getMonth(), next.date.getDate()) -
+      Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) /
+      86400000,
+  )
+  return {
+    subtitle: next.workout.name,
+    value:
+      offset === 0
+        ? messages.common.today
+        : offset === 1
+          ? messages.dashboard.tomorrow
+          : messages.dashboard.inDays(offset),
+  }
 }
 
 type DashboardSeeds = {
@@ -76,14 +88,15 @@ export function DashboardOverviewClient({
   // uses targets/totals. Read the shared meals query so dashboard reflects a
   // meal logged from /meals instead of a stale ISR snapshot.
   const todayNutritionQuery = useNutritionDay(formatDateKey(dashboard.dailyNutrition.date))
-  const dailyNutrition = hasHydrated && todayNutritionQuery.data
-    ? {
-        date: todayNutritionQuery.data.date,
-        meals: todayNutritionQuery.data.meals,
-        targetCalories: todayNutritionQuery.data.targets.calories,
-        totalCalories: todayNutritionQuery.data.totals.calories,
-      }
-    : dashboard.dailyNutrition
+  const dailyNutrition =
+    hasHydrated && todayNutritionQuery.data
+      ? {
+          date: todayNutritionQuery.data.date,
+          meals: todayNutritionQuery.data.meals,
+          targetCalories: todayNutritionQuery.data.targets.calories,
+          totalCalories: todayNutritionQuery.data.totals.calories,
+        }
+      : dashboard.dailyNutrition
   // Seeded before the cards below render, so they read these keys from the
   // cache instead of fetching them after hydration.
   useVolumeRecovery({ initialData: seeds?.volumeRecovery })
@@ -94,6 +107,7 @@ export function DashboardOverviewClient({
   const scheduledThisWeek = dashboard.scheduleEntries.filter((entry) => entry.workout).length
   const nextWorkout = resolveNextWorkoutLabel(dashboard.scheduleEntries, messages)
   const volumeUnitLabel = preferredWeightUnit === "lbs" ? messages.dashboard.lbs : "kg"
+
   return (
     <div className="space-y-4">
       {/* Renders nothing until a finished session left a flag behind. */}
@@ -105,6 +119,8 @@ export function DashboardOverviewClient({
             const entry = dashboard.scheduleEntries.find((item) => isSameCalendarDate(item.date, date))
             return {
               completed: entry?.isCompleted ?? false,
+              missed: entry?.isMissed ?? false,
+              workout: entry?.workout ?? null,
               workoutName: entry?.workout?.name ?? null,
             }
           }}
@@ -114,14 +130,18 @@ export function DashboardOverviewClient({
       {/* A coach's invitation waits here, above everything, until it is answered. */}
       <CoachInviteCard />
 
-      <TodayTasks />
+      <TodayTasks seed={seeds?.volumeRecovery} />
 
-      {/* Mobile shows the workout before quick actions and summary cards. Desktop follows the
-          overview matrix from the dashboard mockup. */}
-      {/* Phones pair readiness and nutrition as two squares; every other card
-          spans both columns. From `sm` the pair goes back to full width. */}
+      {/* Mobile: TodayWorkout → QuickActions → side-by-side Readiness & Nutrition
+          → WeeklyProgress → WeeklyVolume → RecentActivity.
+          Desktop (lg+): TodayWorkout leads the hero row alongside Readiness and
+          Nutrition, with compact QuickActions neatly below so the sidebar is not
+          duplicated above the primary CTA. */}
       <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-        <div className="order-1 col-span-2 min-w-0 lg:order-none lg:col-span-1 lg:col-start-1 lg:row-span-2 lg:row-start-2" data-tour="dashboard-today-workout">
+        <div
+          className="order-1 col-span-2 min-w-0 lg:order-none lg:col-span-1 lg:col-start-1 lg:row-span-2 lg:row-start-1"
+          data-tour="dashboard-today-workout"
+        >
           <TodayWorkout
             activeSessions={dashboard.activeSessions}
             preferActiveSession={hasHydrated}
@@ -131,19 +151,31 @@ export function DashboardOverviewClient({
           />
         </div>
 
-        <div className="order-2 col-span-2 space-y-4 lg:order-none lg:col-span-3 lg:row-start-1" data-tour="dashboard-quick-actions">
+        <div
+          className="order-2 col-span-2 min-w-0 lg:order-none lg:col-span-3 lg:row-start-4"
+          data-tour="dashboard-quick-actions"
+        >
           <QuickActions onOpenAIChat={() => router.push("/chat")} />
         </div>
 
-        <div className="order-3 col-span-1 min-w-0 sm:col-span-2 lg:order-none lg:col-span-1 lg:col-start-2 lg:row-start-2" data-tour="dashboard-readiness">
+        <div
+          className="order-3 col-span-1 min-w-0 sm:col-span-2 lg:order-none lg:col-span-1 lg:col-start-2 lg:row-start-1"
+          data-tour="dashboard-readiness"
+        >
           <ReadinessCard seed={seeds?.volumeRecovery} />
         </div>
 
-        <div className="order-4 col-span-1 min-w-0 sm:col-span-2 lg:order-none lg:col-span-1 lg:col-start-3 lg:row-start-2" data-tour="dashboard-nutrition">
+        <div
+          className="order-4 col-span-1 min-w-0 sm:col-span-2 lg:order-none lg:col-span-1 lg:col-start-3 lg:row-start-1"
+          data-tour="dashboard-nutrition"
+        >
           <NutritionSummary nutrition={dailyNutrition} />
         </div>
 
-        <div className="order-5 col-span-2 min-w-0 lg:order-none lg:col-span-1 lg:col-start-2 lg:row-start-3" data-tour="dashboard-weekly-progress">
+        <div
+          className="order-5 col-span-2 min-w-0 lg:order-none lg:col-span-1 lg:col-start-2 lg:row-start-2"
+          data-tour="dashboard-weekly-progress"
+        >
           <WeeklyProgressCard
             activeDays={activeDaysThisWeek}
             completedWorkouts={workoutsThisWeek}
@@ -154,16 +186,20 @@ export function DashboardOverviewClient({
           />
         </div>
 
-        <div className="order-6 col-span-2 min-w-0 lg:order-none lg:col-span-2 lg:col-start-1 lg:row-start-4" data-tour="dashboard-weekly-volume">
+        <div
+          className="order-6 col-span-2 min-w-0 lg:order-none lg:col-span-2 lg:col-start-1 lg:row-start-3"
+          data-tour="dashboard-weekly-volume"
+        >
           <WeeklyVolumeCard seed={seeds?.volumeRecovery} />
         </div>
 
-        <div className="order-7 col-span-2 min-w-0 lg:order-none lg:col-span-1 lg:col-start-3 lg:row-span-2 lg:row-start-3" data-tour="dashboard-recent-activity">
+        <div
+          className="order-7 col-span-2 min-w-0 lg:order-none lg:col-span-1 lg:col-start-3 lg:row-span-2 lg:row-start-2"
+          data-tour="dashboard-recent-activity"
+        >
           <RecentActivity logs={dashboard.recentLogs} />
         </div>
       </div>
-
-
     </div>
   )
 }

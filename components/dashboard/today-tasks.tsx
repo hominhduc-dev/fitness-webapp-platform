@@ -8,6 +8,8 @@ import { CheckInSheet } from "@/components/progress/volume-recovery/volume-recov
 import { useAuth } from "@/components/providers/auth-provider"
 import { useLocale } from "@/components/providers/locale-provider"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
+import type { fetchVolumeRecovery } from "@/lib/fitness/api"
 import type { BodyMetricEntry } from "@/lib/fitness/types"
 import { convertWeightToKg, formatWeight } from "@/lib/fitness/weight"
 import { useHasHydrated } from "@/lib/queries/hydration"
@@ -25,7 +27,7 @@ const RECENT_WEIGHT_DAYS = 30
  * first; once that is done, today's weigh-in takes the same slot; once that is
  * logged too, the coach's recommendation the check-in unlocked.
  */
-export function TodayTasks() {
+export function TodayTasks({ seed }: { seed?: Awaited<ReturnType<typeof fetchVolumeRecovery>> } = {}) {
   const recovery = useVolumeRecovery()
   const weights = useWeightEntries(RECENT_WEIGHT_DAYS)
   const [checkInOpen, setCheckInOpen] = useState(false)
@@ -33,8 +35,16 @@ export function TodayTasks() {
   const data = recovery.data
 
   // Which task is due depends on the device's date and on cached weigh-ins the
-  // server never saw, so the slot fills in after hydration.
-  if (!hasHydrated || !data) return null
+  // server never saw, so the slot fills in after hydration. Reserve the row
+  // height when the server seed already knows a task/insight is likely, so
+  // TodayWorkout does not jump downward right as the user taps Start.
+  if (!hasHydrated) {
+    const expectsTask = Boolean(
+      seed && (!seed.checkIn || seed.muscles.some((muscle) => muscle.recommendation.status === "pending")),
+    )
+    return expectsTask ? <Skeleton aria-hidden="true" className="h-[3.75rem] rounded-2xl" /> : null
+  }
+  if (!data) return null
 
   // `checkIn` is the latest one this week, not necessarily today's.
   const checkedInToday = data.checkIn?.checkInDate === formatDateKey(new Date())

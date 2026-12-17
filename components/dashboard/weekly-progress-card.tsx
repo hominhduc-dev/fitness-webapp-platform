@@ -49,7 +49,7 @@ export function WeeklyProgressCard({
         </Link>
       </div>
 
-      <div className="mt-2 h-24 w-full md:h-28 lg:h-16">
+      <div className="mt-2 h-24 w-full md:h-28 lg:h-28">
         {query.isPending ? (
           <Skeleton className="size-full rounded-xl" />
         ) : (

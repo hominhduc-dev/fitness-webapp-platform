@@ -6,9 +6,10 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   CalendarCheck,
-  ChevronRight,
+  CalendarPlus,
   ClipboardList,
   Dumbbell,
+  ExternalLink,
   Loader2,
   MessageSquareQuote,
   MoreHorizontal,
@@ -20,17 +21,25 @@ import {
   Zap,
 } from "lucide-react"
 import Link from "next/link"
-import { useState, useSyncExternalStore, type ReactNode } from "react"
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
+import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 
-import { TraineeProgressOverview } from "@/components/coach/trainee-hub/trainee-progress-overview"
+import { TraineeAlertsBanner } from "@/components/coach/trainee-hub/trainee-progress-overview"
 import { getInitials } from "@/components/coach/trainee-hub/trainee-status"
 import { useLocale } from "@/components/providers/locale-provider"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Textarea } from "@/components/ui/textarea"
 import { formatReadinessScore } from "@/lib/fitness/readiness"
 import type { CoachNote, CoachTraineeDetail } from "@/lib/fitness/types"
+import { buildWeightTrend } from "@/lib/fitness/weight-trend"
 import { useCoachNoteMutations } from "@/lib/queries/coach"
 import { formatDateKey } from "@/lib/time-zone"
 import { cn } from "@/lib/utils"
@@ -56,16 +65,20 @@ function parseDayKey(dateKey: string) {
   return new Date(`${dateKey}T00:00:00.000Z`)
 }
 
-function Card({ action, children, className, icon, meta, title }: {
+function Card({ action, children, className, dataTour, icon, meta, title }: {
   action?: ReactNode
   children: ReactNode
   className?: string
+  dataTour?: string
   icon: ReactNode
   meta?: ReactNode
   title: string
 }) {
   return (
-    <section className={cn("flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-sm @lg:p-5", className)}>
+    <section
+      data-tour={dataTour}
+      className={cn("flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-sm @lg:p-5", className)}
+    >
       <header className="mb-4 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="text-primary [&_svg]:size-5" aria-hidden="true">{icon}</span>
@@ -234,56 +247,152 @@ function TodayStatusCard({ copy, dateLocale, detail }: { copy: HubCopy; dateLoca
   )
 }
 
-/* ─── Current program ─────────────────────────────────────────────────── */
+/* ─── Current & assigned programs (unified) ───────────────────────────── */
 
-function CurrentProgramCard({ copy, dateLocale, detail }: { copy: HubCopy; dateLocale: Locale; detail: CoachTraineeDetail }) {
+function CurrentProgramCard({
+  assignError,
+  assignNotice,
+  copy,
+  dateLocale,
+  detail,
+  onOpenAssignProgram,
+  onRemoveProgram,
+  removingProgramId,
+}: {
+  assignError: string | null
+  assignNotice: string | null
+  copy: HubCopy
+  dateLocale: Locale
+  detail: CoachTraineeDetail
+  onOpenAssignProgram: () => void
+  onRemoveProgram: (programId: string) => void
+  removingProgramId: string | null
+}) {
+  const { messages } = useLocale()
   const clientNow = useClientNow()
-  const program = detail.programs.find((candidate) => !candidate.archivedAt) ?? detail.programs[0]
+  const primaryProgram = detail.programs.find((candidate) => !candidate.archivedAt) ?? detail.programs[0]
+  const otherPrograms = primaryProgram
+    ? detail.programs.filter((program) => program.id !== primaryProgram.id)
+    : []
 
-  if (!program) {
+  const headerAction = (
+    <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 rounded-lg" onClick={onOpenAssignProgram}>
+      <CalendarPlus className="size-3.5" aria-hidden="true" />
+      {copy.assignProgram}
+    </Button>
+  )
+
+  if (!primaryProgram) {
     return (
-      <Card icon={<ClipboardList />} title={copy.currentProgram}>
-        <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">{copy.noProgramCopy}</p>
+      <Card icon={<ClipboardList />} title={copy.currentProgram} action={headerAction} dataTour="coach-client-actions">
+        {assignError ? (
+          <p className="mb-3 rounded-lg border border-destructive/30 bg-destructive-soft px-3 py-2 text-xs text-destructive-text">{assignError}</p>
+        ) : null}
+        <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border px-4 py-6 text-center">
+          <p className="text-sm text-muted-foreground">{copy.noProgramCopy}</p>
+          <Button type="button" variant="outline" size="sm" className="mt-3 gap-1.5 rounded-xl" onClick={onOpenAssignProgram}>
+            <CalendarPlus className="size-4" aria-hidden="true" />
+            {copy.assignProgram}
+          </Button>
+        </div>
       </Card>
     )
   }
 
   // Week 1 starts on the program's start date, else on the day it was assigned.
-  const assignedAt = program.assignedTrainees.find((trainee) => trainee.id === detail.trainee.id)?.assignedAt
-  const anchor = program.startDate ? parseDayKey(program.startDate) : assignedAt ?? null
+  const assignedAt = primaryProgram.assignedTrainees.find((trainee) => trainee.id === detail.trainee.id)?.assignedAt
+  const anchor = primaryProgram.startDate ? parseDayKey(primaryProgram.startDate) : assignedAt ?? null
   const elapsedWeeks = anchor && clientNow ? Math.floor((clientNow.now.getTime() - anchor.getTime()) / (7 * 86_400_000)) : null
-  const currentWeek = elapsedWeeks === null ? null : Math.min(program.duration, Math.max(1, elapsedWeeks + 1))
-  const progress = currentWeek === null ? 0 : Math.round((currentWeek / Math.max(1, program.duration)) * 100)
+  const currentWeek = elapsedWeeks === null ? null : Math.min(primaryProgram.duration, Math.max(1, elapsedWeeks + 1))
+  const progress = currentWeek === null ? 0 : Math.round((currentWeek / Math.max(1, primaryProgram.duration)) * 100)
   const { week } = detail.overview
 
   return (
-    <Card
-      icon={<ClipboardList />}
-      title={copy.currentProgram}
-      meta={anchor ? copy.startedOn(anchor.toLocaleDateString(dateLocale.code, { day: "numeric", month: "short", year: "numeric", timeZone: program.startDate ? "UTC" : undefined })) : null}
-    >
-      <Link
-        href={`/coach/programs/${program.id}?adjustTrainee=${detail.trainee.id}`}
-        className="group -m-2 flex items-start gap-3 rounded-xl p-2 transition-colors hover:bg-muted/40"
-      >
-        <span className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary @lg:size-20">
-          <Dumbbell className="size-7" aria-hidden="true" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="text-base font-semibold text-foreground">{program.name}</span>
-            {!program.archivedAt ? (
-              <span className="rounded-full bg-primary-soft px-2 py-0.5 text-micro font-semibold text-primary">{copy.active}</span>
+    <Card icon={<ClipboardList />} title={copy.currentProgram} action={headerAction} dataTour="coach-client-actions">
+      {assignError ? (
+        <p className="mb-3 rounded-lg border border-destructive/30 bg-destructive-soft px-3 py-2 text-xs text-destructive-text">{assignError}</p>
+      ) : null}
+      {assignNotice ? (
+        <p className="mb-3 rounded-lg border border-primary/20 bg-primary-soft px-3 py-2 text-xs text-primary">{assignNotice}</p>
+      ) : null}
+
+      <div className="flex items-start gap-3">
+        <Link
+          href={`/coach/programs/${primaryProgram.id}?adjustTrainee=${detail.trainee.id}`}
+          className="group -m-2 flex min-w-0 flex-1 items-start gap-3 rounded-xl p-2 transition-colors hover:bg-muted/40"
+        >
+          <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary @lg:size-16">
+            <Dumbbell className="size-6" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-1.5">
+              <span className="text-base font-semibold text-foreground">{primaryProgram.name}</span>
+              {!primaryProgram.archivedAt ? (
+                <span className="rounded-full bg-primary-soft px-2 py-0.5 text-micro font-semibold text-primary">{copy.active}</span>
+              ) : null}
+              {primaryProgram.forkedFromProgramId ? (
+                <Badge variant="micro" className="border-primary/20 bg-primary-soft text-primary">
+                  {messages.coach.personalizedCopy}
+                </Badge>
+              ) : null}
+            </span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">
+              {copy.programMeta(primaryProgram.duration, primaryProgram.workoutsPerWeek)}
+              {anchor
+                ? ` · ${copy.startedOn(anchor.toLocaleDateString(dateLocale.code, { day: "numeric", month: "short", year: "numeric", timeZone: primaryProgram.startDate ? "UTC" : undefined }))}`
+                : ""}
+            </span>
+            {primaryProgram.description ? (
+              <span className="mt-1 line-clamp-2 block text-xs text-muted-foreground">{primaryProgram.description}</span>
             ) : null}
           </span>
-          <span className="mt-0.5 block text-sm text-muted-foreground">{copy.programMeta(program.duration, program.workoutsPerWeek)}</span>
-          {program.description ? <span className="mt-1 line-clamp-2 block text-sm text-muted-foreground">{program.description}</span> : null}
-        </span>
-        <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-      </Link>
+        </Link>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="shrink-0"
+              aria-label={messages.coach.programActions}
+              disabled={removingProgramId === primaryProgram.id}
+            >
+              {removingProgramId === primaryProgram.id ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <MoreHorizontal className="size-4" />
+              )}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem asChild>
+              <Link href={`/coach/programs/${primaryProgram.id}?adjustTrainee=${detail.trainee.id}`}>
+                <Pencil />
+                {messages.coach.adjustPlan}
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href={`/coach/programs/${primaryProgram.id}`}>
+                <ExternalLink />
+                {messages.coach.openPlan}
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => onRemoveProgram(primaryProgram.id)}
+            >
+              <Trash2 />
+              {messages.coach.removeProgram}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
       <div className="mt-auto pt-4">
         <div className="flex items-center justify-between gap-3 text-sm">
-          <span className="font-medium text-foreground">{currentWeek === null ? " " : copy.weekOf(currentWeek, program.duration)}</span>
+          <span className="font-medium text-foreground">{currentWeek === null ? " " : copy.weekOf(currentWeek, primaryProgram.duration)}</span>
           <span className="font-mono text-xs tnum text-muted-foreground">{progress}%</span>
         </div>
         <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
@@ -291,6 +400,60 @@ function CurrentProgramCard({ copy, dateLocale, detail }: { copy: HubCopy; dateL
         </div>
         <p className="mt-2 text-xs text-muted-foreground">{copy.sessionsCompletedThisWeek(week.completedSessions, week.plannedSessions)}</p>
       </div>
+
+      {otherPrograms.length > 0 ? (
+        <div className="mt-4 border-t border-border pt-3">
+          <p className="label-micro text-muted-foreground">{messages.coach.assignedProgramsTitle}</p>
+          <ul className="mt-2 space-y-2">
+            {otherPrograms.map((program) => (
+              <li
+                key={program.id}
+                className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface-subtle px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-foreground">{program.name}</p>
+                  <p className="font-mono text-micro text-muted-foreground">
+                    {messages.coach.programSummary(program.workoutsPerWeek, program.duration, program.difficulty)}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button asChild size="sm" variant="outline" className="h-8 rounded-lg px-2.5 text-xs">
+                    <Link href={`/coach/programs/${program.id}?adjustTrainee=${detail.trainee.id}`}>
+                      {messages.coach.adjustPlan}
+                    </Link>
+                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={messages.coach.programActions}
+                        disabled={removingProgramId === program.id}
+                      >
+                        {removingProgramId === program.id ? <Loader2 className="size-4 animate-spin" /> : <MoreHorizontal className="size-4" />}
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem asChild>
+                        <Link href={`/coach/programs/${program.id}`}>
+                          <ExternalLink />
+                          {messages.coach.openPlan}
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem variant="destructive" onSelect={() => onRemoveProgram(program.id)}>
+                        <Trash2 />
+                        {messages.coach.removeProgram}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </Card>
   )
 }
@@ -320,20 +483,26 @@ function RecentActivityCard({ copy, dateLocale, detail, onViewAll }: {
           {logs.map((log) => {
             const minutes = log.completedAt ? Math.max(1, Math.round((log.completedAt.getTime() - log.startedAt.getTime()) / 60_000)) : null
             return (
-              <li key={log.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                <span className="flex w-11 shrink-0 flex-col items-center rounded-lg bg-muted/60 py-1 leading-tight">
-                  <span className="font-mono text-micro uppercase text-muted-foreground">{log.startedAt.toLocaleDateString(dateLocale.code, { month: "short" })}</span>
-                  <span className="font-mono text-base font-semibold tnum text-foreground">{log.startedAt.getDate()}</span>
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-foreground">{log.workout?.name ?? "Workout"}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {[copy.exercisesCount(log.exercises.length), minutes ? copy.minutes(minutes) : null].filter(Boolean).join(" · ")}
+              <li key={log.id} className="py-1 first:pt-0 last:pb-0">
+                <button
+                  type="button"
+                  onClick={onViewAll}
+                  className="flex w-full items-center gap-3 rounded-xl px-1.5 py-2 text-left transition-colors hover:bg-surface-hover"
+                >
+                  <span className="flex w-11 shrink-0 flex-col items-center rounded-lg bg-muted/60 py-1 leading-tight">
+                    <span className="font-mono text-micro uppercase text-muted-foreground">{log.startedAt.toLocaleDateString(dateLocale.code, { month: "short" })}</span>
+                    <span className="font-mono text-base font-semibold tnum text-foreground">{log.startedAt.getDate()}</span>
                   </span>
-                </span>
-                <span className={cn("shrink-0 text-xs font-medium", log.completedAt ? "text-success-text" : "text-warning-text")}>
-                  {log.completedAt ? copy.completed : copy.inProgress}
-                </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-foreground">{log.workout?.name ?? "Workout"}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {[copy.exercisesCount(log.exercises.length), minutes ? copy.minutes(minutes) : null].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <span className={cn("shrink-0 text-xs font-medium", log.completedAt ? "text-success-text" : "text-warning-text")}>
+                    {log.completedAt ? copy.completed : copy.inProgress}
+                  </span>
+                </button>
               </li>
             )
           })}
@@ -343,7 +512,7 @@ function RecentActivityCard({ copy, dateLocale, detail, onViewAll }: {
   )
 }
 
-/* ─── Body metrics ────────────────────────────────────────────────────── */
+/* ─── Body metrics (unified with 7-day trend & goal-aware delta) ──────── */
 
 const METRICS = [
   { key: "weightKg", unit: "kg" },
@@ -353,10 +522,26 @@ const METRICS = [
 
 type MetricKey = (typeof METRICS)[number]["key"]
 
+function resolveDeltaTone(metricKey: MetricKey, first: number | undefined, last: number | undefined, goal: number | null) {
+  if (first == null || last == null || first === last) return "text-muted-foreground"
+  if (metricKey === "weightKg") {
+    if (goal == null) return "text-muted-foreground"
+    const beforeDist = Math.abs(first - goal)
+    const afterDist = Math.abs(last - goal)
+    if (afterDist < beforeDist) return "text-success-text"
+    if (afterDist > beforeDist) return "text-warning-text"
+    return "text-muted-foreground"
+  }
+  return last < first ? "text-success-text" : "text-muted-foreground"
+}
+
 function BodyMetricsCard({ copy, dateLocale, detail }: { copy: HubCopy; dateLocale: Locale; detail: CoachTraineeDetail }) {
   const [metricKey, setMetricKey] = useState<MetricKey>("weightKg")
   const metric = METRICS.find((item) => item.key === metricKey) ?? METRICS[0]
   const labels: Record<MetricKey, string> = { bodyFatPct: copy.bodyFat, waistCm: copy.waist, weightKg: copy.weight }
+  const number = useMemo(() => new Intl.NumberFormat(dateLocale.code, { maximumFractionDigits: 1 }), [dateLocale.code])
+  const signed = useMemo(() => new Intl.NumberFormat(dateLocale.code, { maximumFractionDigits: 2, signDisplay: "exceptZero" }), [dateLocale.code])
+
   // Entries arrive newest first; the chart reads left to right in time.
   const points = [...detail.bodyMetrics]
     .reverse()
@@ -372,6 +557,18 @@ function BodyMetricsCard({ copy, dateLocale, detail }: { copy: HubCopy; dateLoca
   const domain: [number, number] = values.length
     ? [Math.floor(Math.min(...values) - 1), Math.ceil(Math.max(...values) + 1)]
     : [0, 1]
+
+  const weightTrend = useMemo(() => {
+    const entries = detail.bodyMetrics
+      .filter((entry) => typeof entry.weightKg === "number")
+      .sort((left, right) => right.recordedAt.getTime() - left.recordedAt.getTime())
+    return buildWeightTrend(entries)
+  }, [detail.bodyMetrics])
+
+  const toGoal = goal != null && weightTrend.sevenDayAverageKg != null
+    ? Math.round((goal - weightTrend.sevenDayAverageKg) * 10) / 10
+    : null
+  const deltaTone = resolveDeltaTone(metricKey, first, last, goal)
 
   return (
     <Card icon={<Scale />} title={copy.bodyMetrics}>
@@ -397,12 +594,38 @@ function BodyMetricsCard({ copy, dateLocale, detail }: { copy: HubCopy; dateLoca
         <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">{copy.noMetrics}</p>
       ) : (
         <>
-          <div className="h-44 @lg:h-52">
+          {metricKey === "weightKg" && (weightTrend.sevenDayAverageKg != null || weightTrend.ratePerWeekKg != null) ? (
+            <dl className="mb-3 grid grid-cols-3 gap-2 rounded-xl bg-surface-subtle px-3 py-2 text-center">
+              <div>
+                <dt className="text-[11px] text-muted-foreground">{copy.sevenDayAvg}</dt>
+                <dd className="font-mono text-xs font-semibold tnum text-foreground">
+                  {weightTrend.sevenDayAverageKg != null ? `${number.format(weightTrend.sevenDayAverageKg)} kg` : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] text-muted-foreground">{copy.ratePerWeek}</dt>
+                <dd className="font-mono text-xs font-semibold tnum text-foreground">
+                  {weightTrend.ratePerWeekKg != null ? `${signed.format(weightTrend.ratePerWeekKg)} kg` : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] text-muted-foreground">{copy.toGoal}</dt>
+                <dd className="font-mono text-xs font-semibold tnum text-foreground">
+                  {toGoal != null ? `${signed.format(toGoal)} kg` : "—"}
+                </dd>
+              </div>
+            </dl>
+          ) : null}
+
+          <div className="h-44 @lg:h-48">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={points} margin={{ bottom: 0, left: -18, right: 8, top: 8 }}>
                 <CartesianGrid strokeDasharray="2 4" vertical={false} stroke="var(--border)" />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} minTickGap={16} />
                 <YAxis domain={domain} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} width={44} />
+                {goal != null ? (
+                  <ReferenceLine y={goal} stroke="var(--success)" strokeDasharray="4 4" />
+                ) : null}
                 <Tooltip
                   formatter={(value) => [`${value} ${metric.unit}`, labels[metricKey]]}
                   contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 12 }}
@@ -420,7 +643,7 @@ function BodyMetricsCard({ copy, dateLocale, detail }: { copy: HubCopy; dateLoca
               <dt className="text-xs text-muted-foreground">{copy.current}</dt>
               <dd className="font-mono text-sm font-semibold tnum text-foreground">{last} {metric.unit}</dd>
               {delta ? (
-                <dd className={cn("font-mono text-xs tnum", delta < 0 ? "text-success-text" : "text-warning-text")}>
+                <dd className={cn("font-mono text-xs tnum", deltaTone)}>
                   {delta > 0 ? "+" : ""}{delta} {metric.unit}
                 </dd>
               ) : null}
@@ -566,15 +789,31 @@ function CoachNotesCard({ copy, dateLocale, notes, onNotesChange, traineeId }: {
 type Locale = typeof enUS
 
 /**
- * One trainee at a glance: this week's numbers, how they feel today, their
- * program, what they trained, their body trend and the coach's notes. Lays out
- * against its own width (container queries), so it reads the same beside the
- * roster on a laptop as alone on a phone.
+ * One trainee at a glance: open alerts, this week's KPIs, today's readiness,
+ * unified program management, recent sessions, body metrics trend, and notes.
+ * Deeper analytics (strength, muscle volume, readiness chart, compliance and
+ * consistency) live in the dedicated Progress tab.
  */
-export function TraineeOverview({ detail, onNotesChange, onViewLogs }: {
+export function TraineeOverview({
+  assignError,
+  assignNotice,
+  detail,
+  onNotesChange,
+  onOpenAssignProgram,
+  onRemoveProgram,
+  onViewLogs,
+  onViewProgress,
+  removingProgramId,
+}: {
+  assignError: string | null
+  assignNotice: string | null
   detail: CoachTraineeDetail
   onNotesChange: (notes: CoachNote[]) => void
+  onOpenAssignProgram: () => void
+  onRemoveProgram: (programId: string) => void
   onViewLogs: () => void
+  onViewProgress: () => void
+  removingProgramId: string | null
 }) {
   const { locale, messages } = useLocale()
   const copy = messages.traineeHub
@@ -582,12 +821,20 @@ export function TraineeOverview({ detail, onNotesChange, onViewLogs }: {
 
   return (
     <div className="space-y-4">
+      <TraineeAlertsBanner traineeId={detail.trainee.id} onViewProgress={onViewProgress} />
       <KpiRow copy={copy} dateLocale={dateLocale} detail={detail} />
-      {/* Trends and alerts the coach acts on, before the program and history cards. */}
-      <TraineeProgressOverview traineeId={detail.trainee.id} />
       <div className="grid gap-4 @4xl:grid-cols-2">
         <TodayStatusCard copy={copy} dateLocale={dateLocale} detail={detail} />
-        <CurrentProgramCard copy={copy} dateLocale={dateLocale} detail={detail} />
+        <CurrentProgramCard
+          assignError={assignError}
+          assignNotice={assignNotice}
+          copy={copy}
+          dateLocale={dateLocale}
+          detail={detail}
+          onOpenAssignProgram={onOpenAssignProgram}
+          onRemoveProgram={onRemoveProgram}
+          removingProgramId={removingProgramId}
+        />
         <RecentActivityCard copy={copy} dateLocale={dateLocale} detail={detail} onViewAll={onViewLogs} />
         <BodyMetricsCard copy={copy} dateLocale={dateLocale} detail={detail} />
       </div>
