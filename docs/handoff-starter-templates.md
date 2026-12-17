@@ -1,6 +1,6 @@
 # Handoff: Giáo án mẫu cho người mới (Starter program templates)
 
-_Cập nhật: 11/12/2026_
+_Cập nhật: 17/12/2026_
 
 ## 1. Tóm tắt
 
@@ -10,15 +10,12 @@ Trainee mới không biết tập gì có thể chọn giáo án soạn sẵn th
 |---|---|
 | Code | ✅ Đã merge vào `main`: PR [#329](https://github.com/hominhduc-dev/fitness-webapp-platform/pull/329), squash commit `28bc177` |
 | CI (lint, typecheck, test, build) | ✅ Xanh |
-| Deploy backend lên VPS | ❌ **Lỗi**: GitHub Actions không SSH được vào VPS (`dial tcp ***:22: i/o timeout`). Chưa có bước nào chạy trên VPS: chưa pull code, chưa migrate, chưa seed |
-| Dữ liệu giáo án trên DB thật | ⏳ Chưa seed (cần làm sau khi deploy xong) |
+| Deploy backend lên VPS | ✅ Chạy thành công từ 13/12 (commit `c9b5c0b`); migration `program_templates` đã áp dụng |
+| Dữ liệu giáo án trên DB thật | ⏳ **Chưa seed**: log deploy báo `PROGRAM_TEMPLATES_AUTHOR_EMAIL is not set: starter templates not seeded.` |
 
 ## 2. Việc cần làm tiếp (theo thứ tự)
 
-1. **Sửa kết nối SSH tới VPS**, rồi chạy lại workflow *Deploy Backend* (Actions → run `28bc177` → Re-run jobs).
-   - Kiểm tra VPS còn chạy, port 22 mở với IP của GitHub Actions (firewall/UFW, nhà cung cấp VPS), fail2ban không chặn, secret `VPS_HOST` đúng IP hiện tại.
-   - Lỗi xảy ra ở bước kết nối, không liên quan đến code của PR.
-2. **Cấu hình seed** trong `backend/.env` trên VPS (thư mục `/home/<user>/htdocs/backend.hominhduc.me`):
+1. **Cấu hình seed** trong `backend/.env` trên VPS (thư mục `/home/<user>/htdocs/backend.hominhduc.me`):
    ```
    PROGRAM_TEMPLATES_AUTHOR_EMAIL=<email tài khoản coach>
    # Tùy chọn:
@@ -26,15 +23,15 @@ Trainee mới không biết tập gì có thể chọn giáo án soạn sẵn th
    # PROGRAM_TEMPLATES_ACCEPT_FUZZY=true
    ```
    Chưa có biến này thì bước seed tự bỏ qua, deploy vẫn chạy bình thường.
-3. **Dry-run trên VPS** (sau khi image mới đã build) để xem bài tập khớp với thư viện chưa:
+2. **Dry-run trên VPS** để xem bài tập khớp với thư viện chưa:
    ```bash
    docker compose run --rm backend node dist/scripts/seed-program-templates.js --dry-run
    ```
    - `✗ MISSING` → ghim bằng `PROGRAM_TEMPLATES_OVERRIDES`.
    - `? fuzzy` → kiểm tra bằng mắt; đúng hết thì đặt `PROGRAM_TEMPLATES_ACCEPT_FUZZY=true`, sai thì override.
    - Ổn rồi thì chạy `--apply`, hoặc deploy lại để tự seed.
-4. **Dọn bản trùng tên cũ**: nếu DB từng seed 3 giáo án với tên dài (`… · N buổi/tuần`), seed mới sẽ tạo bản tên ngắn. Vào Admin → Programs, tắt cờ template hoặc archive 3 bản cũ.
-5. **Kiểm tra trên app**: vào `/workout/templates` bằng tài khoản trainee, thử Chi tiết, Dùng, quiz "Gợi ý cho tôi", và "Đang dùng" sau khi đã nhận giáo án.
+3. **Dọn bản trùng tên cũ**: nếu DB từng seed 3 giáo án với tên dài (`… · N buổi/tuần`), seed mới sẽ tạo bản tên ngắn. Vào Admin → Programs, tắt cờ template hoặc archive 3 bản cũ.
+4. **Kiểm tra trên app**: vào `/workout/templates` bằng tài khoản trainee, thử Chi tiết, Dùng, quiz "Gợi ý cho tôi", và "Đang dùng" sau khi đã nhận giáo án.
 
 ## 3. Đã làm gì
 
@@ -55,7 +52,7 @@ Service: `backend/src/services/fitness-data/core.ts` (list/adopt), `backend/src/
 - Catalog có kiểu dữ liệu: `backend/src/scripts/program-templates/catalog.ts`
 - Builder (RPE→RIR, set thất bại/drop set, tuần deload): `backend/src/scripts/program-templates/build.ts`
 - Script seed: `backend/src/scripts/seed-program-templates.ts` (`npm --prefix backend run seed:program-templates -- --dry-run|--apply`)
-- Bước seed lúc deploy: `.github/workflows/deploy-backend.yml`, chạy sau `prisma migrate deploy`; lỗi chỉ cảnh báo, không chặn deploy.
+- Bước seed lúc deploy: `.github/workflows/deploy-backend.yml`, chạy sau bước migration (migration chạy bằng tài khoản owner của database qua compose override tạm); lỗi chỉ cảnh báo, không chặn deploy.
 
 | Trình độ | Giáo án | Buổi/tuần | Tuần |
 |---|---|---|---|
