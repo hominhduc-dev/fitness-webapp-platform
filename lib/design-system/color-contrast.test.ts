@@ -268,10 +268,8 @@ describe("browser chrome canvas", () => {
     }
   })
 
-  it("uses the Black + Volt brand canvas for the installed PWA splash and tiles", () => {
-    const brandTokens = paletteTokens.find(([theme]) => theme === "black-volt")?.[1]
-    expect(brandTokens).toBeDefined()
-    const background = resolveToken(brandTokens!, "--background").toLowerCase()
+  it("uses the light default canvas for the installed PWA splash and tiles", () => {
+    const background = resolveToken(lightTokens, "--background").toLowerCase()
     const manifest = JSON.parse(readFileSync(path.join(process.cwd(), "public/manifest.json"), "utf8"))
     expect(manifest.background_color).toBe(background)
     expect(manifest.theme_color).toBe(background)
