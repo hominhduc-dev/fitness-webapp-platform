@@ -7,7 +7,9 @@ on:
     paths:
       - "backend/**"
       - "docker-compose.yml"
+      - "docker-compose.override.yml"
       - ".github/workflows/deploy-backend.yml"
+  workflow_dispatch:
 
 concurrency:
   # Never let two deploys reach the VPS at once; a queued one runs after, not during.
@@ -59,25 +61,37 @@ jobs:
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USERNAME }}
-          # Prefer key auth. `key` wins when VPS_SSH_KEY is set; until that secret
-          # exists the action falls back to VPS_PASSWORD, so this is a safe switch.
-          # Remove the password line once the deploy key is in place.
-          key: ${{ secrets.VPS_SSH_KEY }}
-          password: ${{ secrets.VPS_PASSWORD }}
+          key: ${{ secrets.VPS_PRIVATE_KEY }}
           port: 22
           script: |
             set -euo pipefail
-            cd /home/yeahbuddy/htdocs/backend.hominhduc.me
+            cd /srv/apps/yeahbuddy
 
             echo "==> Pulling latest code..."
-            git fetch origin main
-            git reset --hard origin/main
+            git -c url.https://github.com/.insteadOf=git@github.com: fetch origin main
+            git merge --ff-only origin/main
 
             echo "==> Building Docker image..."
             docker compose build backend
 
-            echo "==> Running Prisma migrations..."
-            docker compose run --rm backend npx prisma migrate deploy
+            echo "==> Running Prisma migrations with the database owner..."
+            MIGRATION_DIR=$(mktemp -d)
+            trap 'rm -rf "$MIGRATION_DIR"' EXIT
+            DB_PASSWORD=$(docker exec supabase-db sh -c 'printf %s "$POSTGRES_PASSWORD"')
+            DB_PASSWORD_ENCODED=$(printf %s "$DB_PASSWORD" | python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.stdin.read(), safe=""))')
+            unset DB_PASSWORD
+            cat > "$MIGRATION_DIR/compose.override.yml" <<EOF
+            services:
+              backend:
+                environment:
+                  DATABASE_URL: 'postgresql://supabase_admin:${DB_PASSWORD_ENCODED}@supabase-db:5432/postgres?schema=public'
+                  DIRECT_URL: 'postgresql://supabase_admin:${DB_PASSWORD_ENCODED}@supabase-db:5432/postgres?schema=public'
+            EOF
+            unset DB_PASSWORD_ENCODED
+            chmod 600 "$MIGRATION_DIR/compose.override.yml"
+            docker compose -f docker-compose.yml -f docker-compose.override.yml -f "$MIGRATION_DIR/compose.override.yml" run --rm backend npx prisma migrate deploy
+            rm -rf "$MIGRATION_DIR"
+            trap - EXIT
 
             # Adds the starter templates that are new in the catalog; existing ones
             # are skipped by name. Skipped entirely until backend/.env sets

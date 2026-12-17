@@ -76,6 +76,8 @@ export type WorkoutExportDialogConfig = {
   sheetsAccessory?: ReactNode
   /** Disables only the Google Sheets action, e.g. until Google is connected. */
   sheetsDisabled?: boolean
+  /** Optional trigger styling for compact embedded toolbars. */
+  triggerClassName?: string
   subjectPlaceholder?: string
   subjectSelectLabel?: string
   subjects?: ExportSubject[]
@@ -270,7 +272,7 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
     >
       {isControlled ? null : (
         <DialogTrigger asChild>
-          <Button variant="outline" size="sm" className="gap-2">
+          <Button variant="outline" size="sm" className={cn("gap-2", config.triggerClassName)}>
             <Download className="h-4 w-4" />
             {config.triggerLabel}
           </Button>

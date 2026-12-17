@@ -1327,7 +1327,7 @@ export function ProgramEditor({
           {/* One surface for the details: on mobile its header is the collapse
               toggle (with a one-line summary), so the title is not repeated
               inside; from md up the fields are always shown. */}
-          <div className="rounded-2xl border border-border bg-card/80 p-3 shadow-sm sm:p-4 md:px-4 md:py-3">
+          <div className="rounded-2xl border border-border bg-card/80 p-2.5 shadow-sm sm:p-4 md:px-4 md:py-3">
             <button
               type="button"
               className="flex w-full items-center justify-between gap-2 rounded-xl text-left md:hidden"
@@ -1351,15 +1351,65 @@ export function ProgramEditor({
               />
             </button>
 
+            <div className="mt-2 flex min-w-0 items-center gap-1.5 md:hidden">
+              {!programId && onImportProgram ? (
+                <ImportProgramMenu compact onSelect={onImportProgram} />
+              ) : null}
+              {!programId && onGenerateWithAI ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-label={messages.coach.generateWithAI}
+                  className="h-9 min-w-0 flex-1 shrink gap-1 rounded-lg bg-transparent px-2 text-xs sm:h-10 sm:flex-none sm:gap-2 sm:px-3 sm:text-sm"
+                  onClick={() => onGenerateWithAI(selectedTraineeIds[0] ?? null)}
+                  title={messages.coach.generateWithAI}
+                >
+                  <Sparkles className="h-4 w-4 shrink-0" />
+                  <span className="min-w-0 truncate sm:hidden">{messages.coach.generateWithAICompact}</span>
+                  <span className="hidden min-w-0 truncate sm:inline">{messages.coach.generateWithAI}</span>
+                </Button>
+              ) : null}
+              {programId && assignedTrainees.length > 0 ? (
+                <ExportProgramLogsDialog
+                  assignedTrainees={assignedTrainees}
+                  compactTrigger
+                  programDuration={Number(duration) || 8}
+                  programId={programId}
+                  programName={programName || messages.coach.program}
+                  programStartDate={startDate || undefined}
+                />
+              ) : null}
+              <Button
+                type="button"
+                variant="outline"
+                aria-label={selectedTraineeName ? `${messages.coach.assignClients}: ${selectedTraineeName}` : messages.coach.assignClients}
+                className="h-9 min-w-0 flex-1 shrink gap-1 rounded-lg bg-transparent px-2 text-xs sm:h-10 sm:flex-none sm:gap-2 sm:px-3 sm:text-sm"
+                disabled={isArchived}
+                onClick={() => setIsAssignDialogOpen(true)}
+                title={selectedTraineeName ?? messages.coach.assignClients}
+              >
+                <UserPlus className="h-4 w-4 shrink-0" />
+                {selectedTraineeName ? (
+                  <span className="max-w-24 min-w-0 truncate sm:max-w-none">{selectedTraineeName}</span>
+                ) : (
+                  <>
+                    <span className="min-w-0 truncate sm:hidden">{messages.coach.assignClientsCompact}</span>
+                    <span className="hidden min-w-0 truncate sm:inline">{messages.coach.assignClients}</span>
+                  </>
+                )}
+                <ChevronRight className="hidden h-4 w-4 sm:block" />
+              </Button>
+            </div>
+
             <div
               id="program-details-fields"
               className={cn(
-                "border-t border-border pt-3 md:border-t-0 md:pt-0",
+                "mt-2 border-t border-border pt-2 md:mt-0 md:border-t-0 md:pt-0",
                 !isDetailsExpanded && "hidden md:block",
                 isArchived && "pointer-events-none opacity-60",
               )}
             >
-              <div className="grid grid-cols-2 items-start gap-x-2.5 gap-y-2 md:grid-cols-3 md:gap-x-4 md:gap-y-2.5 xl:grid-cols-[1.25fr_0.72fr_0.9fr_1fr_1fr_1.4fr]">
+              <div className="grid grid-cols-2 items-start gap-x-2 gap-y-1.5 md:grid-cols-3 md:gap-x-4 md:gap-y-2.5 xl:grid-cols-[1.25fr_0.72fr_0.9fr_1fr_1fr_1.4fr]">
                 <label className="col-span-2 space-y-0.5 md:col-span-1 md:space-y-1" data-tour={programId ? undefined : "coach-workout-builder"}>
                   <span className="text-micro font-medium text-muted-foreground md:text-xs">{messages.coach.programName} <span className="text-destructive-text">*</span></span>
                   <span className="relative block">
@@ -1473,32 +1523,6 @@ export function ProgramEditor({
             </div>
           </div>
 
-          <div className={cn("mt-3 flex flex-wrap items-center gap-2 md:hidden", !isDetailsExpanded && "hidden")}>
-            <div className="flex flex-wrap items-center gap-2">
-              {!programId && onImportProgram ? (
-                <ImportProgramMenu onSelect={onImportProgram} />
-              ) : null}
-              {!programId && onGenerateWithAI ? (
-                <Button type="button" variant="outline" className="bg-transparent" onClick={() => onGenerateWithAI(selectedTraineeIds[0] ?? null)}>
-                  <Sparkles className="h-4 w-4" />
-                  {messages.coach.generateWithAI}
-                </Button>
-              ) : null}
-              {programId && assignedTrainees.length > 0 && (
-                <ExportProgramLogsDialog
-                  assignedTrainees={assignedTrainees}
-                  programDuration={Number(duration) || 8}
-                  programId={programId}
-                  programName={programName || messages.coach.program}
-                  programStartDate={startDate || undefined}
-                />
-              )}
-              <Button type="button" variant="outline" className="bg-transparent" disabled={isArchived} onClick={() => setIsAssignDialogOpen(true)}>
-                <UserPlus className="h-4 w-4" />
-                {selectedTraineeName ?? messages.coach.assignClients}
-              </Button>
-            </div>
-          </div>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto bg-background/10 px-4 pb-3 sm:px-6 md:px-8 xl:flex xl:flex-col">
