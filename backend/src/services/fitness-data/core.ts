@@ -40,6 +40,7 @@ import {
 import { isN8nLogExportEnabled, sendWebhookPayloadToN8n } from "../n8n-log-export.service"
 import { logger } from "../../lib/logger"
 import { describeGoogleSpreadsheetConflict, exportGoogleProgramLogs } from "../google-program-export.service"
+import { endNutritionTargets } from "../nutrition-targets.service"
 import { hasGoogleConnection, isGoogleConfigured } from "../google-connection.service"
 import { exportTraineeLogsToGoogleDrive } from "../google-trainee-export.service"
 import { retryTransaction } from "../../lib/prisma"
@@ -5939,6 +5940,7 @@ async function connectFromRequest(tx: Prisma.TransactionClient, request: { coach
     include: { trainee: { select: TRAINEE_SUMMARY_SELECT } },
     where: { id: request.id },
   })
+  if (!trainee.coachId) await endNutritionTargets(tx, [request.traineeId])
   await tx.user.update({ data: { coachId: request.coachId }, where: { id: request.traineeId } })
   await tx.coachRequest.updateMany({
     data: { status: CoachRequestStatus.rejected },

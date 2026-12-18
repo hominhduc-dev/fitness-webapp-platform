@@ -254,6 +254,34 @@ enum ActivityLevel {
 }
 
 /// Training intent a program is built for; drives its phase and RIR targets.
+enum NutritionPhase {
+  cutting
+  bulking
+  maintenance
+}
+
+enum NutritionTargetKind {
+  phase_start
+  adjustment
+  end
+}
+
+enum DayType {
+  training
+  rest
+}
+
+enum DayTypeSource {
+  schedule
+  manual
+}
+
+enum CardioIntensity {
+  low
+  moderate
+  high
+}
+
 enum TrainingGoal {
   athletic_performance
   endurance
@@ -398,6 +426,12 @@ model User {
   trainingRecommendationEvents TrainingRecommendationEvent[]
   exerciseOverrides      TraineeExerciseOverride[]
   feedbackSubmissions    UserFeedback[]
+  nutritionTargets       NutritionTarget[]         @relation("NutritionTargetTrainee")
+  nutritionTargetsSet    NutritionTarget[]         @relation("NutritionTargetAuthor")
+  nutritionSettings      NutritionSettings?
+  dailyTrackingEntries   DailyTrackingEntry[]
+  weeklyNutritionNotes   WeeklyNutritionNote[]     @relation("WeeklyNutritionNoteTrainee")
+  weeklyNutritionNotesWritten WeeklyNutritionNote[] @relation("WeeklyNutritionNoteAuthor")
   createdAt              DateTime                  @default(now())
   updatedAt              DateTime                  @updatedAt
 
@@ -1539,4 +1573,82 @@ model IntegrationSetting {
   updatedById      String?  @db.Uuid
   updatedAt        DateTime @updatedAt
   createdAt        DateTime @default(now())
+}
+
+/// A coach's nutrition targets from a day on. A day reads the latest row on or
+/// before it, and rows already in force are never edited, so history stays put.
+model NutritionTarget {
+  id                    String              @id @default(uuid()) @db.Uuid
+  traineeId             String              @db.Uuid
+  effectiveDate         DateTime            @db.Date
+  kind                  NutritionTargetKind
+  /// The four daily numbers are null only on an `end` row.
+  trainingKcal          Int?
+  restKcal              Int?
+  proteinG              Int?
+  fatG                  Int?
+  /// The next three are set only on a `phase_start` row.
+  phase                 NutritionPhase?
+  /// Fraction of body weight, never negative: 0.005 is 0.5% a week.
+  targetWeeklyChangePct Float?
+  phaseLengthWeeks      Int?
+  reason                String?
+  createdById           String?             @db.Uuid
+  trainee               User                @relation("NutritionTargetTrainee", fields: [traineeId], references: [id], onDelete: Cascade)
+  createdBy             User?               @relation("NutritionTargetAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  @@unique([traineeId, effectiveDate])
+  @@index([createdById])
+}
+
+/// What a day needs that no other table holds. Weight and calories stay in
+/// BodyMetricEntry and Meal.
+model DailyTrackingEntry {
+  id              String           @id @default(uuid()) @db.Uuid
+  traineeId       String           @db.Uuid
+  date            DateTime         @db.Date
+  dayType         DayType?
+  dayTypeSource   DayTypeSource?
+  steps           Int?
+  cardioMinutes   Int?
+  cardioIntensity CardioIntensity?
+  trainee         User             @relation(fields: [traineeId], references: [id], onDelete: Cascade)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@unique([traineeId, date])
+}
+
+/// One trainee's review thresholds. No row means the defaults.
+model NutritionSettings {
+  traineeId               String   @id @db.Uuid
+  maintenanceKcal         Int?
+  minWeighInsPerWeek      Int      @default(4)
+  minNutritionLogsPerWeek Int      @default(5)
+  calorieTolerancePct     Float    @default(0.1)
+  weightTrendToleranceKg  Float    @default(0.15)
+  calorieStepKcal         Int      @default(200)
+  targetSteps             Int      @default(10000)
+  targetCardioSessions    Int      @default(2)
+  targetCardioMinutes     Int      @default(60)
+  trainee                 User     @relation(fields: [traineeId], references: [id], onDelete: Cascade)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}
+
+/// The coach's note on one Monday-based week; the trainee never sees it.
+model WeeklyNutritionNote {
+  traineeId String   @db.Uuid
+  weekStart DateTime @db.Date
+  coachId   String?  @db.Uuid
+  body      String
+  trainee   User     @relation("WeeklyNutritionNoteTrainee", fields: [traineeId], references: [id], onDelete: Cascade)
+  coach     User?    @relation("WeeklyNutritionNoteAuthor", fields: [coachId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@id([traineeId, weekStart])
+  @@index([coachId])
 }

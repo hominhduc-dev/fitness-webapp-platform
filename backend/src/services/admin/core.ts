@@ -55,6 +55,7 @@ import { addUtcDays, clientCalendarDay, clientDayStart, formatClientDateKey, for
 import { supabaseAdmin } from "../../lib/supabase"
 import { AuthServiceError, invalidateProfileContextCache, type SerializedProfile } from "../auth.service"
 import { ConflictError, NotFoundError, ValidationError } from "../errors"
+import { endNutritionTargets } from "../nutrition-targets.service"
 import {
   hasPreviousMetadata,
   METADATA_TRANSFER_ACTION,
@@ -1015,7 +1016,13 @@ async function updateAdminUser(
   }
 
   const updatedUser = await db.$transaction(async (transaction) => {
+    if (existingUser.coachId && nextRole !== UserRole.trainee) {
+      await endNutritionTargets(transaction, [existingUser.id])
+    }
+
     if (existingUser.role === UserRole.coach && nextRole !== UserRole.coach) {
+      const trainees = await transaction.user.findMany({ select: { id: true }, where: { coachId: existingUser.id } })
+      await endNutritionTargets(transaction, trainees.map((trainee) => trainee.id))
       await transaction.user.updateMany({
         data: {
           coachId: null,
@@ -1357,6 +1364,7 @@ async function updateAdminCoachRequest(
     })
 
     if (status === CoachRequestStatus.approved) {
+      if (!request.trainee.coachId) await endNutritionTargets(transaction, [request.traineeId])
       await transaction.user.update({
         data: {
           coachId: request.coachId,
@@ -1519,6 +1527,7 @@ async function assignAdminCoachToTrainee(
   }
 
   await db.$transaction(async (transaction) => {
+    if (!trainee.coachId) await endNutritionTargets(transaction, [trainee.id])
     await transaction.user.update({
       data: {
         coachId: coach.id,
@@ -1603,6 +1612,7 @@ async function removeAdminCoachFromTrainee(profile: SerializedProfile, traineeId
   const currentCoach = trainee.coach
 
   await db.$transaction(async (transaction) => {
+    await endNutritionTargets(transaction, [trainee.id])
     await transaction.user.update({
       data: {
         coachId: null,
