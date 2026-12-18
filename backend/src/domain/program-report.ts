@@ -1,3 +1,4 @@
+import { average, dailyWeightsByWeek, dayKey, dayNumber, weekIndexOf } from "./calendar-day"
 import { selectProgramWeekWorkouts } from "./program-week"
 
 /**
@@ -104,31 +105,12 @@ export type ProgramReportMetrics = {
   weeks: ProgramReportWeek[]
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000
-
-function dayNumber(key: string) {
-  return Math.round(Date.parse(`${key}T00:00:00.000Z`) / DAY_MS)
-}
-
-function dayKey(value: number) {
-  return new Date(value * DAY_MS).toISOString().slice(0, 10)
-}
-
-/** Zero-based program week a day falls in; negative before week 1. */
-export function programWeekIndexOf(day: string, anchorWeekStart: string) {
-  return Math.floor((dayNumber(day) - dayNumber(anchorWeekStart)) / 7)
-}
-
 function round1(value: number) {
   return Math.round(value * 10) / 10
 }
 
 function round2(value: number) {
   return Math.round(value * 100) / 100
-}
-
-function average(values: readonly number[]) {
-  return values.length > 0 ? values.reduce((sum, value) => sum + value, 0) / values.length : null
 }
 
 function isWarmup(set: ReportSet) {
@@ -260,29 +242,20 @@ export function buildProgramReport(input: ProgramReportInput): ProgramReportMetr
   const afterProgram: ReportLog[] = []
   let beforeProgram = 0
   for (const log of finished) {
-    const week = programWeekIndexOf(log.day, input.anchorWeekStart)
+    const week = weekIndexOf(log.day, input.anchorWeekStart)
     if (week < 0) beforeProgram += 1
     else if (week >= duration) afterProgram.push(log)
     else logsByWeek.set(week, [...(logsByWeek.get(week) ?? []), log])
   }
 
-  // One value a day first, so weighing in twice does not count double.
-  const weightsByDay = new Map<string, number[]>()
-  for (const entry of input.weights) {
-    if (entry.weightKg > 0) weightsByDay.set(entry.day, [...(weightsByDay.get(entry.day) ?? []), entry.weightKg])
-  }
-  const weightsByWeek = new Map<number, number[]>()
-  for (const [day, values] of weightsByDay) {
-    const week = programWeekIndexOf(day, input.anchorWeekStart)
-    weightsByWeek.set(week, [...(weightsByWeek.get(week) ?? []), average(values)!])
-  }
+  const weightsByWeek = dailyWeightsByWeek(input.weights, input.anchorWeekStart)
 
   const weeks: ProgramReportWeek[] = []
   for (let week = 0; week < duration; week += 1) {
     const weekStart = anchor + week * 7
     const planned = [
       ...selectProgramWeekWorkouts(workouts, week),
-      ...workouts.filter((workout) => workout.scheduledDate && programWeekIndexOf(workout.scheduledDate, input.anchorWeekStart) === week),
+      ...workouts.filter((workout) => workout.scheduledDate && weekIndexOf(workout.scheduledDate, input.anchorWeekStart) === week),
     ]
     const weekLogs = logsByWeek.get(week) ?? []
     const { extra, logBySlot } = matchLogs(planned, weekLogs)

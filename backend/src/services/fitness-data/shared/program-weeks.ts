@@ -1,4 +1,4 @@
-import { programWeekIndexOf } from "../../../domain/program-report"
+import { weekIndexOf } from "../../../domain/calendar-day"
 import { clientCalendarDay, formatClientDateKey, formatUtcDateOnly, startOfUtcWeek } from "./dates"
 
 type DatedLog = { plannedDate?: Date | null; startedAt: Date }
@@ -23,7 +23,7 @@ function programAnchorDay(source: { assignedAt?: Date | null; firstLog?: DatedLo
 
 /** Zero-based program week a log belongs to; negative when it was trained before week 1. */
 function logProgramWeek(log: DatedLog, anchorDay: string) {
-  return programWeekIndexOf(logDayKey(log), anchorDay)
+  return weekIndexOf(logDayKey(log), anchorDay)
 }
 
 export { logDayKey, logProgramWeek, programAnchorDay }
