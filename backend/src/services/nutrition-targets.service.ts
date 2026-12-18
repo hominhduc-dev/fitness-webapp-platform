@@ -1,13 +1,17 @@
 import { Prisma } from "@prisma/client"
 
+import { addDays } from "../domain/calendar-day"
 import {
   DEFAULT_NUTRITION_SETTINGS,
   describePhase,
+  evaluateDay,
   findOrphanedRow,
   findTargetIssues,
   isTargetLocked,
   MAX_WEEKLY_CHANGE_PCT,
+  resolveDayType,
   resolveTargets,
+  type DayType,
   type NutritionTargetIssue,
   type NutritionTargetRow,
 } from "../domain/nutrition-tracking"
@@ -17,6 +21,7 @@ import type { SerializedProfile } from "./auth.service"
 import { ConflictError, NotFoundError, ValidationError } from "./errors"
 import { formatClientDateKey, formatUtcDateOnly } from "./fitness-data/shared/dates"
 import { assertCoach, assertCoachOwnsTrainee, ensurePrisma } from "./fitness-data/shared/guards"
+import { listTrainingDays } from "./fitness-data/training-days"
 
 /**
  * The nutrition targets a coach sets for a trainee. The rows are dated and rows
@@ -213,6 +218,84 @@ async function endNutritionTargets(tx: Prisma.TransactionClient, traineeIds: rea
   })
 }
 
+/** Whose targets are being asked for: a signed-in profile, or the trainee a coach is looking at. */
+type NutritionTargetOwner = Pick<
+  SerializedProfile,
+  "coachId" | "dailyCalorieGoal" | "dailyCarbsGoal" | "dailyFatGoal" | "dailyProteinGoal" | "id"
+>
+
+type DayNutritionTargets = {
+  calories: number
+  carbs: number
+  /** Only known while the coach's targets apply; the profile has one goal for every day. */
+  dayType: DayType | null
+  fat: number
+  protein: number
+  source: "coach" | "profile"
+}
+
+/**
+ * What each day from `from` to `to` (inclusive day keys) is held to: the coach's
+ * targets where they are in force, the trainee's own goals otherwise. Everything
+ * that compares intake with a goal, or plans meals towards one, reads it here.
+ *
+ * A trainee without a coach always gets their own goals, even if a coach's
+ * targets were left running.
+ */
+async function getNutritionTargetsForRange(owner: NutritionTargetOwner, from: string, to: string, now = new Date()) {
+  const own: DayNutritionTargets = {
+    calories: owner.dailyCalorieGoal,
+    carbs: owner.dailyCarbsGoal,
+    dayType: null,
+    fat: owner.dailyFatGoal,
+    protein: owner.dailyProteinGoal,
+    source: "profile",
+  }
+  const byDay = new Map<string, DayNutritionTargets>()
+  for (let day = from; day <= to; day = addDays(day, 1)) byDay.set(day, own)
+  if (!owner.coachId) return byDay
+
+  const db = ensurePrisma()
+  const rows = (await listTargetRecords(db, owner.id)).map(toTargetRow)
+  const coached = [...byDay.keys()].filter((day) => resolveTargets(rows, day))
+  if (coached.length === 0) return byDay
+
+  const [first, last] = [coached[0], coached[coached.length - 1]]
+  const [saved, trainingDays] = await Promise.all([
+    db.dailyTrackingEntry.findMany({
+      select: { date: true, dayType: true },
+      where: { date: { gte: dateOf(first), lte: dateOf(last) }, dayType: { not: null }, traineeId: owner.id },
+    }),
+    listTrainingDays(db, owner.id, first, last, now),
+  ])
+  const savedTypes = new Map(saved.map((entry) => [formatUtcDateOnly(entry.date), entry.dayType]))
+  for (const day of coached) {
+    const dayType = resolveDayType(savedTypes.get(day), trainingDays.has(day))
+    const target = evaluateDay(rows, { day, dayType, kcal: null }).target!
+    byDay.set(day, {
+      calories: target.kcal,
+      carbs: Math.round(target.carbsG),
+      dayType,
+      fat: target.fatG,
+      protein: target.proteinG,
+      source: "coach",
+    })
+  }
+  return byDay
+}
+
+async function getNutritionTargetsForDay(owner: NutritionTargetOwner, day: string, now = new Date()) {
+  return (await getNutritionTargetsForRange(owner, day, day, now)).get(day)!
+}
+
+/** The target an average over several days is compared with. Null for no days. */
+function averageNutritionTargets(targets: readonly DayNutritionTargets[]) {
+  if (targets.length === 0) return null
+  const mean = (pick: (target: DayNutritionTargets) => number) =>
+    Math.round(targets.reduce((sum, target) => sum + pick(target), 0) / targets.length)
+  return { calories: mean((target) => target.calories), protein: mean((target) => target.protein) }
+}
+
 const SETTINGS_SELECT = {
   calorieStepKcal: true,
   calorieTolerancePct: true,
@@ -254,11 +337,14 @@ async function saveCoachNutritionSettings(coach: SerializedProfile, traineeId: s
 }
 
 export {
+  averageNutritionTargets,
   deleteCoachNutritionTarget,
   endNutritionTargets,
   getCoachNutritionSettings,
   getCoachNutritionTargets,
+  getNutritionTargetsForDay,
+  getNutritionTargetsForRange,
   saveCoachNutritionSettings,
   saveCoachNutritionTarget,
 }
-export type { CoachNutritionSettings, NutritionTargetInput }
+export type { CoachNutritionSettings, DayNutritionTargets, NutritionTargetInput, NutritionTargetOwner }

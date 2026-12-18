@@ -2,6 +2,7 @@ import { buildNutrientTargets } from "../../../lib/nutrition/nutrient-targets"
 import { addNutrients, NUTRIENT_CODES } from "../../../lib/nutrition/nutrients"
 import type { SerializedProfile } from "../../auth.service"
 import { loadNutrientCatalog, sumItemNutrients, type DayIntake } from "../../nutrition-intake.service"
+import { averageNutritionTargets, getNutritionTargetsForRange, type DayNutritionTargets } from "../../nutrition-targets.service"
 import { buildInsightFindings, type Finding } from "../nutrition-insight"
 import { addDays, createSection, formatDate, formatNumber, startOfLocalDay, type ContextPrismaClient } from "./helpers"
 import type { ContextSection } from "./types"
@@ -38,24 +39,28 @@ export async function buildNutritionContext(
   const today = startOfLocalDay(now)
   const fourteenDaysAgo = startOfLocalDay(addDays(now, -13))
 
-  const meals = await db.meal.findMany({
-    include: {
-      items: {
-        select: {
-          calories: true,
-          foodId: true,
-          foodNameSnapshot: true,
-          nutrients: true,
-          protein: true,
+  const [meals, targets] = await Promise.all([
+    db.meal.findMany({
+      include: {
+        items: {
+          select: {
+            calories: true,
+            foodId: true,
+            foodNameSnapshot: true,
+            nutrients: true,
+            protein: true,
+          },
         },
       },
-    },
-    orderBy: [{ loggedDate: "desc" }, { type: "asc" }],
-    where: {
-      loggedDate: { gte: fourteenDaysAgo, lt: addDays(today, 1) },
-      userId: profile.id,
-    },
-  })
+      orderBy: [{ loggedDate: "desc" }, { type: "asc" }],
+      where: {
+        loggedDate: { gte: fourteenDaysAgo, lt: addDays(today, 1) },
+        userId: profile.id,
+      },
+    }),
+    getNutritionTargetsForRange(profile, formatDate(addDays(today, -6)), formatDate(today), now),
+  ])
+  const todayTargets = targets.get(formatDate(today))!
 
   // Older rows and test doubles may not expose status; they are legacy consumed logs.
   const consumedMeals = meals.filter((meal) => meal.status !== "planned")
@@ -105,20 +110,20 @@ export async function buildNutritionContext(
     .slice(0, 5)
     .map(([name, count]) => `${name} (${count}x)`)
 
-  const remainingCalories = profile.dailyCalorieGoal - todayTotals.calories
-  const remainingProtein = profile.dailyProteinGoal - todayTotals.protein
+  const remainingCalories = todayTargets.calories - todayTotals.calories
+  const remainingProtein = todayTargets.protein - todayTotals.protein
   const lines = [
     todayMeals.length > 0
-      ? `- Hôm nay (${formatDate(today)}): ${formatNumber(todayTotals.calories)} / ${profile.dailyCalorieGoal} kcal, P ${formatNumber(todayTotals.protein)}g / C ${formatNumber(todayTotals.carbs)}g / F ${formatNumber(todayTotals.fat)}g.`
+      ? `- Hôm nay (${formatDate(today)}): ${formatNumber(todayTotals.calories)} / ${todayTargets.calories} kcal, P ${formatNumber(todayTotals.protein)}g / C ${formatNumber(todayTotals.carbs)}g / F ${formatNumber(todayTotals.fat)}g.`
       : `- Hôm nay (${formatDate(today)}): chưa log bữa ăn nào.`,
     todayMeals.length > 0
-      ? `- Calories: ${describeRemaining(remainingCalories, "kcal")}. Protein (mục tiêu ${profile.dailyProteinGoal}g): ${describeRemaining(remainingProtein, "g")}. Không diễn giải lượng đã vượt thành còn thiếu.`
+      ? `- Calories: ${describeRemaining(remainingCalories, "kcal")}. Protein (mục tiêu ${todayTargets.protein}g): ${describeRemaining(remainingProtein, "g")}. Không diễn giải lượng đã vượt thành còn thiếu.`
       : "",
     loggedDays > 0
       ? `- Trend 14 ngày: log ${loggedDays}/14 ngày, trung bình ${formatNumber(average.calories)} kcal/ngày, P ${formatNumber(average.protein)}g / C ${formatNumber(average.carbs)}g / F ${formatNumber(average.fat)}g.`
       : "- 14 ngày gần đây chưa có dữ liệu dinh dưỡng.",
     topFoods.length > 0 ? `- Món xuất hiện nhiều: ${topFoods.join(", ")}.` : "",
-    await describeMicronutrients(db, profile, consumedMeals, today),
+    await describeMicronutrients(db, profile, targets, consumedMeals, today),
   ]
 
   return createSection("nutrition", "NUTRITION", 80, lines)
@@ -135,7 +140,7 @@ type ContextMeal = {
  * One line on micronutrients over the last 7 days, from the same findings the
  * Nutrition Insight uses, so chat and the insight card never disagree.
  */
-async function describeMicronutrients(db: ContextPrismaClient, profile: SerializedProfile, meals: ContextMeal[], today: Date) {
+async function describeMicronutrients(db: ContextPrismaClient, profile: SerializedProfile, targets: ReadonlyMap<string, DayNutritionTargets>, meals: ContextMeal[], today: Date) {
   const weekStart = startOfLocalDay(addDays(today, -6))
   const days = new Map<string, DayIntake>()
   for (const meal of meals) {
@@ -160,10 +165,11 @@ async function describeMicronutrients(db: ContextPrismaClient, profile: Serializ
       const measured = logged.filter((day) => day.nutrients[code] != null)
       if (measured.length > 0) average[code] = measured.reduce((sum, day) => sum + (day.nutrients[code] ?? 0), 0) / measured.length
     }
+    const goals = averageNutritionTargets(logged.map((day) => targets.get(day.date)!))!
     const { findings } = buildInsightFindings({
-      goals: { calories: profile.dailyCalorieGoal, protein: profile.dailyProteinGoal ?? 140 },
+      goals: { today: targets.get(formatDate(today))!, week: goals },
       names: Object.fromEntries(catalog.map((nutrient) => [nutrient.code, { name: nutrient.nameVi, unit: nutrient.unit }])),
-      targets: buildNutrientTargets(profile, today),
+      targets: buildNutrientTargets(profile, goals.calories, today),
       today: days.get(formatDate(today)) ?? null,
       week: { average: { calories: 0, nutrients: average, protein: 0 }, days: logged, loggedDays: logged.length },
     })

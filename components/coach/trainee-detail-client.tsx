@@ -197,6 +197,7 @@ export function CoachTraineeDetailClient({
 
   const nutritionSummary = detail.nutritionSummary
   const selectedNutritionLog = nutritionSummary?.dailyLogs.find((row) => row.date === selectedNutritionDate) ?? null
+  const selectedDayGoal = selectedNutritionLog?.targetCalories ?? nutritionSummary?.traineeCalorieGoal
   const bodyMetricsByDate = useMemo(() => {
     const map = new Map<string, CoachTraineeDetail["bodyMetrics"][number]>()
     for (const entry of detail.bodyMetrics) {
@@ -216,6 +217,7 @@ export function CoachTraineeDetailClient({
         date: row.date,
         label: `${row.date.slice(8, 10)}/${row.date.slice(5, 7)}`,
         protein: Math.round(row.protein),
+        targetCalories: row.targetCalories,
       }))
   }, [nutritionSummary])
 
@@ -527,7 +529,7 @@ export function CoachTraineeDetailClient({
                           />
                           <Bar dataKey="calories" radius={[4, 4, 0, 0]} maxBarSize={22}>
                             {nutritionChartData.map((point) => {
-                              const goal = nutritionSummary.traineeCalorieGoal
+                              const goal = point.targetCalories ?? nutritionSummary.traineeCalorieGoal
                               const pct = goal > 0 ? (point.calories / goal) * 100 : null
                               const fill =
                                 goal > 0 && point.calories > goal * 1.1
@@ -547,7 +549,7 @@ export function CoachTraineeDetailClient({
                 {/* Daily log list — tapping a day opens the single meal-breakdown dialog. */}
                 <div className="mt-4 flex max-h-[460px] min-w-0 max-w-full flex-col gap-2 overflow-x-hidden overflow-y-auto pr-1">
                   {nutritionSummary.dailyLogs.map((row) => {
-                    const goal = nutritionSummary.traineeCalorieGoal
+                    const goal = row.targetCalories ?? nutritionSummary.traineeCalorieGoal
                     const goalPct = goal > 0 ? Math.round((row.calories / goal) * 100) : null
                     const over = goal > 0 && row.calories > goal * 1.1
                     const onTrack = goalPct != null && goalPct >= 90 && goalPct <= 110
@@ -712,8 +714,8 @@ export function CoachTraineeDetailClient({
                 <DialogTitle>{formatDayKey(selectedNutritionLog.date)}</DialogTitle>
                 <DialogDescription>
                   {integerFormatter.format(selectedNutritionLog.calories)} kcal
-                  {nutritionSummary?.traineeCalorieGoal
-                    ? ` / ${integerFormatter.format(nutritionSummary.traineeCalorieGoal)} kcal`
+                  {selectedDayGoal
+                    ? ` / ${integerFormatter.format(selectedDayGoal)} kcal`
                     : ""}
                   {bodyMetricsByDate.get(selectedNutritionLog.date)?.weightKg != null
                     ? ` · ${formatNumber(bodyMetricsByDate.get(selectedNutritionLog.date)?.weightKg, " kg")}`

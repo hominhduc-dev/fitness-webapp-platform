@@ -48,6 +48,7 @@ import {
   type InsightOutput,
 } from "./ai/nutrition-insight"
 import { getIntakeSummary, loadNutrientCatalog } from "./nutrition-intake.service"
+import { averageNutritionTargets, getNutritionTargetsForRange } from "./nutrition-targets.service"
 import { buildNutrientTargets } from "../lib/nutrition/nutrient-targets"
 import { parseNutrientAmounts, type NutrientCode } from "../lib/nutrition/nutrients"
 import { estimateFoodNutrition, type FoodLookupLocale } from "./ai/food-nutrition"
@@ -901,17 +902,13 @@ const MEAL_PLAN_FOOD_SELECT = {
 /** Swapping one meal costs far less than a whole plan, but still spends provider tokens. */
 const mealSwapCounter = new DailyCounter(20)
 
-function mealPlanGoals(profile: SerializedProfile): Nutrients {
-  return {
-    calories: profile.dailyCalorieGoal,
-    protein: profile.dailyProteinGoal ?? 140,
-    carbs: profile.dailyCarbsGoal ?? 280,
-    fat: profile.dailyFatGoal ?? 70,
-  }
-}
-
-function profileHasCustomMacroGoals(profile: SerializedProfile) {
-  return profile.dailyProteinGoal != null || profile.dailyCarbsGoal != null || profile.dailyFatGoal != null
+/** The goal for each planned day, in order: a coach's training and rest days differ. */
+async function mealPlanGoals(profile: SerializedProfile, dates: readonly string[]): Promise<Nutrients[]> {
+  const targets = await getNutritionTargetsForRange(profile, dates[0], dates[dates.length - 1])
+  return dates.map((date) => {
+    const { calories, carbs, fat, protein } = targets.get(date)!
+    return { calories, carbs, fat, protein }
+  })
 }
 
 function mealPlanFilters(profile: SerializedProfile, input: { budget?: string; cookingTime?: string; preferences?: string }): PromptFilters {
@@ -984,17 +981,17 @@ type MealPlanResponse = ReturnType<typeof buildMealPlanResponse>
 
 async function generateMealPlan(profile: SerializedProfile, rawInput: GenerateMealPlanInput): Promise<MealPlanResponse> {
   const input = parseAI(generateMealPlanSchema, rawInput, 400)
-  const goals = mealPlanGoals(profile)
-  if (!Number.isFinite(goals.calories) || goals.calories <= 0) {
+  const dates = planDates(input.date, input.days ?? 1)
+  const goals = await mealPlanGoals(profile, dates)
+  if (goals.some((goal) => !Number.isFinite(goal.calories) || goal.calories <= 0)) {
     throw new AppError("Hãy cập nhật mục tiêu calories trong hồ sơ trước khi tạo thực đơn.", { status: 422, code: "AI_MISSING_CALORIE_GOAL" })
   }
-  if (isUnsafeDailyCalorieGoal(goals.calories)) {
+  if (goals.some((goal) => isUnsafeDailyCalorieGoal(goal.calories))) {
     throw new AppError(UNSAFE_CALORIE_GOAL_MESSAGE, { status: 422, code: UNSAFE_CALORIE_GOAL_CODE })
   }
   const db = ensurePrisma()
   await checkRateLimit(profile.id, AIGenerationType.meal_plan)
 
-  const dates = planDates(input.date, input.days ?? 1)
   const [foods, recent, consumedByDate] = await Promise.all([
     loadMealPlanFoods(db, profile.id),
     loadRecentMealFoods(db, profile.id, input.date),
@@ -1002,15 +999,16 @@ async function generateMealPlan(profile: SerializedProfile, rawInput: GenerateMe
   ])
 
   // Plan only what is left of each day: meal types not yet eaten, against the remaining goals.
-  const customMacros = profileHasCustomMacroGoals(profile)
-  const plannedDays = dates.map((date) => {
+  // Every goal carries macros; the flag stays in the draft because the oldest ones were saved without.
+  const customMacros = true
+  const plannedDays = dates.map((date, index) => {
     const logged = consumedByDate.get(date)
     const consumed = roundNutrients(logged?.totals ?? emptyNutrients())
     return {
       date,
       consumed,
       mealTypes: MEAL_TYPES.filter((type) => !logged?.types.has(type)),
-      targets: remainingTargets(goals, consumed),
+      targets: remainingTargets(goals[index], consumed),
     }
   })
   const blocked = plannedDays.find((day) => day.mealTypes.length === 0 || !canPlanCalories(day.targets))
@@ -1113,9 +1111,9 @@ function toDraftDay(day: DraftDay): DraftDay {
 }
 
 /** Drafts saved before multi-day plans stored a single day as a bare meal array. */
-function readAcceptableMealPlan(mapped: unknown, date: string, profile: SerializedProfile): { customMacros: boolean; days: DraftDay[] } {
+async function readAcceptableMealPlan(mapped: unknown, date: string, profile: SerializedProfile): Promise<{ customMacros: boolean; days: DraftDay[] }> {
   if (Array.isArray(mapped)) {
-    const goals = mealPlanGoals(profile)
+    const [goals] = await mealPlanGoals(profile, [date])
     return { customMacros: hasCustomMacroGoals(goals), days: [toDraftDay({ date, targets: goals, meals: parseAI(mappedMealsSchema, mapped) })] }
   }
   const plan = parseAI(storedMealPlanSchema, mapped)
@@ -1142,7 +1140,7 @@ async function acceptAIMealPlan(profile: SerializedProfile, generationId: string
 
   if (generation.type !== AIGenerationType.meal_plan) throw new AppError("Kết quả AI không phải thực đơn.", { status: 400 })
   const targetDate = parseAI(dateSchema, date, 400)
-  const draft = readAcceptableMealPlan((generation.output as { mapped?: unknown } | null)?.mapped, targetDate, profile)
+  const draft = await readAcceptableMealPlan((generation.output as { mapped?: unknown } | null)?.mapped, targetDate, profile)
   const days = overrides ? applyMealPlanOverrides(draft.days, overrides) : draft.days
   if (days.length === 0) throw new AppError("Không còn món nào để lưu.", { status: 400 })
 
@@ -1555,11 +1553,17 @@ type NutritionInsightResponse = {
 /** Today's intake, the 7-day window and the trainee's targets, for `dateKey`. */
 async function loadInsightInput(db: ReturnType<typeof ensurePrisma>, profile: SerializedProfile, dateKey: string, locale: InsightLocale) {
   const end = dateKeyInstant(dateKey)
-  const [summary, catalog] = await Promise.all([getIntakeSummary(db, profile.id, end, 7), loadNutrientCatalog(db)])
+  const [summary, catalog, targets] = await Promise.all([
+    getIntakeSummary(db, profile.id, end, 7),
+    loadNutrientCatalog(db),
+    getNutritionTargetsForRange(profile, plusDays(end, -6).toISOString().slice(0, 10), dateKey),
+  ])
+  const today = targets.get(dateKey)!
+  const week = averageNutritionTargets(summary.days.map((day) => targets.get(day.date)!)) ?? today
   const input: InsightInput = {
-    goals: { calories: profile.dailyCalorieGoal, protein: profile.dailyProteinGoal ?? 140 },
+    goals: { today, week },
     names: Object.fromEntries(catalog.map((nutrient) => [nutrient.code, { name: locale === "en" ? nutrient.nameEn : nutrient.nameVi, unit: nutrient.unit }])),
-    targets: buildNutrientTargets(profile, end),
+    targets: buildNutrientTargets(profile, week.calories, end),
     today: summary.days.find((day) => day.date === dateKey) ?? null,
     week: summary,
   }

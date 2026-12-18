@@ -91,11 +91,12 @@ function pick(table: AgeTable, age: number) {
 }
 
 function buildNutrientTargets(
-  profile: { sex?: Sex; birthDate?: Date | string | null; dailyCalorieGoal?: number | null },
+  profile: { sex?: Sex; birthDate?: Date | string | null },
+  calorieGoal: number | null | undefined,
   today = new Date(),
 ): NutrientTargets {
   const age = ageOn(profile.birthDate, today)
-  const calories = profile.dailyCalorieGoal && profile.dailyCalorieGoal > 0 ? profile.dailyCalorieGoal : 2000
+  const calories = calorieGoal && calorieGoal > 0 ? calorieGoal : 2000
   const targets: NutrientTargets = {
     fiber: { amount: Math.round((calories / 1000) * FIBER_G_PER_1000_KCAL), kind: "reach" },
     sodium: { amount: SODIUM_LIMIT_MG, kind: "limit" },

@@ -1680,7 +1680,11 @@ async function draftExerciseWithAI(accessToken: string, input: { query: string; 
   return response.data
 }
 
-export type NutritionWeek = { days: Array<{ date: string; calories: number }>; targetCalories: number }
+export type NutritionWeek = {
+  /** `targetCalories` is missing only from a backend that predates targets per day. */
+  days: Array<{ date: string; calories: number; targetCalories?: number }>
+  targetCalories: number
+}
 
 /** Calories per day for the Monday–Sunday week containing `date`. */
 async function fetchNutritionWeek(accessToken: string, date: string): Promise<NutritionWeek> {

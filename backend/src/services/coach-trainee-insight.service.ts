@@ -30,6 +30,7 @@ import {
 } from "./fitness-data/shared/dates"
 import { assertCoach, assertCoachOwnsTrainee, ensurePrisma } from "./fitness-data/shared/guards"
 import { getIntakeSummary } from "./nutrition-intake.service"
+import { averageNutritionTargets, getNutritionTargetsForRange } from "./nutrition-targets.service"
 
 type InsightLocale = "vi" | "en"
 type Db = ReturnType<typeof ensurePrisma>
@@ -109,7 +110,7 @@ async function loadCoachInsightInput(db: Db, trainee: Awaited<ReturnType<typeof 
   const fromInstant = clientDayStart(fromDay)
   const untilInstant = clientDayStart(addUtcDays(todayDay, 1))
 
-  const [assignments, logs, weights, intake, recovery, wearable] = await Promise.all([
+  const [assignments, logs, weights, intake, recovery, wearable, targets] = await Promise.all([
     db.programAssignment.findMany({
       select: {
         assignedAt: true,
@@ -145,17 +146,17 @@ async function loadCoachInsightInput(db: Db, trainee: Awaited<ReturnType<typeof 
       select: { date: true, restingHeartRate: true, steps: true },
       where: { date: { gte: fromDay, lte: todayDay }, userId: trainee.id },
     }),
+    getNutritionTargetsForRange(trainee, from, today),
   ])
 
   const programIds = new Set(assignments.map((assignment) => assignment.program.id))
   const input: CoachInsightInput = {
     days,
     goals: {
-      calories: trainee.dailyCalorieGoal,
-      protein: trainee.dailyProteinGoal,
+      ...averageNutritionTargets([...targets].filter(([day]) => day >= windows.current.start).map(([, target]) => target))!,
       targetWeightKg: trainee.targetWeightKg,
     },
-    intake: intake.days.map((day) => ({ calories: day.calories, date: day.date, protein: day.protein })),
+    intake: intake.days.map((day) => ({ calories: day.calories, date: day.date, protein: day.protein, target: targets.get(day.date)! })),
     logs: logs.map((log) => ({
       date: formatClientDateKey(log.startedAt),
       exercises: parseExerciseSnapshot(log.exerciseSnapshot).map((exercise) => ({

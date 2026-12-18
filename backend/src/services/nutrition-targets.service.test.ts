@@ -4,7 +4,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 type Row = Record<string, unknown> & { effectiveDate: Date; id: string; kind: string; traineeId: string }
 
 /** Just enough of the table for the rules: filter, sort, upsert and delete. */
-const store = vi.hoisted(() => ({ ownsTrainee: vi.fn(), rows: [] as Row[], settings: vi.fn(), transaction: vi.fn(), upsertSettings: vi.fn() }))
+const store = vi.hoisted(() => ({
+  assignments: vi.fn(),
+  entries: vi.fn(),
+  logs: vi.fn(),
+  ownsTrainee: vi.fn(),
+  rows: [] as Row[],
+  settings: vi.fn(),
+  transaction: vi.fn(),
+  upsertSettings: vi.fn(),
+}))
 
 vi.mock("../lib/prisma", () => ({ prisma: null, retryTransaction: (fn: () => Promise<unknown>) => fn() }))
 vi.mock("./fitness-data/shared/guards", async (importOriginal) => {
@@ -15,6 +24,7 @@ vi.mock("./fitness-data/shared/guards", async (importOriginal) => {
       store.transaction(options)
       return run(db)
     },
+    dailyTrackingEntry: { findMany: store.entries },
     nutritionSettings: { findUnique: store.settings, upsert: store.upsertSettings },
     nutritionTarget: {
       createMany: async ({ data }: { data: Row[] }) => {
@@ -40,6 +50,7 @@ vi.mock("./fitness-data/shared/guards", async (importOriginal) => {
       },
     },
   }
+  Object.assign(db, { programAssignment: { findMany: store.assignments }, workoutLog: { findMany: store.logs } })
   return {
     ...(await importOriginal<typeof import("./fitness-data/shared/guards")>()),
     assertCoachOwnsTrainee: store.ownsTrainee,
@@ -50,10 +61,13 @@ vi.mock("./fitness-data/shared/guards", async (importOriginal) => {
 import type { SerializedProfile } from "./auth.service"
 import { NotFoundError } from "./errors"
 import {
+  averageNutritionTargets,
   deleteCoachNutritionTarget,
   endNutritionTargets,
   getCoachNutritionSettings,
   getCoachNutritionTargets,
+  getNutritionTargetsForDay,
+  getNutritionTargetsForRange,
   saveCoachNutritionSettings,
   saveCoachNutritionTarget,
   type NutritionTargetInput,
@@ -77,6 +91,9 @@ const history = () => store.rows.map((row) => `${row.effectiveDate.toISOString()
 beforeEach(() => {
   vi.clearAllMocks()
   store.rows = []
+  store.assignments.mockResolvedValue([])
+  store.entries.mockResolvedValue([])
+  store.logs.mockResolvedValue([])
   store.ownsTrainee.mockResolvedValue({ id: "trainee-1" })
 })
 
@@ -186,6 +203,77 @@ describe("endNutritionTargets", () => {
     for (const id of ["trainee-1", "trainee-2", "trainee-3"]) await saveCoachNutritionTarget(coach, id, phase, MONDAY)
     await end(["trainee-1", "trainee-2", "without-targets"])
     expect(store.rows.filter((row) => row.kind === "end").map((row) => row.traineeId)).toEqual(["trainee-1", "trainee-2"])
+  })
+})
+
+describe("the target a day is held to", () => {
+  const owner = { coachId: "coach-1", dailyCalorieGoal: 2300, dailyCarbsGoal: 250, dailyFatGoal: 65, dailyProteinGoal: 150, id: "trainee-1" }
+  const own = { calories: 2300, carbs: 250, dayType: null, fat: 65, protein: 150, source: "profile" }
+  const workout = (id: string, scheduledDay: number) => ({ id, name: id, scheduledDate: null, scheduledDay, weekIndex: 0 })
+  // Sessions on Monday, Wednesday and Friday.
+  const program = {
+    assignedAt: new Date("2027-01-01T05:00:00Z"),
+    program: { createdById: "coach-1", duration: 8, startDate: new Date("2027-01-04T00:00:00Z"), workouts: [workout("A", 1), workout("B", 3), workout("C", 5)] },
+  }
+  const range = async (from: string, to: string, now = MONDAY) =>
+    [...(await getNutritionTargetsForRange(owner, from, to, now))].map(([day, target]) => `${day.slice(5)} ${target.dayType ?? target.source} ${target.calories}`)
+
+  it("is the trainee's own goal when the coach has set none, without looking further", async () => {
+    expect(await getNutritionTargetsForDay(owner, "2027-01-04", MONDAY)).toEqual(own)
+    expect(store.assignments).not.toHaveBeenCalled()
+    expect(store.entries).not.toHaveBeenCalled()
+  })
+
+  it("is the trainee's own goal without a coach, even with targets left running", async () => {
+    await save(phase)
+    expect(await getNutritionTargetsForDay({ ...owner, coachId: null }, "2027-01-04", MONDAY)).toEqual(own)
+  })
+
+  it("follows the schedule for training and rest days, and works out the carbs", async () => {
+    await save(phase)
+    store.assignments.mockResolvedValue([program])
+    expect(await getNutritionTargetsForDay(owner, "2027-01-04", MONDAY)).toEqual({
+      calories: 2500, carbs: 300, dayType: "training", fat: 60, protein: 190, source: "coach",
+    })
+    expect(await getNutritionTargetsForDay(owner, "2027-01-05", MONDAY)).toMatchObject({ calories: 2041, carbs: 185, dayType: "rest" })
+  })
+
+  it("changes source and numbers on the day they take effect, not before", async () => {
+    await save(phase)
+    await save(change)
+    store.assignments.mockResolvedValue([program])
+    expect(await range("2027-01-02", "2027-01-05")).toEqual(["01-02 profile 2300", "01-03 profile 2300", "01-04 training 2500", "01-05 rest 2041"])
+    expect(await range("2027-01-18", "2027-01-21")).toEqual(["01-18 training 2500", "01-19 rest 2041", "01-20 training 2600", "01-21 rest 2150"])
+  })
+
+  it("moves the training day with a session the trainee is behind on", async () => {
+    await save(phase)
+    store.assignments.mockResolvedValue([program])
+    // Monday's session was missed, so on Tuesday it is today's and Monday was a rest day.
+    expect(await range("2027-01-04", "2027-01-05", new Date("2027-01-05T05:00:00Z"))).toEqual(["01-04 rest 2041", "01-05 training 2500"])
+  })
+
+  it("counts a past day as training when something was trained, even if the workout is gone", async () => {
+    await save(phase)
+    store.logs.mockResolvedValue([
+      { id: "log", plannedDate: null, startedAt: new Date("2027-01-05T12:00:00Z"), workout: null, workoutId: null, workoutSnapshot: { id: "A", name: "A", scheduledDay: 1 } },
+    ])
+    expect(await range("2027-01-04", "2027-01-06", NEXT_WEEK)).toEqual(["01-04 rest 2041", "01-05 training 2500", "01-06 rest 2041"])
+  })
+
+  it("keeps a saved day type over the schedule", async () => {
+    await save(phase)
+    store.assignments.mockResolvedValue([program])
+    store.entries.mockResolvedValue([{ date: new Date("2027-01-04T00:00:00Z"), dayType: "rest" }])
+    expect(await range("2027-01-04", "2027-01-04")).toEqual(["01-04 rest 2041"])
+  })
+
+  it("averages over the days given, and has no average for none", async () => {
+    await save(phase)
+    store.assignments.mockResolvedValue([program])
+    const targets = await getNutritionTargetsForRange(owner, "2027-01-04", "2027-01-05", MONDAY)
+    expect(averageNutritionTargets([...targets.values()])).toEqual({ calories: 2271, protein: 190 })
+    expect(averageNutritionTargets([])).toBeNull()
   })
 })
 
