@@ -1,7 +1,7 @@
 # Plan: Mục tiêu dinh dưỡng và Coach Review (giai đoạn 2)
 
 - **Ngày:** 18/12/2026
-- **Trạng thái:** đã duyệt 18/12/2026; đã viết bước 1 (công thức), bước 2 (dữ liệu, API mục tiêu) và bước 3 (dùng chung mục tiêu); các bước sau chưa làm
+- **Trạng thái:** đã duyệt 18/12/2026; đã viết bước 1 (công thức), bước 2 (dữ liệu, API mục tiêu), bước 3 (dùng chung mục tiêu) và bước 4 (nhập liệu hằng ngày); các bước sau chưa làm
 - **Nguồn:** `HANDOFF_yeahbuddy_tracking.md`, `Integrated_Weight_Tracking_Training_Timeline_v3.xlsx`
 - **Làm sau:** giai đoạn 1 ([program-report.md](program-report.md), PR #333) đã merge
 
@@ -62,6 +62,8 @@
 - Mặc định là ngày tập nếu lịch có buổi vào ngày đó, dùng cùng cách tính lịch với Dashboard.
 - Học viên hoặc coach có thể đổi tay. Giá trị đổi tay luôn được ưu tiên.
 - Khi ngày đó có món ăn đầu tiên được ghi, app lưu lại loại ngày. Nhờ vậy coach sửa program về sau không làm đổi kcal mục tiêu của ngày cũ.
+- Chỉ lưu với học viên có coach. Học viên không có coach dùng một mục tiêu cho mọi ngày nên không cần.
+- Nút chọn loại ngày chỉ hiện khi ngày đó đang theo mục tiêu của coach. Ô số bước và cardio hiện với mọi học viên có coach, trừ ngày chưa tới.
 
 ### Mức tuân thủ
 - Đạt khi `|kcal đã ăn − kcal mục tiêu| ≤ kcal mục tiêu × 10%`.
@@ -249,7 +251,7 @@ Mỗi bước là một PR, merge theo thứ tự.
 | 2. Dữ liệu và API mục tiêu | Migration, service, route của coach, học viên mất coach thì thêm dòng `end` | Test phân quyền pass; không sửa được dòng đã qua |
 | 3. Dùng chung mục tiêu | Chuyển Meals, Dashboard, trang coach, vi chất và AI sang service mới | Học viên không có mục tiêu của coach thấy mọi thứ y như cũ |
 | 4. Nhập liệu hằng ngày | Ngày tập/nghỉ, số bước, cardio trên màn Meals | Sửa program không đổi loại ngày đã lưu |
-| 5. Màn hình coach | Form phase, bảng tuần, Coach Review, ghi chú | Đã xem thật ở 375px, desktop, sáng và tối |
+| 5. Màn hình coach | Form phase, bảng tuần, Coach Review, ghi chú, nút đổi ngày tập/nghỉ; thông báo cho học viên khi coach đổi mục tiêu; ô kcal ở Profile chỉ đọc khi đang theo coach | Đã xem thật ở 375px, desktop, sáng và tối |
 | 6. Template import | Sheet `Nutrition` trong Excel và Google Sheets, đọc sheet, bước xem lại | Hai nguồn cho cùng kết quả; template cũ vẫn import được |
 | 7. Báo cáo program | Thêm cột vào màn hình, Excel và Google Sheets | Ba nơi cho cùng một số |
 

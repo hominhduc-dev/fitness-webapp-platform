@@ -16,6 +16,7 @@ import { isNutrientCode, scaleNutrients, type NutrientAmounts } from "../lib/nut
 import { prisma } from "../lib/prisma"
 import { toZonedDateKey } from "../lib/time-zone"
 import { AuthServiceError, type SerializedProfile } from "./auth.service"
+import { getDayTracking, keepDayType } from "./daily-tracking.service"
 import { MEAL_WITH_FOOD_INCLUDE, serializeMealRecord, type MealWithFoodRecord } from "./meal-log.service"
 import { buildDayMicronutrients } from "./nutrition-intake.service"
 import { getNutritionTargetsForDay, getNutritionTargetsForRange, type NutritionTargetOwner } from "./nutrition-targets.service"
@@ -307,7 +308,7 @@ async function listLastPortionsForUser(profile: Pick<NutritionOwner, "id">) {
 async function listNutritionDayForUser(profile: NutritionOwner, rawDate?: unknown) {
   const db = ensurePrisma()
   const loggedDate = parseDateKey(rawDate)
-  const [meals, recentFoods, lastPortions, dayTargets] = await Promise.all([
+  const [meals, recentFoods, lastPortions, dayTargets, tracking] = await Promise.all([
     db.meal.findMany({
       include: MEAL_WITH_FOOD_INCLUDE,
       orderBy: {
@@ -321,6 +322,7 @@ async function listNutritionDayForUser(profile: NutritionOwner, rawDate?: unknow
     listRecentFoodsForUser(profile),
     listLastPortionsForUser(profile),
     getNutritionTargetsForDay(profile, formatDateKey(loggedDate)),
+    getDayTracking(profile.id, formatDateKey(loggedDate)),
   ])
   const consumedMeals = meals.filter((meal) => meal.status === MealStatus.consumed)
   const plannedMeals = meals.filter((meal) => meal.status === MealStatus.planned)
@@ -360,6 +362,7 @@ async function listNutritionDayForUser(profile: NutritionOwner, rawDate?: unknow
       sodium: roundNutrition(totals.sodium, 0),
       sugar: roundNutrition(totals.sugar),
     },
+    tracking,
   }
 }
 
@@ -718,6 +721,9 @@ async function addMealItemForUser(profile: SerializedProfile, input: Record<stri
     weightGrams: calculated.weightGrams,
   }
 
+  // Before the food is written, so a failure here leaves nothing half saved.
+  if (status === MealStatus.consumed) await keepDayType(db, profile, formatDateKey(loggedDate))
+
   // Create the meal (if missing) and attach the new item in a single round-trip
   // via a nested write, then recompute totals from the returned items — avoiding
   // a separate item insert and a separate findMany.
@@ -795,6 +801,8 @@ async function consumePlannedMealsForUser(profile: SerializedProfile, rawDate?: 
     if (plannedMeals.length === 0) {
       throw new AuthServiceError("Không có thực đơn dự kiến để xác nhận.", 404)
     }
+
+    await keepDayType(tx, profile, formatDateKey(loggedDate))
 
     for (const planned of plannedMeals) {
       const consumed = await tx.meal.upsert({

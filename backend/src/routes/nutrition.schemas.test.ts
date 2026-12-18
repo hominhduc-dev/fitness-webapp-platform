@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { nutritionSettingsBodySchema, nutritionTargetBodySchema } from "./nutrition.schemas"
+import {
+  coachDayTypeBodySchema,
+  coachTrackingDayParamsSchema,
+  dayTrackingBodySchema,
+  nutritionSettingsBodySchema,
+  nutritionTargetBodySchema,
+} from "./nutrition.schemas"
 
 const daily = { fatG: 60, proteinG: 190, restKcal: 2041, trainingKcal: 2500 }
 const phase = { ...daily, effectiveDate: "2027-01-04", kind: "phase_start", phase: "cutting", phaseLengthWeeks: 8, targetWeeklyChangePct: 0.005 }
@@ -38,5 +44,34 @@ describe("nutritionSettingsBodySchema", () => {
     expect(nutritionSettingsBodySchema.safeParse({ ...settings, calorieTolerancePct: 10 }).success).toBe(false)
     expect(nutritionSettingsBodySchema.safeParse({ ...settings, minWeighInsPerWeek: 8 }).success).toBe(false)
     expect(nutritionSettingsBodySchema.safeParse({ ...settings, maintenanceKcal: 900 }).success).toBe(false)
+  })
+})
+
+describe("one day's tracking", () => {
+  it("takes any part of the day and tells clearing apart from leaving out", () => {
+    expect(dayTrackingBodySchema.parse({ steps: null })).toEqual({ steps: null })
+    expect(dayTrackingBodySchema.parse({ cardio: { minutes: 30 } })).toEqual({ cardio: { minutes: 30 } })
+    expect(dayTrackingBodySchema.parse({ dayType: "rest" })).toEqual({ dayType: "rest" })
+  })
+
+  it.each([
+    [{}],
+    [{ unknown: 1 }],
+    [{ dayType: null }],
+    [{ dayType: "off" }],
+    [{ steps: -1 }],
+    [{ steps: 12.5 }],
+    [{ steps: 100001 }],
+    [{ cardio: { minutes: 0 } }],
+    [{ cardio: { minutes: 601 } }],
+    [{ cardio: { intensity: "low" } }],
+    [{ cardio: { intensity: "extreme", minutes: 10 } }],
+  ])("refuses %j", (body) => {
+    expect(dayTrackingBodySchema.safeParse(body).success).toBe(false)
+  })
+
+  it("lets a coach send the day type and nothing else", () => {
+    expect(coachDayTypeBodySchema.parse({ dayType: "training", steps: 5 })).toEqual({ dayType: "training" })
+    expect(coachTrackingDayParamsSchema.safeParse({ date: "2027-02-30", traineeId: "00000000-0000-4000-8000-000000000002" }).success).toBe(false)
   })
 })

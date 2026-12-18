@@ -87,7 +87,13 @@ import {
   coachTraineeAlertQuerySchema,
   coachTraineeInsightQuerySchema,
 } from "./coach.schemas"
-import { nutritionSettingsBodySchema, nutritionTargetBodySchema, nutritionTargetParamsSchema } from "./nutrition.schemas"
+import {
+  coachDayTypeBodySchema,
+  coachTrackingDayParamsSchema,
+  nutritionSettingsBodySchema,
+  nutritionTargetBodySchema,
+  nutritionTargetParamsSchema,
+} from "./nutrition.schemas"
 import { createCoachTraineeInsight, getCoachTraineeInsight } from "../services/coach-trainee-insight.service"
 import { importCoachProgramFromImages } from "../services/program-image-import.service"
 import { getCoachTraineeAlertDetail } from "../services/notifications/coach-alert-detail.service"
@@ -100,6 +106,7 @@ import {
   saveCoachNutritionSettings,
   saveCoachNutritionTarget,
 } from "../services/nutrition-targets.service"
+import { saveCoachDayType } from "../services/daily-tracking.service"
 import { createCoachNote, deleteCoachNote, updateCoachNote } from "../services/fitness-data/coach-notes"
 
 const coachRouter = Router()
@@ -512,6 +519,14 @@ coachRouter.put(
   validated({ body: nutritionSettingsBodySchema, params: coachNoteTraineeParamsSchema }, async (req, res) => {
     const { profile } = await requireCurrentProfile(getAccessToken(req))
     sendData(res, { settings: await saveCoachNutritionSettings(profile, req.params.traineeId, req.body) })
+  }),
+)
+
+coachRouter.put(
+  "/trainees/:traineeId/nutrition/days/:date",
+  validated({ body: coachDayTypeBodySchema, params: coachTrackingDayParamsSchema }, async (req, res) => {
+    const { profile } = await requireCurrentProfile(getAccessToken(req))
+    sendData(res, await saveCoachDayType(profile, req.params.traineeId, req.params.date, req.body.dayType))
   }),
 )
 

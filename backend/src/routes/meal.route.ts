@@ -2,6 +2,7 @@ import { Router } from "express"
 
 import { validated } from "../middleware/validate"
 import { requireCurrentProfile } from "../services/auth.service"
+import { saveDayTrackingForUser } from "../services/daily-tracking.service"
 import {
   addMealItemForUser,
   consumePlannedMealsForUser,
@@ -11,6 +12,7 @@ import {
   updateMealItemAmountForOwner,
 } from "../services/nutrition.service"
 import { mealItemAmountSchema, mealItemParamsSchema, mealPlanDateQuerySchema } from "./meal.schemas"
+import { dayTrackingBodySchema, trackingDayParamsSchema } from "./nutrition.schemas"
 import { getAccessToken, sendApiError, sendData } from "./route.utils"
 
 const mealRouter = Router()
@@ -31,6 +33,15 @@ mealRouter.get(
   validated({ query: mealPlanDateQuerySchema }, async (req, res) => {
     const { profile } = await requireCurrentProfile(getAccessToken(req))
     sendData(res, await listNutritionWeekForUser(profile, req.query.date))
+  }),
+)
+
+// Training or rest, steps and cardio of one day. Only the fields sent are changed.
+mealRouter.put(
+  "/days/:date",
+  validated({ body: dayTrackingBodySchema, params: trackingDayParamsSchema }, async (req, res) => {
+    const { profile } = await requireCurrentProfile(getAccessToken(req))
+    sendData(res, await saveDayTrackingForUser(profile, req.params.date, req.body))
   }),
 )
 

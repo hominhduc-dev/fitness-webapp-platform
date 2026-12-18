@@ -691,8 +691,28 @@ type NutritionTotals = {
 /** How much of a food the trainee logged last time, keyed by food id. */
 export type LastFoodPortions = Record<string, { amountUnit: string; amountValue: number }>
 
+export type DayType = "rest" | "training"
+export type CardioIntensity = "high" | "low" | "moderate"
+
+/** What a trainee records about a day besides food. */
+export type DayTracking = {
+  cardio: { intensity: CardioIntensity | null; minutes: number } | null
+  steps: number | null
+  /** A number typed in wins over the watch. */
+  stepsSource: "manual" | "watch" | null
+}
+
+/** A field left out keeps its value; null clears it. */
+export type DayTrackingInput = {
+  cardio?: DayTracking["cardio"]
+  dayType?: DayType
+  steps?: number | null
+}
+
 type NutritionDay = {
   date: Date
+  /** Only set while a coach's targets apply to the day. */
+  dayType?: DayType | null
   lastPortions?: LastFoodPortions
   meals: Meal[]
   micronutrients?: MicronutrientLine[]
@@ -701,6 +721,7 @@ type NutritionDay = {
   recentFoods: NutritionFood[]
   targets: NutritionTargets
   totals: NutritionTotals
+  tracking?: DayTracking
 }
 
 type SerializedExerciseLibraryExercise = SerializedExerciseBase & {
@@ -1511,6 +1532,7 @@ function mapDailyNutrition(nutrition: SerializedDailyNutrition): DailyNutrition 
 
 function mapNutritionDay(day: {
   date: string
+  dayType?: DayType | null
   lastPortions?: LastFoodPortions
   meals: SerializedMeal[]
   micronutrients?: MicronutrientLine[]
@@ -1519,9 +1541,11 @@ function mapNutritionDay(day: {
   recentFoods?: SerializedNutritionFood[]
   targets: NutritionTargets
   totals: NutritionTotals
+  tracking?: DayTracking
 }): NutritionDay {
   return {
     date: new Date(`${day.date}T00:00:00`),
+    dayType: day.dayType ?? null,
     lastPortions: day.lastPortions ?? {},
     meals: day.meals.map(mapMeal),
     micronutrients: day.micronutrients ?? [],
@@ -1530,22 +1554,13 @@ function mapNutritionDay(day: {
     recentFoods: day.recentFoods ?? [],
     targets: day.targets,
     totals: day.totals,
+    tracking: day.tracking,
   }
 }
 
 async function fetchNutritionDay(accessToken: string, date?: string): Promise<NutritionDay> {
   const query = date ? `?date=${encodeURIComponent(date)}` : ""
-  const response = await request<ApiEnvelope<{
-    date: string
-    lastPortions?: LastFoodPortions
-    meals: SerializedMeal[]
-    micronutrients?: MicronutrientLine[]
-    nutrientCoverage?: NutrientCoverage
-    plannedMeals?: SerializedMeal[]
-    recentFoods?: SerializedNutritionFood[]
-    targets: NutritionTargets
-    totals: NutritionTotals
-  }>>(`/api/meals${query}`, accessToken, {
+  const response = await request<ApiEnvelope<SerializedNutritionDay>>(`/api/meals${query}`, accessToken, {
     cache: "no-store",
   })
 
@@ -1742,6 +1757,16 @@ export async function consumePlannedMeals(accessToken: string, date: string, mea
 }
 
 type SerializedNutritionDay = Parameters<typeof mapNutritionDay>[0]
+
+/** Saves the day type, steps or cardio of one day, and answers with the targets it now has. */
+export async function saveDayTracking(accessToken: string, date: string, input: DayTrackingInput) {
+  const response = await request<ApiEnvelope<{ dayType: DayType | null; targets: NutritionTargets; tracking: DayTracking }>>(
+    `/api/meals/days/${date}`,
+    accessToken,
+    { method: "PUT", body: JSON.stringify(input) },
+  )
+  return response.data
+}
 
 export async function updateMealItemAmount(accessToken: string, itemId: string, amountValue: number) {
   const response = await request<ApiEnvelope<{ meal: SerializedMeal }>>(`/api/meals/items/${itemId}`, accessToken, {

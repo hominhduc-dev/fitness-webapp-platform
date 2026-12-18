@@ -6,7 +6,7 @@ import { useUserQuery as useQuery, userQueryKey } from "./scoped"
 import { useAuth } from "@/components/providers/auth-provider"
 import { queryKeys } from "@/lib/queries/keys"
 import { requireAccessToken } from "@/lib/queries/token"
-import { addMealItem, consumePlannedMeals, createCustomFood, deleteMealItem, fetchFoods, fetchNutritionDay, lookupFoodNutrition, updateMealItemAmount, fetchNutritionInsight, fetchNutritionWeek, createNutritionInsight, updateCustomFood } from "@/lib/fitness/api"
+import { addMealItem, consumePlannedMeals, createCustomFood, deleteMealItem, fetchFoods, fetchNutritionDay, lookupFoodNutrition, saveDayTracking, updateMealItemAmount, fetchNutritionInsight, fetchNutritionWeek, createNutritionInsight, updateCustomFood } from "@/lib/fitness/api"
 import type { NutritionFood } from "@/lib/types"
 type NutritionDay = Awaited<ReturnType<typeof fetchNutritionDay>>
 
@@ -134,6 +134,22 @@ export function useConsumePlannedMeals(dateKey: string) {
     mutationFn: async (mealType?: Parameters<typeof consumePlannedMeals>[2]) =>
       consumePlannedMeals(await requireAccessToken(), dateKey, mealType),
     onSuccess: () => revalidate(dateKey),
+  })
+}
+
+/** Day type, steps and cardio. Changing the type also changes what the day is held to. */
+export function useSaveDayTracking(dateKey: string) {
+  const { patchDay, revalidate, userId } = useMealDayWriteback()
+
+  return useMutation({
+    mutationFn: async (input: Parameters<typeof saveDayTracking>[2]) =>
+      saveDayTracking(await requireAccessToken(), dateKey, input),
+    onMutate: () => ({ dateKey, userId }),
+    onSuccess: ({ dayType, targets, tracking }, _input, context) => {
+      if (!context) return
+      patchDay(context.dateKey, context.userId, (day) => ({ ...day, dayType, targets: { ...day.targets, ...targets }, tracking }))
+      revalidate(context.dateKey)
+    },
   })
 }
 

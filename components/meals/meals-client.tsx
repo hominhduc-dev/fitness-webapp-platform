@@ -26,6 +26,7 @@ import { useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 
 import { MealPlanGenerator } from "@/components/ai/meal-plan-generator"
+import { DayTrackingCard } from "@/components/meals/day-tracking-card"
 import { MealsLoadingState } from "@/components/meals/meals-loading-state"
 import { NutritionDetails } from "@/components/meals/nutrition-details"
 import { NutritionInsightButton } from "@/components/meals/nutrition-insight"
@@ -1057,7 +1058,7 @@ export function MealsClient({
   initialData?: MealsClientInitialData
   onCloseFoodDatabase?: () => void
 } = {}) {
-  const { session } = useAuth()
+  const { profile, session } = useAuth()
   const { locale, messages } = useLocale()
   const searchParams = useSearchParams()
   const hasHydrated = useHasHydrated()
@@ -1424,6 +1425,17 @@ export function MealsClient({
         </div>
       </section>
 
+
+      {profile?.coachId && nutritionDay.tracking ? (
+        <DayTrackingCard
+          key={selectedDateKey}
+          className="mb-5 md:mb-6"
+          dateKey={selectedDateKey}
+          dayType={nutritionDay.dayType ?? null}
+          isFuture={selectedDateKey > todayKey}
+          tracking={nutritionDay.tracking}
+        />
+      ) : null}
 
       <div className="mb-5 grid grid-cols-2 gap-2 md:mb-6 md:flex md:justify-end" data-tour="trainee-nutrition-actions">
         <Button variant="outline" className="gap-1.5" type="button" onClick={() => setShowAIMealPlan(true)}>
