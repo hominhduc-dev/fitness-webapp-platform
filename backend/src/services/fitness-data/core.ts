@@ -4893,6 +4893,11 @@ async function createWorkoutLogForTrainee(
     const prescribedRirBySetNumber = new Map(
       (prescribed?.sets ?? []).flatMap((set) => (typeof set.rir === "number" ? [[set.setNumber, set.rir] as const] : [])),
     )
+    // And the load: `weight` is what was lifted. Null is a prescribed set with no
+    // load, so a set without this key is one the trainee added.
+    const prescribedWeightBySetNumber = new Map(
+      (prescribed?.sets ?? []).map((set) => [set.setNumber, set.weight ?? null] as const),
+    )
     // The session opens with the coach's note in the same field, so only a
     // changed note is the trainee's — kept apart so it can be read back later.
     const note = typeof entry.notes === "string" ? entry.notes.trim() : ""
@@ -4908,6 +4913,7 @@ async function createWorkoutLogForTrainee(
         ...set,
         intensityTag: prescribedTagBySetNumber.get(set.setNumber),
         targetRir: prescribedRirBySetNumber.get(set.setNumber),
+        targetWeight: prescribedWeightBySetNumber.get(set.setNumber),
       })),
       traineeNote,
     }
@@ -8593,13 +8599,16 @@ async function exportCoachWorkoutLogsToGoogleSheetsForTrainee(
     let exportedLogCount = 0
     let rowCount = 0
     let skippedExerciseCount = 0
+    let summaryFailed = false
 
     for (const group of groups.values()) {
-      const result = await exportGoogleProgramLogs(profile, traineeId, group.logIds)
+      // A whole program also gets its report; a week or a date range is not one.
+      const result = await exportGoogleProgramLogs(profile, traineeId, group.logIds, { summaryProgramId: options?.programId })
       files.push({ name: group.name, url: result.spreadsheetUrl })
       exportedLogCount += result.logCount
       rowCount += result.rowCount
       skippedExerciseCount += result.skippedExerciseCount
+      if ("summaryFailed" in result && result.summaryFailed) summaryFailed = true
     }
 
     return {
@@ -8610,6 +8619,7 @@ async function exportCoachWorkoutLogsToGoogleSheetsForTrainee(
       skippedExerciseCount,
       skippedLogCount: logs.length - exportedLogCount,
       spreadsheetUrl: files[0].url,
+      ...(summaryFailed ? { summaryFailed } : {}),
     }
   }
 

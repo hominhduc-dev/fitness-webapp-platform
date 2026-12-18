@@ -4,8 +4,10 @@ import { useRef, useState } from "react"
 import { useMutation } from "@tanstack/react-query"
 import { useCoachLogs, useCoachLogComment } from "@/lib/queries/coach-logs"
 import { useExportQueries, useCoachSheetsExport } from "@/lib/queries/exports"
-import { ChevronDown, ChevronLeft, ChevronRight, Clock3, Download, ExternalLink, FileSpreadsheet, Loader2, MessageSquare, Pencil, Save, Trash2 } from "lucide-react"
+import { ChevronDown, ChevronLeft, ChevronRight, Clock3, Download, FileSpreadsheet, Loader2, MessageSquare, Pencil, Save, Trash2 } from "lucide-react"
 
+import { ProgramReportPanel } from "@/components/coach/program-report-panel"
+import { SheetsExportNotice } from "@/components/coach/sheets-export-notice"
 import { formatDateInputValue, startOfLocalWeek } from "@/components/coach/trainee-workout-log-dates"
 import type { CoachWorkoutLogsWorkbookPreview } from "@/components/coach/trainee-workout-logs-excel"
 import { useAuth } from "@/components/providers/auth-provider"
@@ -19,6 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { GlassSegmented } from "@/components/ui/glass-segmented"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
@@ -32,6 +35,9 @@ type TraineeWorkoutLogsPanelProps = {
   traineeId: string
   traineeName?: string
 }
+
+const LOG_VIEWS = ["week", "program"] as const
+type LogView = (typeof LOG_VIEWS)[number]
 
 type WorkoutDaySection = {
   completedSets: number
@@ -80,20 +86,6 @@ function isLogInSelectedWeek(log: WorkoutLog, weekStart: string) {
   end.setDate(end.getDate() + 7)
 
   return log.startedAt >= start && log.startedAt < end
-}
-
-function buildSheetsExportLinks(
-  result: SheetsExportResult | null,
-  copy: { openFile: (name: string) => string; openGoogleSheet: string },
-) {
-  if (!result) return []
-  if (result.files?.length) {
-    return result.files.map((file) => ({
-      label: `${copy.openFile(file.name)}${file.weeks?.length ? ` · ${file.weeks.map((week) => `W${week}`).join(", ")}` : ""}`,
-      url: file.url,
-    }))
-  }
-  return result.spreadsheetUrl ? [{ label: copy.openGoogleSheet, url: result.spreadsheetUrl }] : []
 }
 
 function getWeekEndDateInput(weekStart: string) {
@@ -331,6 +323,7 @@ export function TraineeWorkoutLogsPanel({
   // null = auto-expand the latest day with logs in this week; array = explicit user toggle.
   const [manualExpandedDayKeys, setManualExpandedDayKeys] = useState<string[] | null>(null)
   const [openFeedbackLogIds, setOpenFeedbackLogIds] = useState<Record<string, boolean>>({})
+  const [view, setView] = useState<LogView>("week")
   const [weekStart, setWeekStart] = useState(defaultWeekStart)
   const logsQuery = useCoachLogs(traineeId, weekStart)
   // recentLogs is only a partial server seed, with no pagination cursor.
@@ -343,7 +336,6 @@ export function TraineeWorkoutLogsPanel({
   const [isPreviewOpen, setIsPreviewOpen] = useState(false)
   const [previewWorkbook, setPreviewWorkbook] = useState<CoachWorkoutLogsWorkbookPreview | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
   const [sheetsResult, setSheetsResult] = useState<SheetsExportResult | null>(null)
   const [draftByLogId, setDraftByLogId] = useState<Record<string, string>>({})
   const savingLogId = commentMutation.isPending && commentMutation.variables.action !== "delete" ? commentMutation.variables.logId : null
@@ -363,7 +355,6 @@ export function TraineeWorkoutLogsPanel({
     setWeekStart(nextWeekStart)
     setManualExpandedDayKeys(null)
     setError(null)
-    setNotice(null)
     setSheetsResult(null)
   }
 
@@ -407,7 +398,7 @@ export function TraineeWorkoutLogsPanel({
         weekStart,
       })
     },
-    onMutate: () => { setError(null); setNotice(null); setSheetsResult(null) },
+    onMutate: () => { setError(null); setSheetsResult(null) },
     onError: (error) => setError(error.message),
   })
   const isExporting = excelExport.isPending
@@ -415,13 +406,9 @@ export function TraineeWorkoutLogsPanel({
   const isExportingToSheets = sheetsExport.isPending
   const handleExportGoogleSheets = () => {
     setError(null)
-    setNotice(null)
     setSheetsResult(null)
     sheetsExport.mutate({ traineeId, options: { label: `${traineeName ?? "Trainee"} week ${weekStart}`, weekStart } }, {
-      onSuccess: (result) => {
-        setNotice(wl.exportedSheetsNotice(result.logCount, result.rowCount))
-        setSheetsResult(result)
-      },
+      onSuccess: setSheetsResult,
       onError: (error) => setError(error.message),
     })
   }
@@ -896,37 +883,58 @@ export function TraineeWorkoutLogsPanel({
     </div>
     )
   }
-  const sheetsLinks = buildSheetsExportLinks(sheetsResult, wl)
+  const viewSwitch = (
+    <GlassSegmented
+      role="group"
+      aria-label={messages.programReport.viewLabel}
+      activeIndex={LOG_VIEWS.indexOf(view)}
+      columns={{ count: LOG_VIEWS.length, gapPx: 4 }}
+      lensClassName="rounded-md"
+      onSlide={(index) => setView(LOG_VIEWS[index])}
+      className="grid w-full grid-cols-2 gap-1 rounded-lg border border-border p-1 sm:w-72"
+    >
+      {(shownIndex) => LOG_VIEWS.map((option, index) => (
+        <button
+          key={option}
+          type="button"
+          data-segment
+          aria-pressed={view === option}
+          onClick={() => setView(option)}
+          className={`min-h-8 rounded-md px-3 text-sm font-medium transition-colors pointer-coarse:min-h-11 ${
+            index === shownIndex ? "text-primary" : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {option === "week" ? messages.programReport.viewWeek : messages.programReport.viewProgram}
+        </button>
+      ))}
+    </GlassSegmented>
+  )
+
+  if (view === "program") {
+    return (
+      <div className="space-y-4">
+        {viewSwitch}
+        <ProgramReportPanel
+          onOpenWeek={(week) => {
+            changeWeek(week)
+            setView("week")
+          }}
+          traineeId={traineeId}
+          traineeName={traineeName}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-4">
+      {viewSwitch}
       {error || logsQuery.error ? (
         <div className="rounded-xl border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text">
           {error ?? logsQuery.error?.message}
         </div>
       ) : null}
-      {notice ? (
-        <div className="rounded-xl border border-primary/20 bg-primary-soft px-4 py-3 text-sm text-primary">
-          <p>{notice}</p>
-          {sheetsLinks.length > 0 ? (
-            <ul className="mt-2 flex flex-col gap-1">
-              {sheetsLinks.map((link) => (
-                <li key={`${link.label}-${link.url}`}>
-                  <a
-                    href={link.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-medium underline underline-offset-2"
-                  >
-                    {link.label}
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
+      {sheetsResult ? <SheetsExportNotice result={sheetsResult} /> : null}
 
       {/* One toolbar across the panel: the week, its totals and the exports sit
           above the days instead of in a side column, which stacked on top of

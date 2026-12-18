@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query"
 import { useAuth } from "@/components/providers/auth-provider"
 import { exportCoachWorkoutLogsToGoogleSheets, exportWorkoutLogsToGoogleSheets, fetchCoachProgram, fetchCoachWorkoutLogs, fetchTraineeProgram, fetchWeightEntries, fetchWorkoutLogsForExport } from "@/lib/fitness/api"
+import { coachProgramReportOptions } from "./coach"
 import { coachBodyMetricsOptions, coachLogKey, type CoachLogFilters } from "./coach-logs"
 import { queryKeys } from "./keys"
 import { userQueryKey } from "./scoped"
@@ -44,6 +45,10 @@ export function useExportQueries() {
       return read(options.queryKey, options.queryFn)
     },
     coachProgram: (id: string) => read(queryKeys.coach.program(id), async () => fetchCoachProgram(await requireAccessToken(), id), 300_000),
+    coachProgramReport: (traineeId: string, programId: string) => {
+      const options = coachProgramReportOptions(traineeId, programId)
+      return read(options.queryKey, options.queryFn)
+    },
     traineeProgram: (id: string) => read(queryKeys.workouts.traineeProgram(id), async () => fetchTraineeProgram(await requireAccessToken(), id), 300_000),
     workoutLogs: (filters: Parameters<typeof fetchWorkoutLogsForExport>[1]) => read(["progress", "export-logs", { ...filters }], async () => fetchWorkoutLogsForExport(await requireAccessToken(), filters)),
     bodyMetrics: (filters: Parameters<typeof fetchWeightEntries>[1]) => read(queryKeys.progress.weightEntries(filters), async () => fetchWeightEntries(await requireAccessToken(), filters)),

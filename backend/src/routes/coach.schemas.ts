@@ -23,6 +23,11 @@ export const coachNoteBodySchema = z.object({
   body: z.string().trim().min(1, "Ghi chú không được để trống.").max(2000, "Ghi chú tối đa 2000 ký tự."),
 })
 
+/** One program's report for one trainee, both named in the URL. */
+export const coachProgramReportParamsSchema = coachNoteTraineeParamsSchema.extend({
+  programId: z.uuid("programId không hợp lệ."),
+})
+
 /** A coach's own exercise named in the URL. */
 export const coachExerciseParamsSchema = z.object({
   exerciseId: z.uuid("exerciseId không hợp lệ."),

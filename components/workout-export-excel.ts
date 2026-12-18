@@ -2,6 +2,7 @@
  * Shared workout log Excel export — used by both trainee and coach.
  *
  * Output workbook:
+ *   Sheet "Program Summary"  — a coach's program export only
  *   Sheet 1+ weekly report(s) — template-based
  *   Sheet "Weight Tracking"  — body weight entries in the export range
  *   Sheet "Sessions"         — one row per real session (summary)
@@ -9,7 +10,11 @@
  */
 import type { Workbook, Worksheet } from "exceljs"
 
+import { addProgramSummarySheet } from "@/components/program-report-excel"
 import { addWeightTrackingSheet } from "@/components/weight-tracking-export-excel"
+import type { ProgramReport } from "@/lib/fitness/api"
+import { formatDateToISO } from "@/lib/fitness/date-range"
+import { resolveEffectiveWeekIndex } from "@/lib/fitness/program-week"
 import type { BodyMetricEntry } from "@/lib/fitness/types"
 import type { Workout, WorkoutLog } from "@/lib/types"
 
@@ -40,6 +45,8 @@ export type WorkoutExportOptions = {
   plannedSessions?: PlannedSession[]
   /** Body weight entries in the same export window; rendered in "Weight Tracking". */
   bodyMetrics?: BodyMetricEntry[]
+  /** When set, the workbook opens on a "Program Summary" sheet. */
+  programReport?: ProgramReport
   /**
    * When set (YYYY-MM-DD = the trainee's program start date), the export splits
    * logs into one "Week N" sheet per week (Monday-aligned). Weeks with neither a
@@ -232,28 +239,43 @@ function mondayOffset(scheduledDay: number) {
   return (((scheduledDay % 7) + 6) % 7 + 7) % 7
 }
 
+function authoredWeekIndex(workout: Workout) {
+  return typeof workout.weekIndex === "number" && Number.isFinite(workout.weekIndex)
+    ? Math.max(0, Math.round(workout.weekIndex))
+    : 0
+}
+
 /**
  * Build planned sessions (with absolute calendar dates) from a program's
- * workouts, anchored to the Monday of the program's start week. Week N of the
- * program lands on baseMonday + (weekIndex)*7 + dayOffset(scheduledDay).
+ * workouts, anchored to the Monday of the program's start week. Every week of
+ * the program gets its sessions: one the coach did not author repeats the last
+ * authored week before it, which is what the trainee is shown. A workout pinned
+ * to a calendar date keeps that date and is not repeated.
  */
-export function buildPlannedSessions(workouts: Workout[], programStartISO: string): PlannedSession[] {
+export function buildPlannedSessions(workouts: Workout[], programStartISO: string, programWeeks: number): PlannedSession[] {
   const start = parseLocalDateNoon(programStartISO)
   if (!start) return []
   const baseMonday = startOfMondayWeek(start)
+  const trainable = workouts.filter((workout) => workout.exercises.length > 0)
+  const recurring = trainable.filter((workout) => !workout.scheduledDate)
+  const authoredWeeks = recurring.map(authoredWeekIndex)
+  const planned: PlannedSession[] = trainable.flatMap((workout) =>
+    workout.scheduledDate
+      ? [{ date: formatDateToISO(new Date(workout.scheduledDate)), programId: workout.programId, workout }]
+      : [],
+  )
 
-  return workouts
-    .filter((workout) => workout.exercises.length > 0)
-    .map((workout) => {
-      const weekIndex =
-        typeof workout.weekIndex === "number" && Number.isFinite(workout.weekIndex)
-          ? Math.max(0, Math.round(workout.weekIndex))
-          : 0
-      const offset = mondayOffset(workout.scheduledDay ?? 1)
+  for (let weekIndex = 0; weekIndex < programWeeks; weekIndex++) {
+    const sourceWeek = resolveEffectiveWeekIndex(authoredWeeks, weekIndex)
+    for (const workout of recurring) {
+      if (authoredWeekIndex(workout) !== sourceWeek) continue
       const date = new Date(baseMonday)
-      date.setDate(date.getDate() + weekIndex * 7 + offset)
-      return { date: toLocalISODate(date), programId: workout.programId, workout }
-    })
+      date.setDate(date.getDate() + weekIndex * 7 + mondayOffset(workout.scheduledDay ?? 1))
+      planned.push({ date: toLocalISODate(date), programId: workout.programId, workout })
+    }
+  }
+
+  return planned
 }
 
 /** Build an empty log for a planned-but-unlogged day: targets kept, actuals blank. */
@@ -408,6 +430,10 @@ export async function buildWorkoutLogsFile(logs: WorkoutLog[], options: WorkoutE
   const workbook: Workbook = new ExcelJS.Workbook()
   workbook.creator = "YeahBuddy"
   workbook.created = new Date()
+
+  if (options.programReport) {
+    addProgramSummarySheet(workbook, options.programReport, { subjectName: options.subjectName })
+  }
 
   // Sheet 1+: Weekly Report (template-based)
   const { addWeeklyReportSheet } = await import("@/components/coach/trainee-workout-logs-excel")

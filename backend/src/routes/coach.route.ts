@@ -78,6 +78,7 @@ import {
   coachNoteBodySchema,
   coachNoteParamsSchema,
   coachNoteTraineeParamsSchema,
+  coachProgramReportParamsSchema,
   coachRequestAnswerSchema,
   coachRequestParamsSchema,
   coachTraineeInsightBodySchema,
@@ -90,6 +91,7 @@ import { createCoachTraineeInsight, getCoachTraineeInsight } from "../services/c
 import { importCoachProgramFromImages } from "../services/program-image-import.service"
 import { getCoachTraineeAlertDetail } from "../services/notifications/coach-alert-detail.service"
 import { getCoachTraineeProgressOverview } from "../services/coach-trainee-progress.service"
+import { getCoachProgramReport, listCoachProgramReports } from "../services/program-report.service"
 import { createCoachNote, deleteCoachNote, updateCoachNote } from "../services/fitness-data/coach-notes"
 
 const coachRouter = Router()
@@ -444,6 +446,23 @@ coachRouter.get(
   validated({ params: coachNoteTraineeParamsSchema }, async (req, res) => {
     const { profile } = await requireCurrentProfile(getAccessToken(req))
     sendData(res, await getCoachTraineeProgressOverview(profile, req.params.traineeId))
+  }),
+)
+
+// The programs a trainee has a report for, then one program's report week by week.
+coachRouter.get(
+  "/trainees/:traineeId/program-reports",
+  validated({ params: coachNoteTraineeParamsSchema }, async (req, res) => {
+    const { profile } = await requireCurrentProfile(getAccessToken(req))
+    sendData(res, { programs: await listCoachProgramReports(profile, req.params.traineeId) })
+  }),
+)
+
+coachRouter.get(
+  "/trainees/:traineeId/program-reports/:programId",
+  validated({ params: coachProgramReportParamsSchema }, async (req, res) => {
+    const { profile } = await requireCurrentProfile(getAccessToken(req))
+    sendData(res, { report: await getCoachProgramReport(profile, req.params.traineeId, req.params.programId) })
   }),
 )
 

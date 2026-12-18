@@ -74,6 +74,7 @@ const workout = () => ({
 })
 
 const assignment = (overrides: Record<string, unknown> = {}) => ({
+  assignedAt: new Date("2026-09-21T02:00:00Z"),
   id: "a1",
   program: { duration: 4, id: "p1", name: "Push Pull Legs", workouts: [workout()] },
   traineeGoogleSpreadsheetId: null,
@@ -248,6 +249,18 @@ describe("exportTraineeLogsToGoogleDrive", () => {
     const result = await exportTraineeLogsToGoogleDrive(trainee, range)
 
     expect(result).toMatchObject({ logCount: 1, skippedLogCount: 0 })
+  })
+
+  it("puts a repeated week's sessions on the calendar week they were planned for", async () => {
+    mocks.logs.mockResolvedValue([
+      log(),
+      log({ id: "log-2", plannedDate: new Date("2026-09-28"), startedAt: new Date("2026-09-29T08:00:00Z") }),
+    ])
+
+    const result = await exportTraineeLogsToGoogleDrive(trainee, { ...range, to: new Date("2026-10-05") })
+
+    expect([...(mocks.write.mock.calls[0][3] as Map<number, unknown>).keys()]).toEqual([0, 1])
+    expect(result.files[0].weeks).toEqual([1, 2])
   })
 
   it("refuses when no log in the range has a week or day to land on", async () => {

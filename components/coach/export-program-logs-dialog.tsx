@@ -87,6 +87,11 @@ export function ExportProgramLogsDialog({
     } })
   }
 
+  const loadProgramReport = async (context: ExportContext) => {
+    if (!context.subjectId) throw new Error("No trainee selected.")
+    return queries.coachProgramReport(context.subjectId, programId)
+  }
+
   // Planned schedule from the program, anchored to the selected trainee's start.
   const resolvePlannedSessions = async (selection: ExportSelection): Promise<PlannedSession[]> => {
     const trainee = assignedTrainees.find((candidate) => candidate.id === selection.subjectId)
@@ -95,7 +100,7 @@ export function ExportProgramLogsDialog({
     const program = await queries.coachProgram(programId)
 
     const start = formatDateToISO(getProgramStartDate(trainee.assignedAt, programDuration, programStartDate))
-    return buildPlannedSessions(program.workouts, start)
+    return buildPlannedSessions(program.workouts, start, programDuration)
   }
 
   return (
@@ -107,6 +112,7 @@ export function ExportProgramLogsDialog({
       exportToSheets={exportToSheets}
       loadBodyMetrics={loadBodyMetrics}
       loadLogs={loadLogs}
+      loadProgramReport={loadProgramReport}
       resolvePlannedSessions={resolvePlannedSessions}
       resolveProgramRange={resolveProgramRange}
       subjectPlaceholder={messages.workoutPage.exportSelectTraineePlaceholder}

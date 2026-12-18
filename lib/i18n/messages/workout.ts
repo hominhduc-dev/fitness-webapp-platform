@@ -101,6 +101,7 @@ export const workoutMessages = {
       exportSheetsDone: (logCount: number, rowCount: number) =>
         `Exported ${logCount} workout logs (${rowCount} exercise rows) to Google Sheets.`,
       exportSheetsSkipped: (count: number) => `${count} logs were skipped (unfinished, outside a program, pinned to a date, or trained before the program started).`,
+      exportSheetsSummaryFailed: "The results were written, but the Program Summary tab could not be updated. Export again to retry.",
       exportSheetsSkippedExercises: (count: number) =>
         `${count} exercises were left out because the program no longer has a matching row.`,
       exportSheetsOpen: (name: string) => `Open ${name}`,
@@ -424,6 +425,7 @@ export const workoutMessages = {
       exportSheetsDone: (logCount: number, rowCount: number) =>
         `Đã export ${logCount} buổi tập (${rowCount} dòng bài tập) sang Google Sheets.`,
       exportSheetsSkipped: (count: number) => `Bỏ qua ${count} buổi (chưa hoàn thành, không thuộc chương trình, gắn ngày cố định hoặc tập trước khi chương trình bắt đầu).`,
+      exportSheetsSummaryFailed: "Kết quả đã được ghi, nhưng chưa cập nhật được tab Program Summary. Hãy export lại để thử lần nữa.",
       exportSheetsSkippedExercises: (count: number) =>
         `Bỏ qua ${count} bài vì chương trình hiện không còn dòng tương ứng.`,
       exportSheetsOpen: (name: string) => `Mở ${name}`,
