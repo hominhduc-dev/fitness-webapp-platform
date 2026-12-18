@@ -16,10 +16,11 @@ import { isNutrientCode, scaleNutrients, type NutrientAmounts } from "../lib/nut
 import { prisma } from "../lib/prisma"
 import { toZonedDateKey } from "../lib/time-zone"
 import { AuthServiceError, type SerializedProfile } from "./auth.service"
+import { getDayTracking, keepDayType } from "./daily-tracking.service"
 import { MEAL_WITH_FOOD_INCLUDE, serializeMealRecord, type MealWithFoodRecord } from "./meal-log.service"
 import { buildDayMicronutrients } from "./nutrition-intake.service"
+import { getNutritionTargetsForDay, getNutritionTargetsForRange, type NutritionTargetOwner } from "./nutrition-targets.service"
 
-const DEFAULT_CALORIE_TARGET = 2500
 
 const MEAL_LABELS: Record<MealType, string> = {
   breakfast: "Bữa sáng",
@@ -238,17 +239,7 @@ function serializeMealSection(meal: MealWithFoodRecord) {
 }
 
 /** Nutrition reads only need identity and goals, so a coach can load a trainee's day too. */
-type NutritionOwner = Pick<SerializedProfile, "id" | "dailyCalorieGoal" | "dailyCarbsGoal" | "dailyFatGoal" | "dailyProteinGoal"> &
-  Partial<Pick<SerializedProfile, "sex" | "birthDate">>
-
-function buildTargets(profile: NutritionOwner) {
-  return {
-    calories: profile.dailyCalorieGoal ?? DEFAULT_CALORIE_TARGET,
-    carbs: profile.dailyCarbsGoal ?? 280,
-    fat: profile.dailyFatGoal ?? 70,
-    protein: profile.dailyProteinGoal ?? 140,
-  }
-}
+type NutritionOwner = NutritionTargetOwner & Partial<Pick<SerializedProfile, "sex" | "birthDate">>
 
 async function listRecentFoodsForUser(profile: Pick<NutritionOwner, "id">) {
   const db = ensurePrisma()
@@ -317,7 +308,7 @@ async function listLastPortionsForUser(profile: Pick<NutritionOwner, "id">) {
 async function listNutritionDayForUser(profile: NutritionOwner, rawDate?: unknown) {
   const db = ensurePrisma()
   const loggedDate = parseDateKey(rawDate)
-  const [meals, recentFoods, lastPortions] = await Promise.all([
+  const [meals, recentFoods, lastPortions, dayTargets, tracking] = await Promise.all([
     db.meal.findMany({
       include: MEAL_WITH_FOOD_INCLUDE,
       orderBy: {
@@ -330,6 +321,8 @@ async function listNutritionDayForUser(profile: NutritionOwner, rawDate?: unknow
     }),
     listRecentFoodsForUser(profile),
     listLastPortionsForUser(profile),
+    getNutritionTargetsForDay(profile, formatDateKey(loggedDate)),
+    getDayTracking(profile.id, formatDateKey(loggedDate)),
   ])
   const consumedMeals = meals.filter((meal) => meal.status === MealStatus.consumed)
   const plannedMeals = meals.filter((meal) => meal.status === MealStatus.planned)
@@ -342,18 +335,23 @@ async function listNutritionDayForUser(profile: NutritionOwner, rawDate?: unknow
   const { fiber, micronutrients, nutrientCoverage } = await buildDayMicronutrients(
     db,
     profile,
+    dayTargets.calories,
     consumedMeals.flatMap((meal) => meal.items),
   )
 
+  const { dayType, source: targetSource, ...targets } = dayTargets
+
   return {
     date: formatDateKey(loggedDate),
+    dayType,
     lastPortions,
     meals: sections,
     micronutrients,
     nutrientCoverage,
     plannedMeals: plannedMeals.map((meal) => serializeMealSection(meal as MealWithFoodRecord)),
     recentFoods,
-    targets: { ...buildTargets(profile), fiber: fiber.target },
+    targets: { ...targets, fiber: fiber.target },
+    targetSource,
     totals: {
       calories: roundNutrition(totals.calories, 0),
       carbs: roundNutrition(totals.carbs),
@@ -364,6 +362,7 @@ async function listNutritionDayForUser(profile: NutritionOwner, rawDate?: unknow
       sodium: roundNutrition(totals.sodium, 0),
       sugar: roundNutrition(totals.sugar),
     },
+    tracking,
   }
 }
 
@@ -371,25 +370,30 @@ async function listNutritionDayForUser(profile: NutritionOwner, rawDate?: unknow
  * Calories eaten on each day of the Monday–Sunday week containing `rawDate`,
  * for the week strip above the day view. One grouped query, not seven day loads.
  */
-async function listNutritionWeekForUser(profile: Pick<NutritionOwner, "id" | "dailyCalorieGoal">, rawDate?: unknown) {
+async function listNutritionWeekForUser(profile: NutritionOwner, rawDate?: unknown) {
   const db = ensurePrisma()
   const date = parseDateKey(rawDate)
   const mondayOffset = (date.getUTCDay() + 6) % 7
   const start = new Date(date.getTime() - mondayOffset * 86_400_000)
   const end = new Date(start.getTime() + 6 * 86_400_000)
-  const totals = await db.meal.groupBy({
-    _sum: { calories: true },
-    by: ["loggedDate"],
-    where: { loggedDate: { gte: start, lte: end }, status: MealStatus.consumed, userId: profile.id },
-  })
+  const [totals, targets] = await Promise.all([
+    db.meal.groupBy({
+      _sum: { calories: true },
+      by: ["loggedDate"],
+      where: { loggedDate: { gte: start, lte: end }, status: MealStatus.consumed, userId: profile.id },
+    }),
+    getNutritionTargetsForRange(profile, formatDateKey(start), formatDateKey(end)),
+  ])
   const byDate = new Map(totals.map((row) => [formatDateKey(row.loggedDate), row._sum.calories ?? 0]))
 
   return {
     days: Array.from({ length: 7 }, (_, index) => {
       const key = formatDateKey(new Date(start.getTime() + index * 86_400_000))
-      return { calories: roundNutrition(byDate.get(key) ?? 0, 0), date: key }
+      const { calories: targetCalories, dayType, source: targetSource } = targets.get(key)!
+      return { calories: roundNutrition(byDate.get(key) ?? 0, 0), date: key, dayType, targetCalories, targetSource }
     }),
-    targetCalories: profile.dailyCalorieGoal ?? DEFAULT_CALORIE_TARGET,
+    // One number for the whole week, for app versions that predate the target on each day.
+    targetCalories: (targets.get(toZonedDateKey(new Date())) ?? targets.get(formatDateKey(date))!).calories,
   }
 }
 
@@ -717,6 +721,9 @@ async function addMealItemForUser(profile: SerializedProfile, input: Record<stri
     weightGrams: calculated.weightGrams,
   }
 
+  // Before the food is written, so a failure here leaves nothing half saved.
+  if (status === MealStatus.consumed) await keepDayType(db, profile, formatDateKey(loggedDate))
+
   // Create the meal (if missing) and attach the new item in a single round-trip
   // via a nested write, then recompute totals from the returned items — avoiding
   // a separate item insert and a separate findMany.
@@ -794,6 +801,8 @@ async function consumePlannedMealsForUser(profile: SerializedProfile, rawDate?: 
     if (plannedMeals.length === 0) {
       throw new AuthServiceError("Không có thực đơn dự kiến để xác nhận.", 404)
     }
+
+    await keepDayType(tx, profile, formatDateKey(loggedDate))
 
     for (const planned of plannedMeals) {
       const consumed = await tx.meal.upsert({

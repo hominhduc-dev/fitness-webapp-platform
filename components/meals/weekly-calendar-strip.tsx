@@ -71,15 +71,16 @@ export function WeeklyCalendarStrip({ onSelect, selectedDate }: { onSelect: (dat
   const weekdayLocale = locale === "vi" ? "vi-VN" : "en-US"
   const weekStart = startOfWeek(selectedDate, { weekStartsOn: 1 })
   const weekQuery = useNutritionWeek(toDateKey(weekStart))
-  const caloriesByDate = new Map(weekQuery.data?.days.map((day) => [day.date, day.calories]) ?? [])
-  const target = weekQuery.data?.targetCalories ?? 0
+  const byDate = new Map(weekQuery.data?.days.map((day) => [day.date, day]) ?? [])
   const today = startOfDay(new Date())
 
   return (
     <div className={WEEK_STRIP_GRID_CLASS} role="group" aria-label={format(weekStart, "'Week of' dd/MM", { locale: dateLocale })}>
       {Array.from({ length: 7 }, (_, index) => {
         const day = addDays(weekStart, index)
-        const calories = caloriesByDate.get(toDateKey(day)) ?? 0
+        const logged = byDate.get(toDateKey(day))
+        const calories = logged?.calories ?? 0
+        const target = logged?.targetCalories ?? weekQuery.data?.targetCalories ?? 0
         const share = target > 0 ? calories / target : 0
         const selected = isSameDay(day, selectedDate)
         const isToday = isSameDay(day, today)

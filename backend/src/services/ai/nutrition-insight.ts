@@ -45,7 +45,8 @@ type Finding = {
 type InsightInput = {
   today: DayIntake | null
   week: { average: { calories: number; protein: number; nutrients: NutrientAmounts }; loggedDays: number; days: DayIntake[] }
-  goals: { calories: number; protein: number }
+  /** The day's own target, and the average target of the logged days the week is judged on. */
+  goals: { today: { protein: number }; week: { calories: number; protein: number } }
   targets: NutrientTargets
   names: Partial<Record<NutrientCode, { name: string; unit: string }>>
 }
@@ -77,20 +78,20 @@ function buildInsightFindings(input: InsightInput) {
   }
 
   if (input.today) {
-    push({ amount: input.today.protein, code: "protein", name: "Protein", scope: "today", target: input.goals.protein, unit: "g" }, "reach")
+    push({ amount: input.today.protein, code: "protein", name: "Protein", scope: "today", target: input.goals.today.protein, unit: "g" }, "reach")
   }
   if (hasTrend) {
-    push({ amount: input.week.average.protein, code: "protein", name: "Protein", scope: "week", target: input.goals.protein, unit: "g" }, "reach")
+    push({ amount: input.week.average.protein, code: "protein", name: "Protein", scope: "week", target: input.goals.week.protein, unit: "g" }, "reach")
     const calories = input.week.average.calories
     // Calories are a band, not a floor: flag only a clear miss either way.
-    if (input.goals.calories > 0 && Math.abs(calories - input.goals.calories) / input.goals.calories > 0.15) {
+    if (input.goals.week.calories > 0 && Math.abs(calories - input.goals.week.calories) / input.goals.week.calories > 0.15) {
       findings.push({
         amount: Math.round(calories),
         code: "calories",
         name: "Calories",
         scope: "week",
-        status: calories > input.goals.calories ? "high" : "low",
-        target: input.goals.calories,
+        status: calories > input.goals.week.calories ? "high" : "low",
+        target: input.goals.week.calories,
         unit: "kcal",
       })
     }

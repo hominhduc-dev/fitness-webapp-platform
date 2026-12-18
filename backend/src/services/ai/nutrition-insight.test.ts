@@ -18,7 +18,7 @@ function day(date: string, overrides: Partial<DayIntake> = {}): DayIntake {
 function input(overrides: Partial<InsightInput> = {}): InsightInput {
   const days = [day("2026-09-21"), day("2026-09-22"), day("2026-09-23")]
   return {
-    goals: { calories: 2500, protein: 150 },
+    goals: { today: { protein: 150 }, week: { calories: 2500, protein: 150 } },
     names: { fiber: { name: "Chất xơ", unit: "g" }, potassium: { name: "Kali", unit: "mg" }, sodium: { name: "Natri", unit: "mg" } },
     targets: { fiber: { amount: 30, kind: "reach" }, potassium: { amount: 3400, kind: "reach" }, sodium: { amount: 2300, kind: "limit" } },
     today: days[2],

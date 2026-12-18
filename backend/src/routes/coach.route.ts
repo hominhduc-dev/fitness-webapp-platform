@@ -87,11 +87,26 @@ import {
   coachTraineeAlertQuerySchema,
   coachTraineeInsightQuerySchema,
 } from "./coach.schemas"
+import {
+  coachDayTypeBodySchema,
+  coachTrackingDayParamsSchema,
+  nutritionSettingsBodySchema,
+  nutritionTargetBodySchema,
+  nutritionTargetParamsSchema,
+} from "./nutrition.schemas"
 import { createCoachTraineeInsight, getCoachTraineeInsight } from "../services/coach-trainee-insight.service"
 import { importCoachProgramFromImages } from "../services/program-image-import.service"
 import { getCoachTraineeAlertDetail } from "../services/notifications/coach-alert-detail.service"
 import { getCoachTraineeProgressOverview } from "../services/coach-trainee-progress.service"
 import { getCoachProgramReport, listCoachProgramReports } from "../services/program-report.service"
+import {
+  deleteCoachNutritionTarget,
+  getCoachNutritionSettings,
+  getCoachNutritionTargets,
+  saveCoachNutritionSettings,
+  saveCoachNutritionTarget,
+} from "../services/nutrition-targets.service"
+import { saveCoachDayType } from "../services/daily-tracking.service"
 import { createCoachNote, deleteCoachNote, updateCoachNote } from "../services/fitness-data/coach-notes"
 
 const coachRouter = Router()
@@ -463,6 +478,55 @@ coachRouter.get(
   validated({ params: coachProgramReportParamsSchema }, async (req, res) => {
     const { profile } = await requireCurrentProfile(getAccessToken(req))
     sendData(res, { report: await getCoachProgramReport(profile, req.params.traineeId, req.params.programId) })
+  }),
+)
+
+// Nutrition targets with effective dates. Each change answers with the whole history.
+coachRouter.get(
+  "/trainees/:traineeId/nutrition/targets",
+  validated({ params: coachNoteTraineeParamsSchema }, async (req, res) => {
+    const { profile } = await requireCurrentProfile(getAccessToken(req))
+    sendData(res, await getCoachNutritionTargets(profile, req.params.traineeId))
+  }),
+)
+
+coachRouter.post(
+  "/trainees/:traineeId/nutrition/targets",
+  validated({ body: nutritionTargetBodySchema, params: coachNoteTraineeParamsSchema }, async (req, res) => {
+    const { profile } = await requireCurrentProfile(getAccessToken(req))
+    sendData(res, await saveCoachNutritionTarget(profile, req.params.traineeId, req.body), { status: 201 })
+  }),
+)
+
+coachRouter.delete(
+  "/trainees/:traineeId/nutrition/targets/:targetId",
+  validated({ params: nutritionTargetParamsSchema }, async (req, res) => {
+    const { profile } = await requireCurrentProfile(getAccessToken(req))
+    sendData(res, await deleteCoachNutritionTarget(profile, req.params.traineeId, req.params.targetId))
+  }),
+)
+
+coachRouter.get(
+  "/trainees/:traineeId/nutrition/settings",
+  validated({ params: coachNoteTraineeParamsSchema }, async (req, res) => {
+    const { profile } = await requireCurrentProfile(getAccessToken(req))
+    sendData(res, { settings: await getCoachNutritionSettings(profile, req.params.traineeId) })
+  }),
+)
+
+coachRouter.put(
+  "/trainees/:traineeId/nutrition/settings",
+  validated({ body: nutritionSettingsBodySchema, params: coachNoteTraineeParamsSchema }, async (req, res) => {
+    const { profile } = await requireCurrentProfile(getAccessToken(req))
+    sendData(res, { settings: await saveCoachNutritionSettings(profile, req.params.traineeId, req.body) })
+  }),
+)
+
+coachRouter.put(
+  "/trainees/:traineeId/nutrition/days/:date",
+  validated({ body: coachDayTypeBodySchema, params: coachTrackingDayParamsSchema }, async (req, res) => {
+    const { profile } = await requireCurrentProfile(getAccessToken(req))
+    sendData(res, await saveCoachDayType(profile, req.params.traineeId, req.params.date, req.body.dayType))
   }),
 )
 

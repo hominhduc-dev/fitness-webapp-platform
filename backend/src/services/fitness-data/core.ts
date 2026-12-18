@@ -40,6 +40,7 @@ import {
 import { isN8nLogExportEnabled, sendWebhookPayloadToN8n } from "../n8n-log-export.service"
 import { logger } from "../../lib/logger"
 import { describeGoogleSpreadsheetConflict, exportGoogleProgramLogs } from "../google-program-export.service"
+import { endNutritionTargets, getNutritionTargetsForDay, getNutritionTargetsForRange } from "../nutrition-targets.service"
 import { hasGoogleConnection, isGoogleConfigured } from "../google-connection.service"
 import { exportTraineeLogsToGoogleDrive } from "../google-trainee-export.service"
 import { retryTransaction } from "../../lib/prisma"
@@ -96,7 +97,6 @@ import {
   addUtcDays,
   clientCalendarDay,
   clientDayStart,
-  DAY_IN_MS,
   DAY_LABELS,
   DISPLAY_WEEKDAY_ORDER,
   formatClientDateKey,
@@ -134,6 +134,16 @@ import {
   toFiniteNumber,
   type WorkoutLogSnapshotExercise,
 } from "./shared/workout-snapshot"
+import {
+  getWorkoutCompletionMatchKeys,
+  hasAssignmentStarted,
+  isStandaloneRoutineProgram,
+  layoutWeek,
+  normalizeWeekIndexForVisibility,
+  resolveProgramAnchorDate,
+  selectAssignmentWorkouts,
+  selectVisibleWorkoutsForAssignmentWeek,
+} from "./shared/week-schedule"
 import { inferWorkoutKind } from "../../lib/workout-kind"
 
 // Narrow projections of the User relation so list queries don't drag the full
@@ -446,7 +456,6 @@ type NormalizedPersonalWorkoutInput = {
   scheduledDate?: Date
 }
 
-const DEFAULT_CALORIE_TARGET = 2500
 
 
 const DEFAULT_EXERCISES = [
@@ -2092,45 +2101,6 @@ function getScheduleEntryDurationLabel(
   return undefined
 }
 
-function getScheduleOccurrenceKey(workoutId: string, plannedDateKey: string) {
-  return `${workoutId}:${plannedDateKey}`
-}
-
-function normalizeScheduleMatchText(value: string) {
-  return value.trim().toLowerCase().replace(/\s+/g, " ")
-}
-
-function getWorkoutCompletionMatchKeys(workout: { id: string; name: string; scheduledDay?: number }) {
-  const keys = [`id:${workout.id}`]
-  const normalizedName = normalizeScheduleMatchText(workout.name)
-
-  if (normalizedName) {
-    keys.push(`name:${normalizedName}`)
-
-    if (typeof workout.scheduledDay === "number") {
-      keys.push(`day:${workout.scheduledDay}:name:${normalizedName}`)
-    }
-  }
-
-  return keys
-}
-
-function getRecurringWorkoutPlannedDateKey(workout: { scheduledDate?: string; scheduledDay?: number }, weekStart: Date) {
-  const scheduledDay = !workout.scheduledDate && typeof workout.scheduledDay === "number" ? workout.scheduledDay : null
-
-  if (scheduledDay == null) {
-    return null
-  }
-
-  const displayIndex = DISPLAY_WEEKDAY_ORDER.indexOf(scheduledDay)
-
-  if (displayIndex < 0) {
-    return null
-  }
-
-  return formatUtcDateOnly(addUtcDays(weekStart, displayIndex))
-}
-
 /**
  * The day a program's week 1 begins for one trainee.
  *
@@ -2175,23 +2145,6 @@ async function resolveSessionPhase(
   return policyForTrainingGoal(goal, elapsedWeeks, Math.max(1, Math.round(program.duration)))?.phase ?? null
 }
 
-function resolveProgramAnchorDate(startDate: Date | null | undefined, assignedAt: Date) {
-  return startDate ?? clientCalendarDay(assignedAt)
-}
-
-/**
- * Whether the program has reached `weekStart` yet.
- *
- * `getAssignmentWeekIndex` clamps a negative elapsed count to week 0, which is
- * right for an assignment (nobody is before their own assignment week) but wrong
- * for a coach-set start date in the future: without this the program would serve
- * its first week immediately. The client's `resolveProgramWeekForWeekStart`
- * already reports `before` for the same case, so the two would disagree.
- */
-function hasAssignmentStarted(anchorDate: Date, weekStart: Date) {
-  return weekStart.getTime() >= startOfUtcWeek(anchorDate).getTime()
-}
-
 /**
  * The start date a coach program has not reached yet, or null if it is open.
  *
@@ -2215,32 +2168,6 @@ function resolveProgramLockDate(
   return program.startDate
 }
 
-function getAssignmentWeekIndex(assignedAt: Date, weekStart: Date, duration: number) {
-  const assignmentWeekStart = startOfUtcWeek(assignedAt)
-  const elapsedWeeks = Math.floor((weekStart.getTime() - assignmentWeekStart.getTime()) / (DAY_IN_MS * 7))
-  const lastWeekIndex = Math.max(0, Math.round(duration) - 1)
-
-  return Math.max(0, Math.min(lastWeekIndex, elapsedWeeks))
-}
-
-// A program ends once the trainee is past its final week. After that, recurring
-// program workouts no longer appear (no infinite repeat of the last week) — the
-// coach must extend or assign a new program.
-function isAssignmentProgramFinished(assignedAt: Date, weekStart: Date, duration: number) {
-  const assignmentWeekStart = startOfUtcWeek(assignedAt)
-  const elapsedWeeks = Math.floor((weekStart.getTime() - assignmentWeekStart.getTime()) / (DAY_IN_MS * 7))
-  const lastWeekIndex = Math.max(0, Math.round(duration) - 1)
-
-  return elapsedWeeks > lastWeekIndex
-}
-
-// A workout with no weekIndex belongs to week 1. The AI generator authors only
-// week 0 and expects it to repeat, and older rows predate the column, so NULL
-// must not be read as "belongs to no week".
-function normalizeWeekIndexForVisibility(weekIndex: number | null | undefined) {
-  return typeof weekIndex === "number" && Number.isFinite(weekIndex) ? Math.max(0, Math.round(weekIndex)) : 0
-}
-
 function resolveProgramWorkoutPlannedDate(
   workout: Pick<WorkoutRecord, "scheduledDate" | "scheduledDay" | "weekIndex">,
   anchorDate: Date | null | undefined,
@@ -2255,109 +2182,7 @@ function resolveProgramWorkoutPlannedDate(
   return addUtcDays(startOfUtcWeek(anchorDate), weekIndex * 7 + dayIndex)
 }
 
-/**
- * Whether a program is only the wrapper around one ad-hoc routine.
- *
- * `createPersonalWorkoutForTrainee` stores a routine as a synthetic one-week,
- * one-workout program, and that has to keep reading as a loose routine rather
- * than as a plan. Ownership alone cannot be the test, because a trainee also
- * owns an accepted AI program — a real multi-week plan that should behave
- * exactly like a coach's. Shape alone cannot be the test either: a coach's
- * one-week program is a plan with a start date, not a routine.
- */
-function isStandaloneRoutineProgram(
-  program: { createdById: string; duration: number; workoutCount: number },
-  viewerId: string,
-) {
-  return (
-    program.createdById === viewerId && program.workoutCount <= 1 && Math.round(program.duration) <= 1
-  )
-}
-
-/**
- * Picks the workouts a trainee should see this week.
- *
- * Resolving one workout at a time is not enough: deciding whether a week is
- * missing requires knowing which weeks the program actually authored. A program
- * that stops short — the AI generator writing only week 0, or a coach filling
- * W1-W3 of an eight-week plan — repeats its last authored week rather than
- * going blank.
- */
-function selectVisibleWorkoutsForAssignmentWeek<T extends Pick<WorkoutRecord, "scheduledDate" | "weekIndex">>(
-  workouts: T[],
-  /** The program's start date when the coach set one, else the assignment date. */
-  anchorDate: Date,
-  programDuration: number,
-  weekStart: Date,
-  /** True only for the synthetic program behind a trainee's own routines. */
-  isStandaloneRoutine: boolean,
-): T[] {
-  const duration = Math.max(1, Math.round(programDuration))
-
-  // A trainee's own routines live in a synthetic one-week program and recur
-  // forever. Reading that as "duration <= 1" also exempted every one-week coach
-  // program, which then repeated past its last week and ignored its start date.
-  if (isStandaloneRoutine) {
-    return workouts
-  }
-
-  const datedWorkouts = workouts.filter((workout) => workout.scheduledDate)
-
-  // Before the program starts and after it ends, only workouts pinned to a real
-  // date show. Recurring sessions belong to the weeks the program actually runs.
-  if (!hasAssignmentStarted(anchorDate, weekStart)) {
-    return datedWorkouts
-  }
-
-  if (isAssignmentProgramFinished(anchorDate, weekStart, duration)) {
-    return datedWorkouts
-  }
-
-  const recurringWorkouts = workouts.filter((workout) => !workout.scheduledDate)
-  const authoredWeeks = new Set(recurringWorkouts.map((workout) => normalizeWeekIndexForVisibility(workout.weekIndex)))
-
-  if (authoredWeeks.size === 0) {
-    return datedWorkouts
-  }
-
-  const currentWeekIndex = getAssignmentWeekIndex(anchorDate, weekStart, duration)
-  const weeksAtOrBefore = Array.from(authoredWeeks).filter((weekIndex) => weekIndex <= currentWeekIndex)
-  const effectiveWeekIndex =
-    weeksAtOrBefore.length > 0 ? Math.max(...weeksAtOrBefore) : Math.min(...Array.from(authoredWeeks))
-
-  return workouts.filter(
-    (workout) =>
-      Boolean(workout.scheduledDate) || normalizeWeekIndexForVisibility(workout.weekIndex) === effectiveWeekIndex,
-  )
-}
-
-function getLogPlannedDateKey(log: ReturnType<typeof serializeWorkoutLog>) {
-  if (log.plannedDate) {
-    return log.plannedDate
-  }
-
-  const scheduledDay =
-    !log.workout.scheduledDate && typeof log.workout.scheduledDay === "number" ? log.workout.scheduledDay : null
-
-  if (scheduledDay != null) {
-    const startedDay = clientCalendarDay(log.startedAt)
-    const dayOffset = (startedDay.getUTCDay() - scheduledDay + 7) % 7
-    return formatUtcDateOnly(addUtcDays(startedDay, -dayOffset))
-  }
-
-  if (log.workout.scheduledDate) {
-    return log.workout.scheduledDate
-  }
-
-  return formatClientDateKey(log.startedAt)
-}
-
-// Sequential weekly schedule: completed sessions show on the day they were actually
-// trained; days with no session are simply empty (never "missed"). Each uncompleted
-// recurring session is laid out, in program order, on the earliest free day that is at
-// or after both today and its coach-assigned weekday — so an on-track week keeps the
-// coach's layout (including rest days), while a behind week slides the remaining sessions
-// forward onto the following days.
+/** The week's layout as the schedule screens show it; the placement rules are in `layoutWeek`. */
 export function buildSerializedScheduleEntriesForWeek({
   logs,
   todayStart,
@@ -2370,101 +2195,18 @@ export function buildSerializedScheduleEntriesForWeek({
   workouts: Array<ReturnType<typeof serializeWorkout>>
 }) {
   const now = new Date()
-  const todayKey = formatUtcDateOnly(todayStart)
-  const weekStartKey = formatUtcDateOnly(weekStart)
-  const weekEndKey = formatUtcDateOnly(addUtcDays(weekStart, 7))
-
-  const cells = DISPLAY_WEEKDAY_ORDER.map((weekday, displayIndex) => {
-    const date = addUtcDays(weekStart, displayIndex)
-    return { date, dateKey: formatUtcDateOnly(date), weekday }
-  })
-
-  const todayIndex = (() => {
-    const found = cells.findIndex((cell) => cell.dateKey === todayKey)
-    if (found >= 0) return found
-    return todayKey < weekStartKey ? -1 : cells.length
-  })()
-
-  // First workout actually started on each day this week.
-  const logByDay = new Map<string, ReturnType<typeof serializeWorkoutLog>>()
-  for (const log of logs) {
-    const key = formatClientDateKey(log.startedAt)
-    if (!logByDay.has(key)) {
-      logByDay.set(key, log)
-    }
-  }
-  const completedOccurrenceKeys = new Set<string>()
-  const completedWorkoutMatchKeysForWeek = new Set<string>()
   const coachUpdatedWorkoutMatchKeys = new Set<string>()
   workouts
     .filter((workout) => workout.hasCoachUpdate)
     .forEach((workout) => getWorkoutCompletionMatchKeys(workout).forEach((key) => coachUpdatedWorkoutMatchKeys.add(key)))
 
-  for (const log of logs) {
-    const startedKey = formatClientDateKey(log.startedAt)
-    const startedInWeek = startedKey >= weekStartKey && startedKey < weekEndKey
-    const plannedDateKey = getLogPlannedDateKey(log)
-    const plannedInWeek = plannedDateKey >= weekStartKey && plannedDateKey < weekEndKey
-
-    if (plannedInWeek) {
-      completedOccurrenceKeys.add(getScheduleOccurrenceKey(log.workout.id, plannedDateKey))
-    }
-    // A workout started in this week counts as this week's completion for its
-    // recurring signature, even when plannedDate spilled into a previous week
-    // (catch-up sessions) — prevents the same recurring session from also being
-    // rolled forward onto a later day this week.
-    if (startedInWeek || plannedInWeek) {
-      getWorkoutCompletionMatchKeys(log.workout).forEach((key) => completedWorkoutMatchKeysForWeek.add(key))
-    }
-  }
-
-  // One-off workouts pinned to a specific date stay on that date.
-  const oneOffByDay = new Map<string, ReturnType<typeof serializeWorkout>>()
-  for (const workout of workouts) {
-    if (workout.scheduledDate) {
-      oneOffByDay.set(workout.scheduledDate, workout)
-    }
-  }
-
-  // Uncompleted recurring program sessions, in coach weekday order.
-  const remaining = workouts
-    .filter((workout) => {
-      const plannedDateKey = getRecurringWorkoutPlannedDateKey(workout, weekStart)
-
-      return Boolean(
-        plannedDateKey &&
-          !completedOccurrenceKeys.has(getScheduleOccurrenceKey(workout.id, plannedDateKey)) &&
-          !getWorkoutCompletionMatchKeys(workout).some((key) => completedWorkoutMatchKeysForWeek.has(key)),
-      )
-    })
-    .sort((left, right) => DISPLAY_WEEKDAY_ORDER.indexOf(left.scheduledDay as number) - DISPLAY_WEEKDAY_ORDER.indexOf(right.scheduledDay as number))
-
-  const occupied = cells.map((cell) => logByDay.has(cell.dateKey) || oneOffByDay.has(cell.dateKey))
-  const assigned = new Array<ReturnType<typeof serializeWorkout> | null>(cells.length).fill(null)
-
-  for (const session of remaining) {
-    const schedIndex = DISPLAY_WEEKDAY_ORDER.indexOf(session.scheduledDay as number)
-    const start = Math.max(0, todayIndex < 0 ? schedIndex : Math.max(todayIndex, schedIndex))
-    for (let i = start; i < cells.length; i += 1) {
-      if (!occupied[i]) {
-        occupied[i] = true
-        assigned[i] = session
-        break
-      }
-    }
-  }
-
-  return cells.map((cell, index) => {
-    const isPast = cell.dateKey < todayKey
-    const isToday = cell.dateKey === todayKey
-    const log = logByDay.get(cell.dateKey) ?? null
-
+  return layoutWeek({ logs, todayStart, weekStart, workouts }).map(({ dateKey, isCatchUp, isPast, isToday, log, oneOff, placed, weekday }) => {
     if (log) {
       const logHasCoachUpdate = getWorkoutCompletionMatchKeys(log.workout).some((key) => coachUpdatedWorkoutMatchKeys.has(key))
       const entryWorkout = logHasCoachUpdate ? { ...log.workout, hasCoachUpdate: true } : log.workout
 
       return {
-        date: cell.dateKey,
+        date: dateKey,
         durationLabel: getScheduleEntryDurationLabel(entryWorkout, log, now),
         isCatchUp: false,
         isCompleted: true,
@@ -2473,43 +2215,25 @@ export function buildSerializedScheduleEntriesForWeek({
         isToday,
         log,
         source: "isPersonal" in entryWorkout && entryWorkout.isPersonal ? "self" : "coach",
-        weekday: cell.weekday,
+        weekday,
         workout: entryWorkout,
       }
     }
 
-    const oneOff = oneOffByDay.get(cell.dateKey) ?? null
-    if (oneOff) {
-      return {
-        date: cell.dateKey,
-        durationLabel: getScheduleEntryDurationLabel(oneOff, null, now),
-        isCatchUp: false,
-        isCompleted: false,
-        isMissed: isPast,
-        isRolledOver: false,
-        isToday,
-        log: null,
-        source: oneOff.isPersonal ? "self" : "coach",
-        weekday: cell.weekday,
-        workout: oneOff,
-      }
-    }
-
-    const placed = assigned[index]
-    const schedIndex = placed ? DISPLAY_WEEKDAY_ORDER.indexOf(placed.scheduledDay as number) : -1
+    const workout = oneOff ?? placed
 
     return {
-      date: cell.dateKey,
-      durationLabel: getScheduleEntryDurationLabel(placed, null, now),
-      isCatchUp: Boolean(placed) && todayIndex >= 0 && schedIndex < todayIndex,
+      date: dateKey,
+      durationLabel: getScheduleEntryDurationLabel(workout, null, now),
+      isCatchUp,
       isCompleted: false,
-      isMissed: false,
+      isMissed: Boolean(oneOff) && isPast,
       isRolledOver: false,
       isToday,
       log: null,
-      source: placed?.isPersonal ? "self" : "coach",
-      weekday: cell.weekday,
-      workout: placed,
+      source: workout?.isPersonal ? "self" : "coach",
+      weekday,
+      workout,
     }
   })
 }
@@ -2571,29 +2295,6 @@ function serializeCoachExercise(exercise: CoachExerciseRecord, profile: Serializ
     variationName: defaultVariation?.name ?? "Default",
   }
 }
-
-function buildWeeklyCaloriesChart(meals: Array<Pick<Meal, "calories" | "recordedAt">>, targetCalories = DEFAULT_CALORIE_TARGET) {
-  // The client's last 7 calendar days, oldest first; each meal counts on the day it was recorded.
-  const today = clientCalendarDay()
-  const totals = new Map<string, number>()
-
-  meals.forEach((meal) => {
-    const key = formatClientDateKey(meal.recordedAt)
-    totals.set(key, (totals.get(key) ?? 0) + meal.calories)
-  })
-
-  return Array.from({ length: 7 }, (_value, index) => {
-    const date = addUtcDays(today, index - 6)
-
-    return {
-      calories: totals.get(formatUtcDateOnly(date)) ?? 0,
-      day: DAY_LABELS[date.getUTCDay()],
-      target: targetCalories,
-    }
-  })
-}
-
-
 
 function normalizeRepTarget(reps: number, repsMin?: number | null, contextLabel?: string) {
   const normalizedReps = Number.isFinite(reps) ? Math.max(1, Math.round(reps)) : 1
@@ -4075,65 +3776,6 @@ async function listCoachExerciseImportRequests(profile: SerializedProfile) {
   return requests.map((request) => serializeExerciseImportRequest(request as ExerciseImportRequestRecord))
 }
 
-async function listMealsForUser(profile: SerializedProfile, date = new Date()) {
-  const db = ensurePrisma()
-  // loggedDate is a day key, so both filters use the client's day keys, not instants.
-  const day = clientCalendarDay(date)
-  const start = day
-  const end = day
-  const recentWindow = { end: day, start: addUtcDays(day, -6) }
-  const targetCalories = profile.dailyCalorieGoal ?? DEFAULT_CALORIE_TARGET
-
-  const [meals, weeklyMeals] = await Promise.all([
-    db.meal.findMany({
-      include: MEAL_WITH_FOOD_INCLUDE,
-      orderBy: {
-        recordedAt: "asc",
-      },
-      where: {
-        loggedDate: {
-          gte: start,
-          lte: end,
-        },
-        // AI plans stay out of intake until the trainee marks them eaten.
-        status: MealStatus.consumed,
-        userId: profile.id,
-      },
-    }),
-    db.meal.findMany({
-      orderBy: {
-        recordedAt: "asc",
-      },
-      select: {
-        calories: true,
-        recordedAt: true,
-      },
-      where: {
-        loggedDate: {
-          gte: recentWindow.start,
-          lte: recentWindow.end,
-        },
-        status: MealStatus.consumed,
-        userId: profile.id,
-      },
-    }),
-  ])
-
-  const serializedMeals = meals.map(serializeMealRecord)
-  const totalCalories = serializedMeals.reduce((total, meal) => total + meal.calories, 0)
-
-  return {
-    dailyNutrition: {
-      date: start,
-      meals: serializedMeals,
-      targetCalories,
-      totalCalories,
-    },
-    meals: serializedMeals,
-    weeklyCalories: buildWeeklyCaloriesChart(weeklyMeals, targetCalories),
-  }
-}
-
 async function listMealHistoryForUser(
   profile: SerializedProfile,
   options?: { cursor?: string; limit?: number },
@@ -4320,19 +3962,10 @@ async function listWorkoutsForTrainee(profile: SerializedProfile) {
     // lone ad-hoc routine is what exempts it from week gating. An accepted AI
     // program is the first thing to be the one without the other.
     const isOwnProgram = assignment.program.createdById === profile.id
-    const visibleWorkouts = selectVisibleWorkoutsForAssignmentWeek(
-      assignment.program.workouts as WorkoutRecord[],
-      resolveProgramAnchorDate(assignment.program.startDate, assignment.assignedAt),
-      assignment.program.duration,
+    const visibleWorkouts = selectAssignmentWorkouts(
+      assignment as TraineeProgramAssignmentWithWorkouts,
+      profile.id,
       weekStart,
-      isStandaloneRoutineProgram(
-        {
-          createdById: assignment.program.createdById,
-          duration: assignment.program.duration,
-          workoutCount: assignment.program.workouts.length,
-        },
-        profile.id,
-      ),
     )
 
     visibleWorkouts.forEach((workout) => {
@@ -4480,7 +4113,7 @@ async function getDashboardForTrainee(profile: SerializedProfile) {
   todayEnd.setUTCDate(todayEnd.getUTCDate() + 1)
   todayEnd.setMilliseconds(-1)
 
-  const [assignments, recentLogs, weekLogs, meals, activeSessions] = await Promise.all([
+  const [assignments, recentLogs, weekLogs, meals, activeSessions, nutritionTargets] = await Promise.all([
     db.programAssignment.findMany({
       include: {
         program: {
@@ -4532,6 +4165,7 @@ async function getDashboardForTrainee(profile: SerializedProfile) {
       },
     }),
     listWorkoutSessionDraftsForTrainee(profile),
+    getNutritionTargetsForDay(profile, formatUtcDateOnly(todayStart), now),
   ])
 
   const workoutMap = new Map<string, WorkoutRecord>()
@@ -4539,19 +4173,10 @@ async function getDashboardForTrainee(profile: SerializedProfile) {
 
   assignments.forEach((assignment) => {
     const isOwnProgram = assignment.program.createdById === profile.id
-    const visibleWorkouts = selectVisibleWorkoutsForAssignmentWeek(
-      assignment.program.workouts as WorkoutRecord[],
-      resolveProgramAnchorDate(assignment.program.startDate, assignment.assignedAt),
-      assignment.program.duration,
+    const visibleWorkouts = selectAssignmentWorkouts(
+      assignment as TraineeProgramAssignmentWithWorkouts,
+      profile.id,
       weekStart,
-      isStandaloneRoutineProgram(
-        {
-          createdById: assignment.program.createdById,
-          duration: assignment.program.duration,
-          workoutCount: assignment.program.workouts.length,
-        },
-        profile.id,
-      ),
     )
 
     visibleWorkouts.forEach((workout) => {
@@ -4609,7 +4234,7 @@ async function getDashboardForTrainee(profile: SerializedProfile) {
     dailyNutrition: {
       date: todayStart,
       meals: serializedMeals,
-      targetCalories: profile.dailyCalorieGoal ?? DEFAULT_CALORIE_TARGET,
+      targetCalories: nutritionTargets.calories,
       totalCalories: serializedMeals.reduce((total, meal) => total + meal.calories, 0),
     },
     recentLogs: recentLogs.map((log) => serializeWorkoutLog(log as WorkoutLogRecord)),
@@ -5939,6 +5564,7 @@ async function connectFromRequest(tx: Prisma.TransactionClient, request: { coach
     include: { trainee: { select: TRAINEE_SUMMARY_SELECT } },
     where: { id: request.id },
   })
+  if (!trainee.coachId) await endNutritionTargets(tx, [request.traineeId])
   await tx.user.update({ data: { coachId: request.coachId }, where: { id: request.traineeId } })
   await tx.coachRequest.updateMany({
     data: { status: CoachRequestStatus.rejected },
@@ -8975,6 +8601,7 @@ async function getCoachTraineeDetail(profile: SerializedProfile, traineeId: stri
     lastWeekCompletedSessions,
     latestRecovery,
     coachNotes,
+    nutritionTargets,
   ] = await Promise.all([
     db.workoutLog.findMany({
       include: WORKOUT_LOG_INCLUDE,
@@ -9085,6 +8712,7 @@ async function getCoachTraineeDetail(profile: SerializedProfile, traineeId: stri
       }
       throw error
     }),
+    getNutritionTargetsForRange(trainee, formatUtcDateOnly(addUtcDays(today, -29)), formatUtcDateOnly(today)),
   ])
 
   const plannedSessionsPerWeek = countPlannedSessionsForWeek(trainee.programAssignments, trainee.id, weekStart)
@@ -9147,7 +8775,7 @@ async function getCoachTraineeDetail(profile: SerializedProfile, traineeId: stri
     })
   }
   const dailyNutritionLogs = Array.from(mealsByDay.entries())
-    .map(([date, totals]) => ({ date, ...totals }))
+    .map(([date, totals]) => ({ date, ...totals, targetCalories: nutritionTargets.get(date)?.calories }))
     .sort((a, b) => b.date.localeCompare(a.date))
   const daysTracked = dailyNutritionLogs.length
   const avgCalories = daysTracked > 0 ? Math.round(dailyNutritionLogs.reduce((s, d) => s + d.calories, 0) / daysTracked) : 0
@@ -9174,7 +8802,7 @@ async function getCoachTraineeDetail(profile: SerializedProfile, traineeId: stri
       avgProtein,
       dailyLogs: dailyNutritionLogs,
       daysTracked,
-      traineeCalorieGoal: trainee.dailyCalorieGoal ?? 0,
+      traineeCalorieGoal: nutritionTargets.get(formatUtcDateOnly(today))!.calories,
     },
     progressSummary: {
       completionRate,
@@ -9656,7 +9284,6 @@ export {
   listCoachTrainees,
   listExercises,
   listMealHistoryForUser,
-  listMealsForUser,
   listNotificationsForUser,
   listWorkoutLogsForExportTrainee,
   listWorkoutSessionDraftsForTrainee,

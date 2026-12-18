@@ -56,7 +56,6 @@ Ngày hiện tại: ${localDateKey()} (${getAiTimeZone()}). Mọi dữ liệu ng
 THÔNG TIN TRAINEE
 - Tên: <trainee_input>${name}</trainee_input>
 - Chiều cao: ${profile.heightCm ?? "chưa cập nhật"}${profile.heightCm ? "cm" : ""}
-- Mục tiêu calories: ${profile.dailyCalorieGoal ?? "chưa cập nhật"} kcal/ngày
 ${contextBlock}
 
 XỬ LÝ DỮ LIỆU

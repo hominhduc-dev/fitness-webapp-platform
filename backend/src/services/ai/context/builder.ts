@@ -1,4 +1,6 @@
 import type { SerializedProfile } from "../../auth.service"
+import { localDateKey } from "../../../lib/ai/calendar"
+import { getNutritionTargetsForDay } from "../../nutrition-targets.service"
 import { buildBodyMetricContext } from "./body-metric-context"
 import { buildCoachNoteContext } from "./coach-note-context"
 import { ensureContextPrisma } from "./helpers"
@@ -58,7 +60,7 @@ function buildSectionFactories(
     body_metrics: () => buildBodyMetricContext(db, profile, now),
     coach_notes: () => buildCoachNoteContext(db, profile, now),
     nutrition: () => buildNutritionContext(db, profile, now),
-    profile: () => buildProfileContext(profile),
+    profile: async () => buildProfileContext(profile, await getNutritionTargetsForDay(profile, localDateKey(now), now)),
     program: () => buildProgramContext(db, profile),
     progression: () => buildProgressionContext(db, profile, now),
     recent_workouts: () => buildWorkoutContext(db, profile, now),

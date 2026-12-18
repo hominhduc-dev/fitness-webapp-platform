@@ -36,7 +36,7 @@ function input(overrides: Partial<CoachInsightInput> = {}): CoachInsightInput {
   return {
     days: 7,
     goals: { calories: 2500, protein: 150, targetWeightKg: 75 },
-    intake: ["2026-09-22", "2026-09-23", "2026-09-24", "2026-09-25", "2026-09-26"].map((date) => ({ calories: 2450, date, protein: 145 })),
+    intake: ["2026-09-22", "2026-09-23", "2026-09-24", "2026-09-25", "2026-09-26"].map((date) => ({ calories: 2450, date, protein: 145, target: { calories: 2500, protein: 150 } })),
     logs: [log("2026-09-16"), log("2026-09-18"), log("2026-09-22"), log("2026-09-24"), log("2026-09-26")],
     plannedDates: ["2026-09-15", "2026-09-17", "2026-09-19", "2026-09-22", "2026-09-24", "2026-09-26", "2026-09-29"],
     recovery: [{ date: "2026-09-27", fatigue: 2, readiness: 80, sleepMinutes: 450, stress: 30 }],
@@ -101,7 +101,7 @@ describe("buildCoachInsightFindings", () => {
   it("says so when logging is sparse and recovery is poor, rather than averaging empty days", () => {
     const findings = buildCoachInsightFindings(
       input({
-        intake: [{ calories: 1500, date: "2026-09-27", protein: 80 }],
+        intake: [{ calories: 1500, date: "2026-09-27", protein: 80, target: { calories: 2500, protein: 150 } }],
         recovery: [{ date: "2026-09-27", fatigue: 4, readiness: 40, sleepMinutes: 330, stress: 70 }],
       }),
     )

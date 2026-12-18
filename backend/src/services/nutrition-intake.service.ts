@@ -8,7 +8,7 @@ import type { SerializedProfile } from "./auth.service"
 type Db = PrismaClient | Prisma.TransactionClient
 
 /** Who the targets are for; coaches read a trainee's day with the trainee's profile. */
-type IntakeOwner = Pick<SerializedProfile, "id" | "dailyCalorieGoal"> & Partial<Pick<SerializedProfile, "sex" | "birthDate">>
+type IntakeOwner = Partial<Pick<SerializedProfile, "sex" | "birthDate">>
 
 const NUTRIENT_CATALOG_KEY = "nutrition:nutrient-catalog"
 const NUTRIENT_CATALOG_TTL_MS = 30 * 60_000
@@ -78,10 +78,10 @@ async function hasAIEstimatedNutrients(db: Db, foodIds: string[]) {
 }
 
 /** Micronutrient section of one day's nutrition response. */
-async function buildDayMicronutrients(db: Db, owner: IntakeOwner, items: IntakeItem[], today = new Date()) {
+async function buildDayMicronutrients(db: Db, owner: IntakeOwner, calorieGoal: number, items: IntakeItem[], today = new Date()) {
   const [catalog, aiEstimated] = await Promise.all([loadNutrientCatalog(db), hasAIEstimatedNutrients(db, items.map((item) => item.foodId))])
   const { amounts, coverage } = sumItemNutrients(items)
-  const targets = buildNutrientTargets(owner, today)
+  const targets = buildNutrientTargets(owner, calorieGoal, today)
   return {
     fiber: { amount: amounts.fiber == null ? 0 : roundNutrientAmount(amounts.fiber), target: targets.fiber?.amount ?? 0 },
     micronutrients: buildMicronutrientLines(catalog, amounts, targets),

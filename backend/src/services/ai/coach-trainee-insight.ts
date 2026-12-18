@@ -47,9 +47,11 @@ type CoachInsightInput = {
   plannedDates: string[]
   logs: InsightLog[]
   weights: Array<{ date: string; weightKg: number }>
-  intake: Array<{ date: string; calories: number; protein: number }>
+  /** `target` is what that day was held to; it can differ from day to day. */
+  intake: Array<{ date: string; calories: number; protein: number; target: { calories: number; protein: number } }>
   recovery: Array<{ date: string; readiness: number | null; sleepMinutes: number | null; stress: number | null; fatigue: number | null }>
   wearable: Array<{ date: string; steps: number | null; restingHeartRate: number | null }>
+  /** Daily targets averaged over the current window. */
   goals: { calories: number; protein: number; targetWeightKg: number | null }
 }
 
@@ -137,8 +139,8 @@ function average(values: Array<number | null | undefined>, digits = 0) {
   return round(present.reduce((sum, value) => sum + value, 0) / present.length, digits)
 }
 
-function percent(amount: number | null, target: number) {
-  if (amount == null || target <= 0) return null
+function percent(amount: number | null, target: number | null) {
+  if (amount == null || target == null || target <= 0) return null
   return Math.round((amount / target) * 100)
 }
 
@@ -180,9 +182,9 @@ function buildPeriodStats(input: CoachInsightInput, start: string, end: string):
     nutrition: {
       avgCalories,
       avgProtein,
-      caloriePct: percent(avgCalories, input.goals.calories),
+      caloriePct: percent(avgCalories, average(intake.map((day) => day.target.calories))),
       loggedDays: intake.length,
-      proteinPct: percent(avgProtein, input.goals.protein),
+      proteinPct: percent(avgProtein, average(intake.map((day) => day.target.protein))),
     },
     recovery: {
       avgFatigue: average(recovery.map((row) => row.fatigue), 1),

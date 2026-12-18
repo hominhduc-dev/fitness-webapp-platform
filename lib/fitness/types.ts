@@ -410,6 +410,8 @@ type CoachNutritionDailyLog = {
     protein?: number
   }>
   protein: number
+  /** What that day was held to; missing only from a backend that predates targets per day. */
+  targetCalories?: number
 }
 
 type CoachNutritionSummary = {

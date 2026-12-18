@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { SerializedProfile } from "../auth.service"
 
 const mocks = vi.hoisted(() => ({
+  endNutritionTargets: vi.fn(),
   notify: vi.fn(),
   requestCreate: vi.fn(),
   requestDeleteMany: vi.fn(),
@@ -35,6 +36,7 @@ vi.mock("../notifications/notification-dispatch.service", async (importOriginal)
   ...(await importOriginal<object>()),
   createAndPushNotification: mocks.notify,
 }))
+vi.mock("../nutrition-targets.service", () => ({ endNutritionTargets: mocks.endNutritionTargets }))
 vi.mock("../auth.service", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   invalidateProfileContextCache: vi.fn(),
@@ -97,6 +99,8 @@ describe("coach answering a request", () => {
       metadata: expect.objectContaining({ accepterName: "Coach Khoa", kind: "coach_connection_accepted", opener: "trainee" }),
       userId: TRAINEE_ID,
     }))
+    // Whatever a deleted coach left running must not pass to this one.
+    expect(mocks.endNutritionTargets).toHaveBeenCalledWith(expect.anything(), [TRAINEE_ID])
   })
 })
 
