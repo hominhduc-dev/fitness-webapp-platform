@@ -5,6 +5,7 @@ import { adminMessages } from "@/lib/i18n/messages/admin"
 import { authMessages } from "@/lib/i18n/messages/auth"
 import { coachMessages } from "@/lib/i18n/messages/coach"
 import { coachAlertsMessages } from "@/lib/i18n/messages/coach-alerts"
+import { coachNutritionMessages } from "@/lib/i18n/messages/coach-nutrition"
 import { coachProgressMessages } from "@/lib/i18n/messages/coach-progress"
 import { programReportMessages } from "@/lib/i18n/messages/program-report"
 import { commonMessages } from "@/lib/i18n/messages/common"
@@ -48,6 +49,7 @@ const enMessages = {
   ...profileMessages.en,
   ...coachMessages.en,
   ...coachAlertsMessages.en,
+  ...coachNutritionMessages.en,
   ...coachProgressMessages.en,
   ...programReportMessages.en,
   ...traineeHubMessages.en,
@@ -76,6 +78,7 @@ const viMessages: AppMessages = {
   ...profileMessages.vi,
   ...coachMessages.vi,
   ...coachAlertsMessages.vi,
+  ...coachNutritionMessages.vi,
   ...coachProgressMessages.vi,
   ...programReportMessages.vi,
   ...traineeHubMessages.vi,

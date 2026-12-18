@@ -15,13 +15,13 @@ Từ ngữ: **program** là giáo án coach giao. **Phase** là giai đoạn din
 | Giai đoạn 2, bước 2: bảng dữ liệu và API mục tiêu | Xong |
 | Giai đoạn 2, bước 3: mọi màn dùng chung một mục tiêu | Xong |
 | Giai đoạn 2, bước 4: nhập liệu hằng ngày trên Meals | Xong |
-| Giai đoạn 2, bước 5: màn hình coach | **Chưa làm, là việc kế tiếp** |
-| Giai đoạn 2, bước 6: sheet `Nutrition` trong template import | Chưa làm |
+| Giai đoạn 2, bước 5: màn hình coach | Xong |
+| Giai đoạn 2, bước 6: sheet `Nutrition` trong template import | **Chưa làm, là việc kế tiếp** |
 | Giai đoạn 2, bước 7: thêm cột dinh dưỡng vào báo cáo program | Chưa làm |
 
-Bước 1 đến 4 nằm trong một PR, từ nhánh `feat/nutrition-tracking-rules`.
+Bước 1 đến 4 nằm trong PR #334. Bước 5 nằm ở nhánh `feat/nutrition-coach-screens`.
 
-Coach **chưa có màn hình để đặt mục tiêu**, mới có API. Cho đến khi có bước 5, học viên vẫn thấy mục tiêu ở Profile như cũ, và nút "Ngày tập | Ngày nghỉ" chưa hiện. Học viên có coach đã nhập được số bước và cardio.
+Coach đặt mục tiêu ở tab Nutrition của học viên. Học viên chưa được đặt mục tiêu vẫn theo mức kcal trong Profile.
 
 ## Giai đoạn 1: báo cáo theo program
 
@@ -41,6 +41,11 @@ Coach **chưa có màn hình để đặt mục tiêu**, mới có API. Cho đ�
 | Loại ngày, số bước, cardio; chốt loại ngày | `backend/src/services/daily-tracking.service.ts` |
 | Ngày nào có buổi tập | `backend/src/services/fitness-data/training-days.ts`, `shared/week-schedule.ts` |
 | Kiểm tra dữ liệu gửi lên | `backend/src/routes/nutrition.schemas.ts` |
+| Bảng tuần và ghi chú của coach | `backend/src/services/nutrition-weeks.service.ts` |
+| Thông báo cho học viên khi mục tiêu đổi | `backend/src/services/notifications/nutrition-target-notifications.ts`, `nutrition-target-copy.ts` |
+| Màn hình coach | `components/coach/nutrition/`, `lib/queries/coach-nutrition.ts` |
+| Gợi ý kcal khi coach đang gõ (bản sao công thức backend) | `lib/fitness/nutrition-plan.ts` |
+| Ô kcal ở Profile | `components/settings/daily-calorie-goal-field.tsx` |
 | Thẻ nhập liệu trên Meals | `components/meals/day-tracking-card.tsx` |
 | Bảng dữ liệu | migration `20261218090000_nutrition_targets` |
 
@@ -49,6 +54,8 @@ Coach **chưa có màn hình để đặt mục tiêu**, mới có API. Cho đ�
 - `GET, POST /coach/trainees/:traineeId/nutrition/targets`, `DELETE …/targets/:targetId`
 - `GET, PUT /coach/trainees/:traineeId/nutrition/settings`
 - `PUT /coach/trainees/:traineeId/nutrition/days/:date`: coach đổi ngày tập/nghỉ
+- `GET /coach/trainees/:traineeId/nutrition/weeks?from=&to=`: hai ngày thứ Hai, tối đa 52 tuần
+- `PUT …/nutrition/weeks/:weekStart/note`: ghi chú trống là xoá
 - `PUT /meals/days/:date`: học viên đổi ngày tập/nghỉ, số bước, cardio. Trường không gửi thì giữ nguyên, `null` là xoá.
 - `GET /meals` trả thêm `dayType`, `targetSource`, `tracking`. `GET /meals/week` trả mục tiêu từng ngày.
 
@@ -59,23 +66,20 @@ Coach **chưa có màn hình để đặt mục tiêu**, mới có API. Cho đ�
 3. Loại ngày: giá trị đã lưu thắng lịch tập, và giá trị đổi tay không bao giờ bị app ghi đè.
 4. Món đã ăn đầu tiên trong ngày sẽ chốt loại ngày (`keepDayType`). Code mới nào ghi món đã ăn cũng phải gọi hàm này. Thực đơn mới lên kế hoạch thì không gọi.
 5. Học viên không có coach luôn dùng mục tiêu ở Profile. Học viên mất coach thì gọi `endNutritionTargets`.
-6. Giữ `targetCalories` ở cấp ngoài của `GET /meals/week` cho bản PWA cũ.
+6. Nhận xét tuần và ghi chú tuần chỉ coach thấy. Coach mới không thấy ghi chú của coach cũ.
+7. Lưu hoặc xoá mục tiêu thì học viên nhận thông báo, trừ khi chỉ lý do thay đổi. Gửi thông báo lỗi không làm hỏng việc lưu.
+8. Giữ `targetCalories` ở cấp ngoài của `GET /meals/week` cho bản PWA cũ.
 
-## Việc kế tiếp: bước 5, màn hình coach
+## Việc kế tiếp: bước 6, sheet `Nutrition` trong template import
 
-Làm trong tab Nutrition của học viên. Chi tiết ở mục "Giao diện" của plan.
-
-- Thẻ phase hiện tại, form đặt phase hoặc đổi kcal, lịch sử mục tiêu.
-- Bảng tuần kèm Coach Review và ghi chú. Hai API tuần (`…/nutrition/weeks` và `…/weeks/:weekStart/note`) chưa có, phải viết; bảng `WeeklyNutritionNote` đã có.
-- Nút đổi ngày tập/nghỉ cho coach; API đã có.
-- Báo cho học viên khi coach đổi mục tiêu.
-- Ô kcal ở Profile chỉ đọc khi đang theo mục tiêu của coach. Phải xong cùng lúc với form của coach.
+Chi tiết ở plan. Chỉ làm khi chủ dự án yêu cầu.
 
 ## Chưa kiểm tra
 
 - [ ] Xuất cùng một program hai lần vào **bản sao** của một Google Sheet thật, xem số liệu đúng và không sinh tab trùng.
 - [ ] Mở báo cáo program bằng dữ liệu học viên thật.
 - [ ] Mở Meals bằng tài khoản học viên thật có coach, thử nhập số bước và cardio. Đến nay mới xem giao diện với dữ liệu giả.
+- [ ] Mở tab Nutrition bằng tài khoản coach thật: đặt giai đoạn, đổi kcal, xem học viên nhận thông báo. Đến nay mới xem giao diện với dữ liệu giả.
 
 Phần dinh dưỡng đã chạy thử cả luồng trên một Postgres tạm, không đụng tới database thật.
 

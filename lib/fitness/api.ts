@@ -709,6 +709,107 @@ export type DayTrackingInput = {
   steps?: number | null
 }
 
+export type NutritionPhase = "bulking" | "cutting" | "maintenance"
+
+export type NutritionDailyTargets = { fatG: number; proteinG: number; restKcal: number; trainingKcal: number }
+
+export type NutritionPhaseProgress = {
+  lengthWeeks: number
+  phase: NutritionPhase
+  /** `YYYY-MM-DD`, a Monday. */
+  startDate: string
+  /** Signed fraction of body weight a week: -0.005 loses 0.5%. */
+  targetChange: number
+  weekInPhase: number
+}
+
+type NutritionTargetRow = { effectiveDate: string } & (
+  | ({ kind: "phase_start"; phase: NutritionPhase; phaseLengthWeeks: number; targetWeeklyChangePct: number } & NutritionDailyTargets)
+  | ({ kind: "adjustment" } & NutritionDailyTargets)
+  | { kind: "end" }
+)
+
+export type CoachNutritionTargetInput = NutritionTargetRow & { reason?: string }
+
+export type CoachNutritionTarget = NutritionTargetRow & {
+  createdAt: string
+  createdByName: string | null
+  id: string
+  /** In force since before today, so it can no longer be removed. */
+  locked: boolean
+  reason: string | null
+}
+
+/** A trainee's dated targets, newest first (GET /coach/trainees/:id/nutrition/targets). */
+export type CoachNutritionTargets = {
+  /** In force today; null before the first one starts and after the last one ends. */
+  current: (NutritionDailyTargets & { phase: NutritionPhaseProgress | null }) | null
+  targets: CoachNutritionTarget[]
+}
+
+export type CoachNutritionSettings = {
+  calorieStepKcal: number
+  /** A fraction: 0.1 counts a day within 10% of its target. */
+  calorieTolerancePct: number
+  maintenanceKcal: number | null
+  minNutritionLogsPerWeek: number
+  minWeighInsPerWeek: number
+  targetCardioMinutes: number
+  targetCardioSessions: number
+  targetSteps: number
+  weightTrendToleranceKg: number
+}
+
+export type NutritionReviewStatus =
+  | "NEED_MORE_NUTRITION_LOGS"
+  | "NEED_MORE_WEIGH_INS"
+  | "PHASE_ENDED"
+  | "REVIEW_TREND_VS_TARGET"
+  | "TREND_NEAR_TARGET"
+  | "WAIT_FOR_2_WEEK_TREND"
+  | "WAIT_FOR_WEIGHT_TREND"
+
+export type CoachNutritionDay = {
+  cardioMinutes: number | null
+  day: string
+  dayType: DayType
+  kcal: number | null
+  /** Null for a day without a log or a coach target, and for today, which is not over. */
+  onTarget: boolean | null
+  proteinG: number | null
+  steps: number | null
+  targetKcal: number | null
+  weightKg: number | null
+}
+
+/** One week of a trainee's nutrition (GET /coach/trainees/:id/nutrition/weeks). Changes are fractions. */
+export type CoachNutritionWeek = {
+  adherence: { countedDays: number; onTargetDays: number; pct: number | null }
+  averageKcal: number | null
+  averageProteinG: number | null
+  averageSteps: number | null
+  averageWeightKg: number | null
+  cardioMinutes: number
+  /** Days with any cardio. */
+  cardioSessions: number
+  changeKg: number | null
+  changePct: number | null
+  days: CoachNutritionDay[]
+  energyBalanceKcal: number | null
+  loggedDays: number
+  note: string | null
+  phase: NutritionPhaseProgress | null
+  review: NutritionReviewStatus | null
+  status: "current" | "done" | "upcoming"
+  suggestion: { kcal: number; type: "calorie_step" } | { type: "improve_adherence" } | null
+  targets: NutritionDailyTargets | null
+  trainingDays: number
+  twoWeekChange: number | null
+  weekEnd: string
+  weekStart: string
+  weighIns: number
+}
+
 type NutritionDay = {
   date: Date
   /** Only set while a coach's targets apply to the day. */
@@ -3176,6 +3277,59 @@ async function fetchCoachProgramReport(accessToken: string, traineeId: string, p
   return response.data.report
 }
 
+const coachNutritionPath = (traineeId: string) => `/api/coach/trainees/${traineeId}/nutrition`
+
+async function fetchCoachNutritionTargets(accessToken: string, traineeId: string) {
+  return (await request<ApiEnvelope<CoachNutritionTargets>>(`${coachNutritionPath(traineeId)}/targets`, accessToken, { cache: "no-store" })).data
+}
+
+/** A row already on that date is replaced. */
+async function saveCoachNutritionTarget(accessToken: string, traineeId: string, input: CoachNutritionTargetInput) {
+  return (await request<ApiEnvelope<CoachNutritionTargets>>(`${coachNutritionPath(traineeId)}/targets`, accessToken, {
+    body: JSON.stringify(input),
+    method: "POST",
+  })).data
+}
+
+async function deleteCoachNutritionTarget(accessToken: string, traineeId: string, targetId: string) {
+  return (await request<ApiEnvelope<CoachNutritionTargets>>(`${coachNutritionPath(traineeId)}/targets/${targetId}`, accessToken, { method: "DELETE" })).data
+}
+
+async function fetchCoachNutritionSettings(accessToken: string, traineeId: string) {
+  return (await request<ApiEnvelope<{ settings: CoachNutritionSettings }>>(`${coachNutritionPath(traineeId)}/settings`, accessToken, { cache: "no-store" })).data.settings
+}
+
+async function saveCoachNutritionSettings(accessToken: string, traineeId: string, input: CoachNutritionSettings) {
+  return (await request<ApiEnvelope<{ settings: CoachNutritionSettings }>>(`${coachNutritionPath(traineeId)}/settings`, accessToken, {
+    body: JSON.stringify(input),
+    method: "PUT",
+  })).data.settings
+}
+
+/** `from` and `to` are Mondays, the first and last week to return. */
+async function fetchCoachNutritionWeeks(accessToken: string, traineeId: string, from: string, to: string) {
+  return (await request<ApiEnvelope<{ weeks: CoachNutritionWeek[] }>>(
+    `${coachNutritionPath(traineeId)}/weeks?${new URLSearchParams({ from, to })}`,
+    accessToken,
+    { cache: "no-store" },
+  )).data.weeks
+}
+
+/** A blank note removes it. */
+async function saveCoachNutritionNote(accessToken: string, traineeId: string, weekStart: string, body: string) {
+  await request<ApiEnvelope<{ note: string | null }>>(`${coachNutritionPath(traineeId)}/weeks/${weekStart}/note`, accessToken, {
+    body: JSON.stringify({ body }),
+    method: "PUT",
+  })
+}
+
+async function saveCoachTraineeDayType(accessToken: string, traineeId: string, date: string, dayType: DayType) {
+  await request<ApiEnvelope<{ dayType: DayType | null }>>(`${coachNutritionPath(traineeId)}/days/${date}`, accessToken, {
+    body: JSON.stringify({ dayType }),
+    method: "PUT",
+  })
+}
+
 async function createCoachTraineeInsight(
   accessToken: string,
   traineeId: string,
@@ -3397,6 +3551,14 @@ export {
   acceptAIDailyWorkout,
   createCoachTraineeInsight,
   fetchCoachTraineeAlertDetail,
+  deleteCoachNutritionTarget,
+  fetchCoachNutritionSettings,
+  fetchCoachNutritionTargets,
+  fetchCoachNutritionWeeks,
+  saveCoachNutritionNote,
+  saveCoachNutritionSettings,
+  saveCoachNutritionTarget,
+  saveCoachTraineeDayType,
   fetchCoachProgramReport,
   fetchCoachProgramReports,
   fetchCoachTraineeProgressOverview,

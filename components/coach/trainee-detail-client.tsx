@@ -22,6 +22,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 
+import { NutritionTrackingPanel } from "@/components/coach/nutrition/nutrition-tracking-panel"
 import { TraineeAIInsightPanel } from "@/components/coach/trainee-ai-insight-panel"
 import { TraineeOverview } from "@/components/coach/trainee-hub/trainee-overview"
 import { TraineeProgressOverview } from "@/components/coach/trainee-hub/trainee-progress-overview"
@@ -445,6 +446,10 @@ export function CoachTraineeDetailClient({
 
       {/* ── Nutrition ─────────────────────────────────────────────────────── */}
       <TabsContent value="nutrition" className="min-w-0 max-w-full space-y-4 overflow-x-hidden">
+        <NutritionTrackingPanel
+          latestWeightKg={detail.bodyMetrics.find((entry) => entry.weightKg != null)?.weightKg ?? undefined}
+          traineeId={detail.trainee.id}
+        />
         <div className="grid min-w-0 max-w-full gap-4 xl:grid-cols-[minmax(340px,0.82fr)_minmax(0,1.18fr)]">
           <div className="min-w-0 space-y-4">
             <TraineeMealPlanPanel traineeId={detail.trainee.id} />
