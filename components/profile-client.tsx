@@ -9,7 +9,6 @@ import {
   AlertTriangle,
   Bell,
   Camera,
-  Flame,
   KeyRound,
   Loader2,
   Lock,
@@ -25,6 +24,7 @@ import {
 } from "lucide-react"
 
 import { ProfileEmailChange } from "@/components/profile-email-change"
+import { DailyCalorieGoalField } from "@/components/settings/daily-calorie-goal-field"
 import { FeedbackForm } from "@/components/settings/feedback-form"
 import { HuaweiHealthConnection } from "@/components/settings/huawei-health-connection"
 import { NotificationPreferencesSettings } from "@/components/settings/notification-preferences"
@@ -861,25 +861,12 @@ export function ProfileClient({ initialData }: { initialData: ProfileClientIniti
                   </div>
                 </SettingsField>
 
-                <SettingsField
-                  htmlFor="daily-calorie-goal"
-                  hint={messages.profile.dailyCalorieGoalCopy}
-                  label={messages.profile.dailyCalorieGoal}
-                >
-                  <div className="relative">
-                    <Flame className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      id="daily-calorie-goal"
-                      type="number"
-                      min={MIN_DAILY_CALORIE_GOAL}
-                      max={MAX_DAILY_CALORIE_GOAL}
-                      step={50}
-                      value={dailyCalorieGoal}
-                      onChange={(event) => setDailyCalorieGoal(event.target.value)}
-                      className="pl-9"
-                    />
-                  </div>
-                </SettingsField>
+                <DailyCalorieGoalField
+                  max={MAX_DAILY_CALORIE_GOAL}
+                  min={MIN_DAILY_CALORIE_GOAL}
+                  value={dailyCalorieGoal}
+                  onChange={setDailyCalorieGoal}
+                />
 
                 <SettingsField
                   htmlFor="activity-level"

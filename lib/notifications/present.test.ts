@@ -68,6 +68,17 @@ describe("presentNotification", () => {
     })
   })
 
+  it("says from which day the coach's nutrition targets apply, linking to Meals", () => {
+    const metadata = { change: "set", effectiveDate: "2027-01-11", kind: "nutrition_targets_changed", restKcal: 2041, trainingKcal: 2500 }
+    expect(presentNotification(notification({ metadata }), getMessages("vi"), "vi")).toEqual({
+      href: "/meals",
+      message: "Từ 11/01: ngày tập 2.500 kcal, ngày nghỉ 2.041 kcal.",
+      title: "Coach đã đặt mục tiêu dinh dưỡng",
+    })
+    expect(presentNotification(notification({ metadata: { ...metadata, change: "ended" } }), getMessages("en"), "en").message)
+      .toBe("From Jan 11, the goals in your own profile apply again.")
+  })
+
   it("renders a coach trainee alert in the viewer's language", () => {
     expect(presentNotification(
       notification({

@@ -69,7 +69,7 @@ function resolveNotificationHref(notification: AppNotification) {
       if (kind === "exercise_share_pending") return "/admin?s=exercises"
       if (kind === "exercise_share_reviewed") return "/coach/exercises"
       if (kind === "trainee_swapped_exercise" && traineeId) return `/coach/trainees/${traineeId}`
-      if (kind === "meal_plan_reviewed") return "/meals"
+      if (kind === "meal_plan_reviewed" || kind === "nutrition_targets_changed") return "/meals"
       return null
     default:
       return null
@@ -82,6 +82,12 @@ function formatClockTime(time: string, locale: AppLocale) {
 
   return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone: "UTC" })
     .format(new Date(Date.UTC(2000, 0, 1, Number(match[1]), Number(match[2]))))
+}
+
+/** A `YYYY-MM-DD` day as "11/01" in Vietnamese and "Jan 11" in English, like the push. */
+function formatDay(day: string, locale: AppLocale) {
+  if (locale === "vi") return `${day.slice(8, 10)}/${day.slice(5, 7)}`
+  return new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${day}T00:00:00.000Z`))
 }
 
 function localizeCopy(
@@ -201,6 +207,16 @@ function localizeCopy(
         if (decision === "approved") return { message: reviewed.approved(exercise), title: reviewed.sharedTitle }
         if (decision === "merged") return { message: reviewed.merged(exercise, readString(notification, "targetName")), title: reviewed.sharedTitle }
         return { message: reviewed.rejected(exercise, readString(notification, "note")), title: reviewed.notSharedTitle }
+      }
+      const effectiveDate = readString(notification, "effectiveDate")
+      if (readString(notification, "kind") === "nutrition_targets_changed" && effectiveDate) {
+        const targets = copy.nutritionTargets
+        const day = formatDay(effectiveDate, locale)
+        const change = readString(notification, "change")
+        if (change === "ended" || change === "cancelled") return { message: targets[change].message(day), title: targets[change].title }
+        const kcal = [readNumber(notification, "trainingKcal"), readNumber(notification, "restKcal")]
+        const [training, rest] = kcal.map((value) => value?.toLocaleString(locale === "vi" ? "vi-VN" : "en-US"))
+        return training && rest ? { message: targets.set.message(day, training, rest), title: targets.set.title } : null
       }
       const trainee = readString(notification, "traineeName")
       const from = readString(notification, "oldExerciseName")

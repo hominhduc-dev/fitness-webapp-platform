@@ -290,7 +290,7 @@ describe("buildNutritionWeeks", () => {
       ],
       weekCount: 1,
     })
-    expect(week).toMatchObject({ averageKcal: 2000, averageProteinG: 160, averageSteps: 10000, averageWeightKg: null, cardioMinutes: 50, loggedDays: 2, trainingDays: 2 })
+    expect(week).toMatchObject({ averageKcal: 2000, averageProteinG: 160, averageSteps: 10000, averageWeightKg: null, cardioMinutes: 50, cardioSessions: 2, loggedDays: 2, trainingDays: 2 })
   })
 
   it("holds back the review and today's meals while the week runs", () => {

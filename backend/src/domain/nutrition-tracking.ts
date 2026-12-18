@@ -268,6 +268,8 @@ export type NutritionWeek = {
   averageSteps: number | null
   averageWeightKg: number | null
   cardioMinutes: number
+  /** Days with any cardio. */
+  cardioSessions: number
   /** Against the week before; the percentages here are fractions. */
   changeKg: number | null
   changePct: number | null
@@ -370,6 +372,7 @@ export function buildNutritionWeeks(input: NutritionWeeksInput): NutritionWeek[]
       averageSteps: average(present(days.map((day) => day.steps))),
       averageWeightKg,
       cardioMinutes: days.reduce((sum, day) => sum + (day.cardioMinutes ?? 0), 0),
+      cardioSessions: days.filter((day) => day.cardioMinutes).length,
       changeKg: averageWeightKg == null || previousWeightKg == null ? null : averageWeightKg - previousWeightKg,
       changePct,
       energyBalanceKcal: phase && averageWeightKg != null ? energyBalanceKcal(phase.targetChange, averageWeightKg) : null,

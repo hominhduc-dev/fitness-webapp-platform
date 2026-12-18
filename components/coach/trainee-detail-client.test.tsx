@@ -45,6 +45,9 @@ vi.mock("@/lib/queries/coach", () => ({
     isPending: false,
   }),
 }))
+vi.mock("@/components/coach/nutrition/nutrition-tracking-panel", () => ({
+  NutritionTrackingPanel: () => <div data-testid="nutrition-tracking-panel" />,
+}))
 vi.mock("@/components/coach/trainee-meal-plan-panel", () => ({
   TraineeMealPlanPanel: () => <div data-testid="meal-plan-panel" />,
 }))
