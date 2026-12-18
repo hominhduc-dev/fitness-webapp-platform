@@ -407,6 +407,8 @@ export type SheetsExportResult = {
   rowCount: number
   skippedExerciseCount?: number
   skippedLogCount?: number
+  /** The results were written but the "Program Summary" tab was not. */
+  summaryFailed?: boolean
   spreadsheetUrl?: string
   webhookStatusCode?: number
 }
@@ -560,6 +562,51 @@ export type CoachAlertDetail = {
 }
 
 export type CoachTraineeLiftStatus = "insufficient_data" | "progressing" | "stalled"
+
+/** A program a trainee has a report for (GET /coach/trainees/:id/program-reports). */
+export type ProgramReportOption = {
+  archived: boolean
+  /** Whether the trainee is still on it; a report outlives the assignment. */
+  assigned: boolean
+  id: string
+  lastTrainedAt: string | null
+  logCount: number
+  name: string
+}
+
+export type ProgramReportMuscleGroup = { completedSets: number; name: string; plannedSets: number }
+
+type ProgramReportSessions = { completed: number; due: number; extra: number; planned: number }
+
+/** Planned sets and volume cover the sessions already due, so they compare with what was trained. */
+export type ProgramReportWeek = {
+  averageWeightKg: number | null
+  muscleGroups: ProgramReportMuscleGroup[]
+  sessions: ProgramReportSessions
+  sets: { completed: number; planned: number }
+  status: "after_program" | "current" | "done" | "upcoming"
+  volumeKg: { changePct: number | null; completed: number; planned: number }
+  weekNumber: number
+  /** `YYYY-MM-DD`, a Monday. */
+  weekStart: string
+}
+
+/** One program week by week (GET /coach/trainees/:id/program-reports/:programId). */
+export type ProgramReport = {
+  excluded: { beforeProgram: number; unfinished: number }
+  lifts: Array<{ name: string; status: "insufficient_data" | "progressing" | "stalled" }>
+  program: { archived: boolean; assigned: boolean; durationWeeks: number; goal: string | null; id: string; name: string }
+  /** First and last day of the program, both included. */
+  range: { from: string; to: string }
+  totals: {
+    muscleGroups: ProgramReportMuscleGroup[]
+    sessions: ProgramReportSessions
+    sets: { completed: number; planned: number }
+    volumeKg: { completed: number; planned: number }
+    weightKg: { first: number | null; last: number | null }
+  }
+  weeks: ProgramReportWeek[]
+}
 
 /** One trainee's progress for their coach (GET /coach/trainees/:id/progress-overview). */
 export type CoachTraineeProgressOverview = {
@@ -3082,6 +3129,24 @@ async function fetchCoachTraineeProgressOverview(accessToken: string, traineeId:
   return { ...response.data, bodyMetrics: response.data.bodyMetrics.map(mapBodyMetricEntry) }
 }
 
+async function fetchCoachProgramReports(accessToken: string, traineeId: string): Promise<ProgramReportOption[]> {
+  const response = await request<ApiEnvelope<{ programs: ProgramReportOption[] }>>(
+    `/api/coach/trainees/${traineeId}/program-reports`,
+    accessToken,
+    { cache: "no-store" },
+  )
+  return response.data.programs
+}
+
+async function fetchCoachProgramReport(accessToken: string, traineeId: string, programId: string): Promise<ProgramReport> {
+  const response = await request<ApiEnvelope<{ report: ProgramReport }>>(
+    `/api/coach/trainees/${traineeId}/program-reports/${programId}`,
+    accessToken,
+    { cache: "no-store" },
+  )
+  return response.data.report
+}
+
 async function createCoachTraineeInsight(
   accessToken: string,
   traineeId: string,
@@ -3303,6 +3368,8 @@ export {
   acceptAIDailyWorkout,
   createCoachTraineeInsight,
   fetchCoachTraineeAlertDetail,
+  fetchCoachProgramReport,
+  fetchCoachProgramReports,
   fetchCoachTraineeProgressOverview,
   fetchCoachTraineeInsight,
   acceptAIMealPlan,

@@ -1,7 +1,7 @@
 import type { SerializedProfile } from "./auth.service"
 import { BadRequestError, ExternalServiceError } from "./errors"
 import { getGoogleAccessToken } from "./google-connection.service"
-import { groupLogsIntoSessions, hasSheetPlacement, writeSessionsToSpreadsheet } from "./google-program-export.service"
+import { groupLogsIntoSessions, writeSessionsToSpreadsheet } from "./google-program-export.service"
 import {
   fillProgramWeeks,
   programReferenceRows,
@@ -11,7 +11,7 @@ import { createProgramTemplateSpreadsheet } from "./google-program-template.serv
 import { selectProgramWeekWorkouts, toPlanDays } from "./google-program-week-plan"
 import { WEEK_SHEET_TITLE } from "../domain/google-program-sheet"
 import { assertTrainee, ensurePrisma } from "./fitness-data/shared/guards"
-import { startOfUtcWeek } from "./fitness-data/shared/dates"
+import { programAnchorDay } from "./fitness-data/shared/program-weeks"
 
 /**
  * Exports a trainee's own workout logs into their own copy of the coach's
@@ -32,6 +32,7 @@ import { startOfUtcWeek } from "./fitness-data/shared/dates"
  */
 
 type AssignmentWithProgram = {
+  assignedAt: Date
   id: string
   program: {
     duration: number
@@ -93,21 +94,6 @@ export async function ensureTraineeProgramSheet(
   return created.spreadsheetId
 }
 
-/**
- * Whether the log was trained once the program had started. The backend opens a
- * program for the whole week its start date falls in, so that week's Monday is
- * the boundary. A session trained earlier — a trainee trying the plan before its
- * first week — still records itself as week 1, and writing it would put it on
- * the same rows the real week 1 fills.
- *
- * Deliberately not a comparison of `workoutSnapshot.programId`: a coach adjusting
- * a program forks it under a new id and moves the trainee's logs across without
- * rewriting their snapshots, so a mismatch there is ordinary history.
- */
-function trainedOnceStarted(log: { startedAt: Date }, startDate: Date | null | undefined) {
-  return !startDate || log.startedAt >= startOfUtcWeek(startDate)
-}
-
 function isLostSpreadsheetAccess(error: unknown) {
   if (!(error instanceof ExternalServiceError) || error.code !== "GOOGLE_REQUEST_FAILED") return false
 
@@ -124,7 +110,7 @@ async function exportTraineeLogsToGoogleDrive(
 
   const rangeLogs = await db.workoutLog.findMany({
     orderBy: { startedAt: "asc" },
-    select: { exerciseSnapshot: true, id: true, programId: true, startedAt: true, workoutSnapshot: true },
+    select: { exerciseSnapshot: true, id: true, plannedDate: true, programId: true, startedAt: true, workoutSnapshot: true },
     where: {
       completedAt: { not: null },
       startedAt: { gte: input.from, lt: input.to },
@@ -142,6 +128,7 @@ async function exportTraineeLogsToGoogleDrive(
     ? await db.programAssignment.findMany({
         orderBy: { assignedAt: "asc" },
         select: {
+          assignedAt: true,
           id: true,
           program: {
             select: {
@@ -221,15 +208,17 @@ async function exportTraineeLogsToGoogleDrive(
     // A date-pinned session has no week or day to land on, and one trained before
     // the program started would claim week 1's rows; both are counted as skipped
     // rather than failing — or overwriting — the logs that belong here.
-    const logs = rangeLogs.filter(
-      (log) =>
-        log.programId === assignment.program.id &&
-        hasSheetPlacement(log) &&
-        trainedOnceStarted(log, assignment.program.startDate),
+    //
+    // Deliberately not a comparison of `workoutSnapshot.programId`: a coach adjusting
+    // a program forks it under a new id and moves the trainee's logs across without
+    // rewriting their snapshots, so a mismatch there is ordinary history.
+    const anchorDay = programAnchorDay({ assignedAt: assignment.assignedAt, startDate: assignment.program.startDate })
+    const { placedLogCount, sessions } = groupLogsIntoSessions(
+      rangeLogs.filter((log) => log.programId === assignment.program.id),
+      () => anchorDay,
     )
-    if (logs.length === 0) continue
+    if (placedLogCount === 0) continue
 
-    const sessions = groupLogsIntoSessions(logs)
     let spreadsheetId = await ensureTraineeProgramSheet(traineeToken, assignment, {
       email: profile.email,
       name: profile.name,
@@ -264,7 +253,7 @@ async function exportTraineeLogsToGoogleDrive(
       url: written.spreadsheetUrl,
       weeks: [...sessions.keys()].sort((left, right) => left - right).map((week) => week + 1),
     })
-    exportedLogCount += logs.length
+    exportedLogCount += placedLogCount
     rowCount += written.rowCount
     skippedExerciseCount += written.skippedExerciseCount
   }

@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { queryKeys } from "@/lib/queries/keys"
+import { useUserQuery } from "@/lib/queries/scoped"
 import { requireAccessToken } from "@/lib/queries/token"
 import {
   approveTraineeExerciseSwap,
@@ -22,6 +23,8 @@ import {
   respondToCoachInvite,
   createCoachTraineeInsight,
   fetchCoachTraineeInsight,
+  fetchCoachProgramReport,
+  fetchCoachProgramReports,
   fetchCoachTraineeProgressOverview,
   type CoachInsightWindow,
 } from "@/lib/fitness/api"
@@ -217,6 +220,29 @@ export function useCoachTraineeProgress(traineeId: string) {
     queryKey: queryKeys.coach.traineeProgress(traineeId),
     staleTime: 60_000,
   })
+}
+
+/** The coach's programs a trainee is on or has trained, the running one first. */
+export function useCoachProgramReports(traineeId: string, enabled = true) {
+  return useUserQuery({
+    enabled,
+    queryFn: async () => fetchCoachProgramReports(await requireAccessToken(), traineeId),
+    queryKey: queryKeys.coach.programReports(traineeId),
+    staleTime: 60_000,
+  })
+}
+
+/** Shared by the report screen and the Excel export, so both read one cache entry. */
+export function coachProgramReportOptions(traineeId: string, programId: string) {
+  return {
+    queryFn: async () => fetchCoachProgramReport(await requireAccessToken(), traineeId, programId),
+    queryKey: queryKeys.coach.programReport(traineeId, programId),
+    staleTime: 60_000,
+  }
+}
+
+export function useCoachProgramReport(traineeId: string, programId: string | undefined) {
+  return useUserQuery({ ...coachProgramReportOptions(traineeId, programId ?? ""), enabled: Boolean(programId) })
 }
 
 /** The saved AI report for a trainee and window; reading it never calls the AI. */

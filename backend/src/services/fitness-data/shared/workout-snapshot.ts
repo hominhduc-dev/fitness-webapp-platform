@@ -24,12 +24,16 @@ type WorkoutLogSnapshotSet = {
   targetReps?: number | null
   /** The effort the coach prescribed for this set, copied from the plan; `rir` is what was logged. */
   targetRir?: number | null
+  /** The load the coach prescribed; `weight` is what was lifted. Absent on a set the trainee added. */
+  targetWeight?: number | null
   /** The rep cadence prescribed for this set, copied from the plan, e.g. "3-1-1-0". */
   tempo?: string | null
   weight?: number | null
 }
 
 type WorkoutLogSnapshotExercise = {
+  /** The program slot the exercise was trained from. */
+  id?: string | null
   exercise?: {
     id?: string | null
     muscleGroup?: string | null

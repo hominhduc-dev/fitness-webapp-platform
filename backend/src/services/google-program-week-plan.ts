@@ -1,3 +1,4 @@
+export { selectProgramWeekWorkouts } from "../domain/program-week"
 import { formatSetIntensityMethodCell, type SetIntensityAssignment } from "../domain/set-intensity-tag"
 import { formatSetTempoCell, type SetTempoAssignment } from "../domain/set-tempo"
 import type { PlanDay, PlanExercise } from "./google-program-plan.service"
@@ -51,29 +52,6 @@ export type SourceWorkout = {
  */
 export function variationDisplayName(variation: SourceExercise["variation"]) {
   return variation.isDefault ? variation.exercise.name : `${variation.exercise.name} (${variation.name})`
-}
-
-/**
- * The workouts that make up program week `weekIndex`, matching what the trainee
- * is shown: a week the coach did not author repeats the last authored week
- * before it.
- *
- * Workouts pinned to a calendar date are left out. They are one-off entries on
- * a trainee's schedule rather than part of a repeatable program, and the sheet
- * has nowhere to say "this row only applies to 12 March".
- */
-export function selectProgramWeekWorkouts<T extends Pick<SourceWorkout, "scheduledDate" | "weekIndex">>(
-  workouts: readonly T[],
-  weekIndex: number,
-): T[] {
-  const recurring = workouts.filter((workout) => !workout.scheduledDate)
-  if (recurring.length === 0) return []
-
-  const authoredWeeks = [...new Set(recurring.map((workout) => Math.max(0, Math.round(workout.weekIndex ?? 0))))]
-  const atOrBefore = authoredWeeks.filter((week) => week <= weekIndex)
-  const effectiveWeek = atOrBefore.length > 0 ? Math.max(...atOrBefore) : Math.min(...authoredWeeks)
-
-  return recurring.filter((workout) => Math.max(0, Math.round(workout.weekIndex ?? 0)) === effectiveWeek)
 }
 
 /**

@@ -85,7 +85,7 @@ export function ExportWorkoutDialog({ programs = [] }: ExportWorkoutDialogProps)
     const detail = await queries.traineeProgram(program.id)
 
     const start = formatDateToISO(getProgramStartDate(program.assignedAt, program.duration, program.startDate))
-    return buildPlannedSessions(detail.workouts, start)
+    return buildPlannedSessions(detail.workouts, start, program.duration)
   }
 
   return (

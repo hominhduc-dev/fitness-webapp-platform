@@ -130,6 +130,7 @@ Route-specific `layout.tsx` files enforce role early bằng `requireAppUser({ ro
 - Trainee hub: danh sách ở cột trái bám khi cuộn trên desktop (`lg`), có nút thu gọn/mở rộng khi đang xem học viên. Thu gọn thành dải avatar 72px, vẫn chọn được học viên; hover/focus icon Users ở đầu hiện nút mở, chỉ bấm mới mở. Giữ roster mounted để bảo toàn tìm kiếm và bộ lọc, lưu trạng thái sau reload; mobile giữ luồng danh sách/chi tiết riêng.
 - `ShellMain` dùng `overflow-clip` tại `/coach/trainees` và các route con để sticky roster/tabs bám document scroll; không tạo scroll container `overflow-auto` không giới hạn chiều cao tại đây.
 - Trang chi tiết học viên truyền `headerFacts` từ SSR vào `CoachTraineeDetailClient`; header học viên + thanh 5 tab (`Overview`, `Progress`, `Nutrition`, `Workout logs`, `AI`) nằm trong một sticky wrapper và tự thu gọn thành một hàng mảnh khi cuộn trên desktop (`md+`). Nút `Assign program` mở Dialog từ mọi tab; Overview giữ cockpit hành động gọn (cảnh báo thu gọn khi trống, KPI, Today Status, Program thống nhất, Recent Activity, Body Metrics kèm TB 7 ngày/mục tiêu, Coach Notes) còn biểu đồ Strength/Volume/Readiness/Compliance/Consistency nằm ở tab `Progress`. Trạng thái rỗng desktop của `/coach/trainees` (`TraineeHubEmpty`) hiển thị tổng quan roster và nhóm cần chú ý.
+- Tab `Workout logs` có hai chế độ `Theo tuần | Theo program`. Báo cáo program (`components/coach/program-report-panel.tsx`) và sheet Excel `Program Summary` chỉ hiển thị số từ `useCoachProgramReport`; không tự cộng lại ở client.
 
 ### Streaming/loading
 

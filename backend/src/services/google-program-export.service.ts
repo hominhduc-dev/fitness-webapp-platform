@@ -4,7 +4,17 @@ import { getGoogleAccessToken } from "./google-connection.service"
 import { parseGoogleProgramRows } from "./google-program-import.service"
 import { assertCoach, assertCoachOwnsTrainee, ensurePrisma } from "./fitness-data/shared/guards"
 import { BadRequestError, ExternalServiceError } from "./errors"
+import { logger } from "../lib/logger"
+import { logProgramWeek, programAnchorDay } from "./fitness-data/shared/program-weeks"
+import { getCoachProgramReport, type ProgramReport } from "./program-report.service"
 import { buildReferenceRows, REFERENCE_SHEET_TITLE, WEEK_SHEET_TITLE } from "../domain/google-program-sheet"
+import {
+  buildProgramSummaryRequests,
+  buildProgramSummaryRows,
+  PROGRAM_SUMMARY_FALLBACK_TITLE,
+  PROGRAM_SUMMARY_MARKER,
+  PROGRAM_SUMMARY_TITLE,
+} from "../domain/program-summary-sheet"
 import { formatSetIntensityMethodCell, isSetIntensityTag, type SetIntensityAssignment } from "../domain/set-intensity-tag"
 import type { PlanDay } from "./google-program-plan.service"
 import { refreshWeekPlan } from "./google-program-plan-refresh"
@@ -316,40 +326,47 @@ export async function describeGoogleSpreadsheetConflict(
 }
 
 /**
- * Sorts completed logs into the week tab each belongs on.
- *
- * The week comes from the log's own snapshot rather than from its date: the
- * snapshot records which program week the trainee was working through, so a
- * session trained late still lands on the week it was prescribed for.
- */
-/**
- * Whether a log says which program week and day it was trained as. A workout
- * pinned to a calendar date carries neither, and neither does a log from before
+ * Whether a log was trained as a weekly session of the program. A workout pinned
+ * to a calendar date has no week or day, and neither does a log from before
  * snapshots recorded them — the sheet has no row for either.
  */
-export function hasSheetPlacement(log: { exerciseSnapshot: unknown; workoutSnapshot: unknown }) {
+function hasSheetPlacement(log: { exerciseSnapshot: unknown; workoutSnapshot: unknown }) {
   const snapshot = log.workoutSnapshot as { scheduledDay?: number; weekIndex?: number } | null
-  // `weekIndex` counts from 0, so week 0 is the coach's "Week 1" sheet. Logs
-  // recorded before the importer was corrected carry a 1-based index and land
-  // one sheet late; they are the reason this only checks for a negative.
   return Boolean(snapshot && Number.isInteger(snapshot.weekIndex) && snapshot.weekIndex! >= 0 && Number.isInteger(snapshot.scheduledDay) && Array.isArray(log.exerciseSnapshot))
 }
 
-export function groupLogsIntoSessions(
-  logs: ReadonlyArray<{ exerciseSnapshot: unknown; workoutSnapshot: unknown }>,
+/**
+ * Sorts completed logs into the week tab each belongs on, and counts how many
+ * had one.
+ *
+ * The week is the calendar week of the program the session was planned for, as
+ * in the report. The snapshot's own `weekIndex` is the week the coach *authored*:
+ * a program written as one repeating week records 0 on every log, which would
+ * pile the whole program onto "Week 1". A session trained late keeps its planned
+ * date, so it still lands on the week it was prescribed for.
+ *
+ * A log with no row in the sheet, or trained before week 1, is left out.
+ */
+export function groupLogsIntoSessions<T extends { exerciseSnapshot: unknown; plannedDate?: Date | null; startedAt: Date; workoutSnapshot: unknown }>(
+  logs: readonly T[],
+  anchorDayOf: (log: T) => string | null,
 ) {
   const sessions = new Map<number, ExportSession[]>()
+  let placedLogCount = 0
 
   for (const log of logs) {
-    if (!hasSheetPlacement(log)) throw new BadRequestError("Log cũ thiếu snapshot tuần/ngày. Không thể xác định sheet đích an toàn.")
-    const snapshot = log.workoutSnapshot as { scheduledDay: number; weekIndex: number }
-    const week = snapshot.weekIndex
+    const anchorDay = anchorDayOf(log)
+    if (!anchorDay || !hasSheetPlacement(log)) continue
+    const week = logProgramWeek(log, anchorDay)
+    if (week < 0) continue
+    placedLogCount += 1
+    const snapshot = log.workoutSnapshot as { scheduledDay: number }
     const exercises = log.exerciseSnapshot as unknown as ExportExercise[]
     if (exercises.some((exercise) => !exercise || !Array.isArray(exercise.sets))) throw new BadRequestError("Snapshot bài tập không hợp lệ.")
     sessions.set(week, [...(sessions.get(week) ?? []), { week, day: snapshot.scheduledDay, exercises }])
   }
 
-  return sessions
+  return { placedLogCount, sessions }
 }
 
 /**
@@ -421,20 +438,70 @@ export async function writeSessionsToSpreadsheet(
   return { rowCount, skippedExerciseCount, spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit` }
 }
 
-export async function exportGoogleProgramLogs(profile: SerializedProfile, traineeId: string, logIds: string[]) {
+/**
+ * Writes the report to the app's own "Program Summary" tab. A coach's tab that
+ * happens to have the name is left alone, and the report goes to one beside it.
+ */
+async function writeProgramSummary(token: string, spreadsheetId: string, report: ProgramReport, traineeName: string) {
+  const { sheetProperties } = await fetchSpreadsheetMeta(token, spreadsheetId)
+  const rows = buildProgramSummaryRows(report, traineeName)
+
+  for (const title of [PROGRAM_SUMMARY_TITLE, PROGRAM_SUMMARY_FALLBACK_TITLE]) {
+    const existing = sheetProperties.find((sheet) => sheet.title === title)
+    if (existing && (await fetchSheetValues(token, spreadsheetId, title))[0]?.[0] !== PROGRAM_SUMMARY_MARKER) continue
+
+    const usedIds = new Set(sheetProperties.map((sheet) => sheet.sheetId))
+    let sheetId = existing?.sheetId ?? randomInt(1, 2_000_000_000)
+    while (!existing && usedIds.has(sheetId)) sheetId = randomInt(1, 2_000_000_000)
+
+    await batchUpdateSpreadsheet(token, spreadsheetId, buildProgramSummaryRequests(rows, {
+      ...existing?.gridProperties,
+      exists: Boolean(existing),
+      sheetId,
+      title,
+    }))
+    return
+  }
+
+  throw new BadRequestError(`File đã có sẵn hai tab "${PROGRAM_SUMMARY_TITLE}" và "${PROGRAM_SUMMARY_FALLBACK_TITLE}" không do YeahBuddy tạo.`)
+}
+
+/** `summaryProgramId` also writes that program's report to its own tab, once the results are in. */
+export async function exportGoogleProgramLogs(
+  profile: SerializedProfile,
+  traineeId: string,
+  logIds: string[],
+  { summaryProgramId }: { summaryProgramId?: string } = {},
+) {
   assertCoach(profile)
-  await assertCoachOwnsTrainee(profile.id, traineeId)
+  const trainee = await assertCoachOwnsTrainee(profile.id, traineeId)
   const db = ensurePrisma()
   const logs = await db.workoutLog.findMany({ where: { id: { in: logIds }, userId: traineeId, completedAt: { not: null } }, orderBy: { startedAt: "asc" } })
   if (!logs.length) throw new BadRequestError("Không có buổi tập đã hoàn thành.")
   const programIds = [...new Set(logs.flatMap((log) => log.programId ? [log.programId] : []))]
-  const programs = await db.program.findMany({ where: { id: { in: programIds }, createdById: profile.id } })
+  const programs = await db.program.findMany({
+    include: { assignments: { select: { assignedAt: true }, where: { userId: traineeId } } },
+    where: { createdById: profile.id, id: { in: programIds } },
+  })
   if (programs.length !== programIds.length || logs.some((log) => !log.programId)) throw new BadRequestError("Log không thuộc chương trình của coach.")
   const spreadsheetIds = [...new Set(programs.map((program) => program.googleSpreadsheetId))]
   if (spreadsheetIds.length !== 1 || !spreadsheetIds[0] || programs.some((program) => !program.googleSheetName)) throw new BadRequestError("Chọn log của một spreadsheet đã import.")
   const spreadsheetId = spreadsheetIds[0]
   await assertSpreadsheetNotSharedWithAnotherTrainee(db, spreadsheetId, traineeId, profile.id)
-  const sessions = groupLogsIntoSessions(logs)
+  const anchors = new Map<string, string | null>()
+  for (const program of programs) {
+    const assignedAt = program.assignments[0]?.assignedAt
+    const firstLog = program.startDate || assignedAt ? null : await db.workoutLog.findFirst({
+      orderBy: { startedAt: "asc" },
+      select: { plannedDate: true, startedAt: true },
+      where: { programId: program.id, userId: traineeId },
+    })
+    anchors.set(program.id, programAnchorDay({ assignedAt, firstLog, startDate: program.startDate }))
+  }
+  const { placedLogCount, sessions } = groupLogsIntoSessions(logs, (log) => anchors.get(log.programId!) ?? null)
+  if (placedLogCount === 0) {
+    throw new BadRequestError("Không có buổi tập nào ghi được vào sheet: các buổi này gắn ngày cố định, thiếu tuần/ngày hoặc tập trước khi chương trình bắt đầu.")
+  }
   const sourceNames = [...new Set(programs.map((program) => program.googleSheetName!))]
   if (sourceNames.length !== 1) throw new BadRequestError("Các chương trình dùng sheet tuần mẫu khác nhau.")
   // The program in the app is the plan: a coach edits it there after importing
@@ -460,10 +527,23 @@ export async function exportGoogleProgramLogs(profile: SerializedProfile, traine
   const token = await getGoogleAccessToken(profile)
   const planForWeek = (weekIndex: number) => toPlanDays(selectProgramWeekWorkouts(workouts, weekIndex))
   const writeOptions = { planForWeek, referenceRows: programReferenceRows(workouts) }
+  // The results are already in the sheet by now, so a summary that cannot be
+  // written is reported beside them instead of failing the export.
+  const writeSummary = async (targetSpreadsheetId: string) => {
+    if (!summaryProgramId) return {}
+    try {
+      const report = await getCoachProgramReport(profile, traineeId, summaryProgramId)
+      await writeProgramSummary(token, targetSpreadsheetId, report, trainee.name)
+      return {}
+    } catch (error) {
+      logger.warn("unable to write the Program Summary tab", { error, programId: summaryProgramId })
+      return { summaryFailed: true }
+    }
+  }
 
   try {
     const { rowCount, skippedExerciseCount, spreadsheetUrl } = await writeSessionsToSpreadsheet(token, spreadsheetId, sourceNames[0], sessions, writeOptions)
-    return { exported: true, logCount: logs.length, rowCount, skippedExerciseCount, spreadsheetUrl }
+    return { exported: true, logCount: placedLogCount, rowCount, skippedExerciseCount, spreadsheetUrl, ...(await writeSummary(spreadsheetId)) }
   } catch (error) {
     if (!isLostSpreadsheetAccess(error)) throw error
   }
@@ -481,10 +561,11 @@ export async function exportGoogleProgramLogs(profile: SerializedProfile, traine
 
   return {
     exported: true,
-    logCount: logs.length,
+    logCount: placedLogCount,
     recreatedSpreadsheet: true,
     rowCount,
     skippedExerciseCount,
     spreadsheetUrl,
+    ...(await writeSummary(created.spreadsheetId)),
   }
 }

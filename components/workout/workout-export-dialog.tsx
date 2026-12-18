@@ -16,7 +16,7 @@ import { useLocale } from "@/components/providers/locale-provider"
 import { WorkoutLogsPreview } from "@/components/workout/workout-logs-preview"
 import type { PlannedSession } from "@/components/workout-export-excel"
 import { formatDisplayDate } from "@/lib/fitness/date-range"
-import type { SheetsExportFile, SheetsExportResult } from "@/lib/fitness/api"
+import type { ProgramReport, SheetsExportFile, SheetsExportResult } from "@/lib/fitness/api"
 import type { BodyMetricEntry } from "@/lib/fitness/types"
 import { cn } from "@/lib/utils"
 import type { WorkoutLog } from "@/lib/types"
@@ -59,9 +59,11 @@ export type WorkoutExportDialogConfig = {
   description?: string
   dialogContentClassName?: string
   dialogOverlayClassName?: string
-  exportToSheets: (context: ExportContext) => Promise<Pick<SheetsExportResult, "files" | "logCount" | "rowCount" | "skippedExerciseCount" | "skippedLogCount">>
+  exportToSheets: (context: ExportContext) => Promise<Pick<SheetsExportResult, "files" | "logCount" | "rowCount" | "skippedExerciseCount" | "skippedLogCount" | "summaryFailed">>
   loadBodyMetrics?: (context: ExportContext) => Promise<BodyMetricEntry[]>
   loadLogs: (context: ExportContext) => Promise<WorkoutLog[]>
+  /** Behind the Excel "Program Summary" sheet; only read in Program mode. */
+  loadProgramReport?: (context: ExportContext) => Promise<ProgramReport>
   /** Programs offered in the Program-mode picker. Omit when the program is fixed. */
   programs?: ExportProgramOption[]
   /** Resolve the date range for Program mode (Week mode is handled internally). */
@@ -208,6 +210,7 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
       const bodyMetrics = config.loadBodyMetrics
         ? await config.loadBodyMetrics({ ...selection, range })
         : undefined
+      const programReport = mode === "program" ? await config.loadProgramReport?.({ ...selection, range }) : undefined
 
       const { downloadWorkoutLogs } = await import("@/components/workout-export-excel")
       await downloadWorkoutLogs(logs, {
@@ -215,6 +218,7 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
         from: range.from,
         label: range.label,
         plannedSessions,
+        programReport,
         programStartDate: range.programStartDate,
         subjectName: selectedSubject?.name,
         to: range.to,
@@ -245,6 +249,7 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
       const skipped = [
         result.skippedLogCount ? messages.workoutPage.exportSheetsSkipped(result.skippedLogCount) : "",
         result.skippedExerciseCount ? messages.workoutPage.exportSheetsSkippedExercises(result.skippedExerciseCount) : "",
+        result.summaryFailed ? messages.workoutPage.exportSheetsSummaryFailed : "",
       ].filter(Boolean)
       setNotice([messages.workoutPage.exportSheetsDone(result.logCount, result.rowCount), ...skipped].join(" "))
       setExportedFiles(result.files ?? [])
