@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const file = path.resolve(__dirname, '../docs/fitness-platform-diagram.drawio');
+const file = path.resolve(__dirname, '../docs/architecture/fitness-platform-diagram.drawio');
 const esc = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const specifications = [
   {

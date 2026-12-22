@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const esc = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-const file = path.resolve(__dirname, '../docs/fitness-platform-diagram.drawio');
+const file = path.resolve(__dirname, '../docs/architecture/fitness-platform-diagram.drawio');
 const msg = (a,b,label,reply=false) => ({ type:'message', a,b,label,reply });
 const self = (a,label) => msg(a,a,label);
 const open = (kind,label) => ({type:'open',kind,label});

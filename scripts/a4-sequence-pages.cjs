@@ -90,7 +90,7 @@ function build(spec,index){
   return {id:`${spec.code.toLowerCase()}-sequence`,xml:`<diagram id="${spec.code.toLowerCase()}-sequence" name="${index+7} - Sequence ${spec.code}"><mxGraphModel adaptiveColors="auto" grid="0" page="1" pageScale="1" pageWidth="1169" pageHeight="827" background="#ffffff"><root>${cells.join('\n')}</root></mxGraphModel></diagram>`,svg:svg.join('\n')};
 }
 async function main(){
-  const file=path.resolve(__dirname,'../docs/fitness-platform-diagram.drawio');
+  const file=path.resolve(__dirname,'../docs/architecture/fitness-platform-diagram.drawio');
   const original=fs.readFileSync(file,'utf8');
   const pages=specs.map(build);let updated=original;
   for(const page of pages){const pattern=new RegExp(`<diagram\\b[^>]*\\bid="${page.id}"[^>]*>[\\s\\S]*?<\\/diagram>`);if(!pattern.test(updated))throw Error(`Missing ${page.id}`);updated=updated.replace(pattern,page.xml);}

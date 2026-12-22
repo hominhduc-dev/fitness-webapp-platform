@@ -3,7 +3,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const selected = ['AI-UC02', 'AI-UC04', 'AI-UC06', 'AI-UC07'];
 const detailIds = new Set(selected.map(code => code.toLowerCase() + '-detail'));
-const diagramFile = path.join(root, 'docs/fitness-platform-diagram.drawio');
+const diagramFile = path.join(root, 'docs/architecture/fitness-platform-diagram.drawio');
 let diagram = fs.readFileSync(diagramFile, 'utf8');
 diagram = diagram.replace(/<diagram\b[^>]*>[\s\S]*?<\/diagram>/g, page => {
   const id = page.match(/^<diagram\b[^>]*\bid="([^"]+)"/)?.[1];

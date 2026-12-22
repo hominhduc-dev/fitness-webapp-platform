@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const output = path.resolve(__dirname, '../docs/fitness-platform-diagram.drawio');
+const output = path.resolve(__dirname, '../docs/architecture/fitness-platform-diagram.drawio');
 const escape = (value) => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const cells = ['<mxCell id="0"/>', '<mxCell id="1" parent="0"/>'];
 const font = 'html=1;fontFamily=Times New Roman;fontSize=23;fontColor=#172334;';

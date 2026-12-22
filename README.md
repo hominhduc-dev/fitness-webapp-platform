@@ -1,47 +1,22 @@
 # YeahBuddy Fitness
 
-> An open-source full-stack fitness platform for trainees, coaches, and small coaching teams.
+[Open YeahBuddy](https://www.hominhduc.me/) · [Screenshots](#screenshots) · [Run locally](#getting-started) · [Architecture](#architecture) · [Documentation](docs/README.md)
 
-YeahBuddy helps trainees log workouts, track nutrition, monitor body metrics, follow coach-assigned programs, and review progress in one place. Coaches can build training programs, assign them to clients, review workout logs, leave feedback, and manage check-ins.
+YeahBuddy is a fitness tracker and coaching platform for web and mobile. A coach can assign a training program, set nutrition targets for a date range and review a trainee's weekly progress. Trainees can also train independently, log sets offline and sync them when they reconnect.
 
-The app is built as a monorepo:
+The interface supports Vietnamese and English. [Install the PWA](https://www.hominhduc.me/install?lang=en) to launch it from a phone's home screen.
 
-- **Frontend:** Next.js 16 App Router, React 19, TypeScript, Tailwind CSS v4, shadcn/ui
-- **Backend:** Express 4, TypeScript, Prisma 6
-- **Database/Auth:** PostgreSQL and Supabase Auth
-- **AI features:** optional Anthropic or OpenAI provider for workout and meal-plan generation
+## Roles and features
 
-UI copy is localized for Vietnamese and English.
-
----
-
-## Contents
-
-- [Screenshots](#screenshots)
-- [Features](#features)
-- [Screens and Roles](#screens-and-roles)
-- [Tech Stack](#tech-stack)
-- [Architecture](#architecture)
-- [System Diagrams](#system-diagrams)
-- [Repository Structure](#repository-structure)
-- [Getting Started](#getting-started)
-- [Environment Variables](#environment-variables)
-- [Database Setup](#database-setup)
-- [Useful Scripts](#useful-scripts)
-- [Testing and Quality](#testing-and-quality)
-- [API Overview](#api-overview)
-- [Project Conventions](#project-conventions)
-- [Deployment Notes](#deployment-notes)
-- [Contributing](#contributing)
-- [Security](#security)
-- [Third-party Assets](#third-party-assets)
-- [License](#license)
-
----
+| Role | Start page | Workflows |
+| --- | --- | --- |
+| Trainee | `/dashboard` | Plan sessions, log sets and meals, track weight and personal records, connect with a coach. |
+| Coach | `/coach` | Build and assign programs, review logs, export program reports and compare daily intake with nutrition targets. |
+| Admin | `/admin` | Review coach applications, manage accounts and shared exercise and food libraries, inspect audit logs. |
 
 ## Screenshots
 
-Captured from the running app with demo data (fictional users, Vietnamese UI). More in [`docs/screenshots/`](docs/screenshots); retake them with `npm run screenshots` ([how](scripts/screenshots/README.md)).
+These [screenshots](docs/screenshots/) show the Vietnamese interface with fictional demo accounts. See the [capture guide](scripts/screenshots/README.md) to reproduce them.
 
 ### Trainee – mobile
 
@@ -65,131 +40,32 @@ Captured from the running app with demo data (fictional users, Vietnamese UI). M
 
 ---
 
-## Features
-
-### For Trainees
-
-- Log workouts with sets, reps, weight, RIR, completion state, and notes
-- Follow coach-assigned programs or create personal routines
-- View weekly schedule and today's workout
-- Track workout history, volume, streaks, frequency, and PRs
-- Log meals and food items with calories and macros
-- Track weight and body measurements
-- Generate workout programs and meal plans with an optional AI provider
-- Discover coaches and request coaching
-
-### For Coaches
-
-- Create, edit, archive, and assign training programs
-- Build workouts with ordered exercises and target sets
-- Monitor trainee compliance and weekly activity
-- Review trainee logs, body metrics, check-ins, and recent PRs
-- Comment on workout logs
-- Import programs from Google Sheets when configured
-- Manage a coach-owned exercise library
-
-### For Admins
-
-- Manage users, roles, and active state
-- Review coach requests and coach-trainee connections
-- Curate global exercise and food data
-- Inspect platform metrics and audit logs
-
-### Cross-cutting
-
-- Supabase email/password and OAuth auth flow
-- Cookie-based SSR sessions through `@supabase/ssr`
-- Server-side role enforcement
-- Consistent API error envelope
-- Structured backend logging
-- Rate limits for authenticated and AI-heavy routes
-- Web push notifications for reminders and coach/trainee activity
-- Excel-style export helpers and optional n8n webhook export
-
----
-
-## Screens and Roles
-
-| Role | Default Area | Main Capabilities |
-|---|---|---|
-| `trainee` | `/dashboard` | Training, meals, progress, schedule, AI generation, coach discovery |
-| `coach` | `/coach` | Programs, assignments, trainee monitoring, check-ins, workout feedback |
-| `admin` | `/admin` | Platform operations, users, library curation, audit logs |
-
-Public users land on `/` and can open the auth modal. After login, the app redirects users to the correct role area.
-
----
-
-## Tech Stack
-
-### Frontend
-
-- Next.js 16 with App Router
-- React 19
-- TypeScript 5
-- Tailwind CSS v4
-- shadcn/ui and Radix UI primitives
-- Recharts
-- TanStack Query
-- `@supabase/ssr`
-- `lucide-react`
-
-### Backend
-
-- Node.js
-- Express 4
-- TypeScript
-- Prisma 6
-- PostgreSQL
-- Supabase Auth and Storage
-- Zod validation
-- Vitest
-
-### Optional Integrations
-
-- Anthropic or OpenAI for AI workout and meal-plan generation
-- Google OAuth, Google Sheets, and Drive APIs for program imports
-- Huawei Health Service Kit cloud sync for trainee recovery/activity data
-- Web Push (VAPID) for reminder and activity notifications
-- Cloudinary for exercise media hosting
-- n8n webhook for workout-log export
-
----
-
 ## Architecture
 
-![YeahBuddy system architecture](docs/architecture.png)
+![YeahBuddy request paths from the PWA through Next.js and Express to Supabase and optional services](docs/architecture/system.png)
 
-At a high level:
+[Excalidraw source](docs/architecture/system.excalidraw) · [View SVG](docs/architecture/system.svg) · [AI use cases, sequences, ERD and classes](docs/architecture/fitness-platform-diagram.drawio)
 
-1. The browser uses the Next.js frontend.
-2. Frontend requests to `/backend/api/*` are rewritten to the Express backend.
-3. The frontend sends the Supabase access token with authenticated API calls.
-4. The backend verifies the token, syncs the local profile, enforces role access, and runs business logic.
-5. Prisma reads and writes application data in PostgreSQL.
-6. Optional AI and import/export providers are called only by the backend.
+1. **Browser and PWA.** React 19 and TanStack Query manage the interactive UI and server data. The service worker and IndexedDB support offline workout logging.
+2. **Next.js 16.** The App Router renders pages on the server. Browser requests to `/backend/api/*` are [rewritten](next.config.mjs) to Express at `/api/*`. Server components [call the API directly](lib/supabase/config.ts).
+3. **Express 4.** The API verifies the Supabase access token on protected requests, checks role and resource access, and runs the [domain services](backend/src/services/). The backend process also [starts background workers](backend/src/index.ts) for agent runs, notifications and scheduled syncs.
+4. **Persistence.** Prisma 6 reads and writes [PostgreSQL application data](backend/prisma/schema.prisma). Supabase Auth manages identity and Supabase Storage holds assets such as profile photos.
 
-Editable diagrams are available in:
+### Optional integrations
 
-- [`docs/architecture.drawio`](docs/architecture.drawio)
-- [`docs/use-cases.drawio`](docs/use-cases.drawio)
-- [`docs/sequence-diagrams.drawio`](docs/sequence-diagrams.drawio)
-- [`docs/erd-system/README.md`](docs/erd-system/README.md)
+- Anthropic or OpenAI for workout and meal planning.
+- Google Sheets and Drive for importing programs and exporting reports.
+- Huawei Health for activity and recovery data.
+- Web Push for reminders and Cloudinary for exercise media.
 
-## System Diagrams
+## Developer guide
 
-Archify diagrams are available as standalone interactive HTML files with pan, zoom, view focus, and export controls:
-
-| Diagram | HTML | Spec |
-|---|---|---|
-| ERD overview | [`docs/archify/erd.html`](docs/archify/erd.html) | [`docs/archify/erd.architecture.json`](docs/archify/erd.architecture.json) |
-| Class and module overview | [`docs/archify/class.html`](docs/archify/class.html) | [`docs/archify/class.architecture.json`](docs/archify/class.architecture.json) |
-| Use case map | [`docs/archify/use-case.html`](docs/archify/use-case.html) | [`docs/archify/use-case.workflow.json`](docs/archify/use-case.workflow.json) |
-| Core request sequence | [`docs/archify/sequence.html`](docs/archify/sequence.html) | [`docs/archify/sequence.sequence.json`](docs/archify/sequence.sequence.json) |
-
-The Archify source specs are validated with the `showcase` quality profile before the HTML artifacts are generated.
-
----
+| Task | Reference |
+| --- | --- |
+| Set up a local environment | [Getting started](#getting-started) · [Environment variables](#environment-variables) · [Database setup](#database-setup) |
+| Navigate the codebase | [Repository structure](#repository-structure) · [API overview](#api-overview) · [Feature plans](docs/README.md#feature-plans) |
+| Develop and verify changes | [Useful scripts](#useful-scripts) · [Testing and quality](#testing-and-quality) · [Project conventions](#project-conventions) |
+| Ship or contribute | [Deployment](#deployment-notes) · [Contributing](#contributing) · [Security](#security) · [License](#license) |
 
 ## Repository Structure
 
@@ -203,7 +79,7 @@ The Archify source specs are validated with the `showcase` quality profile befor
 ├── components/                  # Feature UI and shadcn/ui primitives
 ├── lib/                         # Frontend API clients, auth, i18n, types
 ├── public/                      # Static assets
-├── docs/                        # Architecture, ERD, sequence, and use-case docs
+├── docs/                        # Architecture, screenshots and feature plans
 ├── backend/
 │   ├── prisma/                  # Canonical Prisma schema and migrations
 │   ├── src/
@@ -244,8 +120,8 @@ cd fitness-webapp-platform
 ### 2. Install Dependencies
 
 ```bash
-npm install
-npm install --prefix backend
+npm ci
+npm --prefix backend ci
 ```
 
 ### 3. Create Environment Files
@@ -303,7 +179,7 @@ npm run dev
 npm run dev:backend
 ```
 
-Then visit [http://localhost:3000](http://localhost:3000).
+Visit [http://localhost:3000](http://localhost:3000). Express listens on port 4000 by default. The [backend launcher](scripts/dev-backend.mjs) can also open an SSH tunnel when `DEV_DB_SSH_TUNNEL` is configured.
 
 ---
 
@@ -449,6 +325,8 @@ Recommended checks before opening a PR:
 npm run lint
 npm run typecheck
 npm run test
+npm --prefix backend run typecheck
+npm --prefix backend run test
 npm run build
 npm run build:backend
 ```
@@ -469,9 +347,9 @@ Tests are designed to avoid reading your real `.env` during test runs.
 
 ## API Overview
 
-All backend routes are mounted under `/api`. The frontend reaches them through `/backend/api/*`.
+The [Express router](backend/src/routes/index.ts) mounts these route groups under `/api`. Browser requests use the `/backend` prefix.
 
-Public-ish endpoints:
+### Health and authentication
 
 - `GET /api/health`
 - `GET /api/health/database`
@@ -481,7 +359,7 @@ Public-ish endpoints:
 - `POST /api/auth/refresh`
 - `POST /api/auth/forgot-password`
 
-Authenticated trainee areas:
+### Trainee endpoints
 
 - `/api/dashboard`
 - `/api/workouts`
@@ -493,17 +371,19 @@ Authenticated trainee areas:
 - `/api/notifications`
 - `/api/ai`
 
-Coach areas:
+### Coach endpoints
 
 - `/api/coach/dashboard`
 - `/api/coach/programs`
 - `/api/coach/trainees`
+- `/api/coach/trainees/:traineeId/program-reports`
+- `/api/coach/trainees/:traineeId/nutrition/weeks`
 - `/api/coach/exercises`
 - `/api/coach/requests`
 - `/api/coach/workout-logs/:id/comments`
 - `/api/coach/google` (Google Sheets connect and import)
 
-Admin areas:
+### Admin endpoints
 
 - `/api/admin/dashboard`
 - `/api/admin/users`
@@ -512,7 +392,9 @@ Admin areas:
 - `/api/admin/exercises`
 - `/api/admin/audit-logs`
 
-Most API responses follow this shape:
+### Response format
+
+Most API responses follow this shape.
 
 ```json
 {
@@ -548,6 +430,7 @@ The frontend is a standard Next.js app. Set:
 
 ```bash
 NEXT_PUBLIC_APP_URL=https://your-domain.example
+NEXT_PUBLIC_SITE_URL=https://your-domain.example
 NEXT_PUBLIC_API_URL=https://your-backend-domain.example
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=...
@@ -618,4 +501,4 @@ Generated files should be regenerated through the project scripts instead of edi
 
 ## License
 
-No license file is included yet. If you intend to make this repository truly open source, add a `LICENSE` file before publishing. MIT is a simple default for most app templates; choose something else if you need stronger conditions.
+This repository does not currently include a project license.
