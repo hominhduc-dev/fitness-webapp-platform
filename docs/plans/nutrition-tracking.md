@@ -1,7 +1,7 @@
 # Plan: Mục tiêu dinh dưỡng và Coach Review (giai đoạn 2)
 
 - **Ngày:** 18/12/2026
-- **Trạng thái:** đã duyệt 18/12/2026; đã viết bước 1 (công thức), bước 2 (dữ liệu, API mục tiêu), bước 3 (dùng chung mục tiêu) và bước 4 (nhập liệu hằng ngày); các bước sau chưa làm
+- **Trạng thái:** đã duyệt 18/12/2026; đã viết bước 1 (công thức), bước 2 (dữ liệu, API mục tiêu), bước 3 (dùng chung mục tiêu), bước 4 (nhập liệu hằng ngày) và bước 5 (màn hình coach); bước 6 và 7 chưa làm
 - **Nguồn:** `HANDOFF_yeahbuddy_tracking.md`, `Integrated_Weight_Tracking_Training_Timeline_v3.xlsx`
 - **Làm sau:** giai đoạn 1 ([program-report.md](program-report.md), PR #333) đã merge
 

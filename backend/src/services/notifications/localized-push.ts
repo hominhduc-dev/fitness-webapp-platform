@@ -1,5 +1,7 @@
 import { NotificationType, type Notification, type Prisma } from "@prisma/client"
 
+import { NUTRITION_TARGETS_CHANGED_KIND, nutritionTargetsCopy } from "./nutrition-target-copy"
+
 type PushLocale = "en" | "vi"
 
 function metadataRecord(metadata: Prisma.JsonValue) {
@@ -209,6 +211,15 @@ function localizedNotificationCopy(
             : `${trainee} swapped ${oldExercise} → ${newExercise}${program ? ` in ${program}` : ""}. Tap to review.`,
           title: isVi ? "Yêu cầu đổi bài tập" : "Exercise swap request",
         }
+      }
+      const effectiveDate = text(metadata, "effectiveDate")
+      if (text(metadata, "kind") === NUTRITION_TARGETS_CHANGED_KIND && effectiveDate) {
+        return nutritionTargetsCopy({
+          change: text(metadata, "change") ?? "",
+          effectiveDate,
+          restKcal: number(metadata, "restKcal"),
+          trainingKcal: number(metadata, "trainingKcal"),
+        }, locale) ?? fallback
       }
       if (text(metadata, "kind") === "exercise_share_reviewed" && exercise) {
         const decision = text(metadata, "decision")

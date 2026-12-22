@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util"
+
 import { Prisma } from "@prisma/client"
 
 import { addDays } from "../domain/calendar-day"
@@ -22,6 +24,7 @@ import { ConflictError, NotFoundError, ValidationError } from "./errors"
 import { formatClientDateKey, formatUtcDateOnly } from "./fitness-data/shared/dates"
 import { assertCoach, assertCoachOwnsTrainee, ensurePrisma } from "./fitness-data/shared/guards"
 import { listTrainingDays } from "./fitness-data/training-days"
+import { notifyTraineeOfNutritionTargets } from "./notifications/nutrition-target-notifications"
 
 /**
  * The nutrition targets a coach sets for a trainee. The rows are dated and rows
@@ -126,6 +129,11 @@ function listTargetRecords(db: Prisma.TransactionClient, traineeId: string) {
   })
 }
 
+/** The trainee's whole target history as the domain reads it, oldest first. */
+async function loadNutritionTargetRows(db: Prisma.TransactionClient, traineeId: string) {
+  return (await listTargetRecords(db, traineeId)).map(toTargetRow)
+}
+
 /** A change further on would be left without the phase it belongs to. */
 function assertNothingOrphaned(rows: readonly NutritionTargetRow[]) {
   const orphan = findOrphanedRow(rows)
@@ -159,9 +167,12 @@ async function saveCoachNutritionTarget(coach: SerializedProfile, traineeId: str
   await assertCoachOwnsTrainee(coach.id, traineeId)
   const today = formatClientDateKey(now)
   const { reason, ...row } = input
+  let sameNumbers = false
 
-  return changeTargets(traineeId, today, async (tx, records) => {
+  const saved = await changeTargets(traineeId, today, async (tx, records) => {
     const existing = records.map(toTargetRow)
+    const replaced = existing.find((entry) => entry.effectiveDate === row.effectiveDate)
+    sameNumbers = replaced !== undefined && isDeepStrictEqual(toColumns(replaced), toColumns(row))
     const issues = findTargetIssues(row, { existing, today })
     if (issues.length > 0) {
       throw new ValidationError(issues.map((issue) => ISSUE_MESSAGES[issue]).join(" "), { details: issues.map((code) => ({ code })) })
@@ -176,20 +187,33 @@ async function saveCoachNutritionTarget(coach: SerializedProfile, traineeId: str
       where: { traineeId_effectiveDate: { effectiveDate, traineeId } },
     })
   })
+  // Rewording the reason, which only the coach sees, is no news to the trainee.
+  if (!sameNumbers) {
+    await notifyTraineeOfNutritionTargets({
+      effectiveDate: row.effectiveDate,
+      traineeId,
+      ...(row.kind === "end" ? { change: "ended" } : { change: "set", restKcal: row.restKcal, trainingKcal: row.trainingKcal }),
+    })
+  }
+  return saved
 }
 
 async function deleteCoachNutritionTarget(coach: SerializedProfile, traineeId: string, targetId: string, now = new Date()) {
   assertCoach(coach)
   await assertCoachOwnsTrainee(coach.id, traineeId)
   const today = formatClientDateKey(now)
+  let effectiveDate = today
 
-  return changeTargets(traineeId, today, async (tx, records) => {
+  const saved = await changeTargets(traineeId, today, async (tx, records) => {
     const target = records.find((record) => record.id === targetId)
     if (!target) throw new NotFoundError("Không tìm thấy mục tiêu dinh dưỡng.")
-    if (isTargetLocked(formatUtcDateOnly(target.effectiveDate), today)) throw new ConflictError(ISSUE_MESSAGES.backdated)
+    effectiveDate = formatUtcDateOnly(target.effectiveDate)
+    if (isTargetLocked(effectiveDate, today)) throw new ConflictError(ISSUE_MESSAGES.backdated)
     assertNothingOrphaned(records.filter((record) => record !== target).map(toTargetRow))
     await tx.nutritionTarget.delete({ where: { id: target.id } })
   })
+  await notifyTraineeOfNutritionTargets({ change: "cancelled", effectiveDate, traineeId })
+  return saved
 }
 
 /**
@@ -256,7 +280,7 @@ async function getNutritionTargetsForRange(owner: NutritionTargetOwner, from: st
   if (!owner.coachId) return byDay
 
   const db = ensurePrisma()
-  const rows = (await listTargetRecords(db, owner.id)).map(toTargetRow)
+  const rows = await loadNutritionTargetRows(db, owner.id)
   const coached = [...byDay.keys()].filter((day) => resolveTargets(rows, day))
   if (coached.length === 0) return byDay
 
@@ -318,11 +342,14 @@ const DEFAULT_COACH_SETTINGS: CoachNutritionSettings = {
   targetSteps: 10000,
 }
 
-async function getCoachNutritionSettings(coach: SerializedProfile, traineeId: string): Promise<CoachNutritionSettings> {
+async function loadNutritionSettings(db: Prisma.TransactionClient, traineeId: string): Promise<CoachNutritionSettings> {
+  return (await db.nutritionSettings.findUnique({ select: SETTINGS_SELECT, where: { traineeId } })) ?? DEFAULT_COACH_SETTINGS
+}
+
+async function getCoachNutritionSettings(coach: SerializedProfile, traineeId: string) {
   assertCoach(coach)
   await assertCoachOwnsTrainee(coach.id, traineeId)
-  const saved = await ensurePrisma().nutritionSettings.findUnique({ select: SETTINGS_SELECT, where: { traineeId } })
-  return saved ?? DEFAULT_COACH_SETTINGS
+  return loadNutritionSettings(ensurePrisma(), traineeId)
 }
 
 async function saveCoachNutritionSettings(coach: SerializedProfile, traineeId: string, input: CoachNutritionSettings): Promise<CoachNutritionSettings> {
@@ -344,6 +371,8 @@ export {
   getCoachNutritionTargets,
   getNutritionTargetsForDay,
   getNutritionTargetsForRange,
+  loadNutritionSettings,
+  loadNutritionTargetRows,
   saveCoachNutritionSettings,
   saveCoachNutritionTarget,
 }

@@ -66,6 +66,14 @@ export const notificationsMessages = {
           sharedTitle: "Exercise shared",
           notSharedTitle: "Exercise not shared",
         },
+        nutritionTargets: {
+          cancelled: { message: (day: string) => `The change from ${day} no longer applies.`, title: "Your coach cancelled a nutrition change" },
+          ended: { message: (day: string) => `From ${day}, the goals in your own profile apply again.`, title: "Your coach ended your nutrition targets" },
+          set: {
+            message: (day: string, training: string, rest: string) => `From ${day}: ${training} kcal on training days, ${rest} kcal on rest days.`,
+            title: "Your coach set new nutrition targets",
+          },
+        },
         exerciseSwap: {
           message: (trainee: string, from: string, to: string, where: string) => `${trainee} swapped ${from} → ${to} in ${where}.`,
           title: "Exercise swap to review",
@@ -172,6 +180,14 @@ export const notificationsMessages = {
           rejected: (exercise: string, note?: string) => `${exercise} vẫn nằm trong thư viện riêng của bạn.${note ? ` Ghi chú: ${note}` : ""}`,
           sharedTitle: "Bài tập đã được dùng chung",
           notSharedTitle: "Bài tập chưa được dùng chung",
+        },
+        nutritionTargets: {
+          cancelled: { message: (day: string) => `Thay đổi từ ${day} không còn áp dụng.`, title: "Coach đã huỷ một thay đổi dinh dưỡng" },
+          ended: { message: (day: string) => `Từ ${day}, bạn dùng lại mục tiêu trong hồ sơ của mình.`, title: "Coach đã dừng mục tiêu dinh dưỡng" },
+          set: {
+            message: (day: string, training: string, rest: string) => `Từ ${day}: ngày tập ${training} kcal, ngày nghỉ ${rest} kcal.`,
+            title: "Coach đã đặt mục tiêu dinh dưỡng",
+          },
         },
         exerciseSwap: {
           message: (trainee: string, from: string, to: string, where: string) => `${trainee} đã đổi ${from} → ${to} trong ${where}.`,

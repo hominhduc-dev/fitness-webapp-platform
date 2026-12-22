@@ -5,6 +5,7 @@ import { logger } from "../../lib/logger"
 import { ensurePrisma } from "../fitness-data/shared/guards"
 import { sendPushToSubscription } from "../push-notification.service"
 import { localizedNotificationCopy, type PushLocale } from "./localized-push"
+import { NUTRITION_TARGETS_CHANGED_KIND, NUTRITION_TARGETS_PUSH_TAG } from "./nutrition-target-copy"
 import {
   COACH_SIGNUP_PENDING_KIND,
   COACH_SIGNUP_PUSH_TAG,
@@ -50,12 +51,14 @@ function notificationPushTag(notification: Pick<Notification, "id" | "metadata" 
       // One alert per trainee and kind on the device; a newer one replaces it.
       return `coach-trainee-alert:${notification.relatedEntityId ?? notification.id}:${metadataText(notification.metadata, "kind") ?? "alert"}`
     case NotificationType.general:
-      // Each admin queue keeps one notice on the device: the latest carries the count.
+      // Each of these keeps one notice on the device: the latest says all there is to know.
       switch (metadataText(notification.metadata, "kind")) {
         case COACH_SIGNUP_PENDING_KIND:
           return COACH_SIGNUP_PUSH_TAG
         case EXERCISE_SHARE_PENDING_KIND:
           return EXERCISE_SHARE_PUSH_TAG
+        case NUTRITION_TARGETS_CHANGED_KIND:
+          return NUTRITION_TARGETS_PUSH_TAG
         default:
           return `notification:${notification.id}`
       }

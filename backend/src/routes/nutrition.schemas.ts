@@ -1,6 +1,7 @@
 import { CardioIntensity, DayType, NutritionPhase } from "@prisma/client"
 import { z } from "zod"
 
+import { isMonday, weekIndexOf } from "../domain/calendar-day"
 import { MIN_SAFE_DAILY_CALORIES } from "../lib/nutrition/safety"
 import { coachNoteTraineeParamsSchema } from "./coach.schemas"
 
@@ -10,6 +11,19 @@ export const nutritionTargetParamsSchema = coachNoteTraineeParamsSchema.extend({
 
 export const trackingDayParamsSchema = z.object({ date: z.iso.date("Ngày phải có dạng YYYY-MM-DD.") })
 export const coachTrackingDayParamsSchema = coachNoteTraineeParamsSchema.extend(trackingDayParamsSchema.shape)
+
+const monday = z.iso.date("Ngày phải có dạng YYYY-MM-DD.").refine(isMonday, "Tuần phải bắt đầu vào thứ Hai.")
+const MAX_WEEKS = 52
+
+/** First and last week to load, each named by its Monday. */
+export const nutritionWeeksQuerySchema = z
+  .object({ from: monday, to: monday })
+  .refine(({ from, to }) => from <= to, "Tuần bắt đầu phải trước tuần kết thúc.")
+  .refine(({ from, to }) => weekIndexOf(to, from) < MAX_WEEKS, `Chỉ xem được tối đa ${MAX_WEEKS} tuần mỗi lần.`)
+
+export const nutritionWeekParamsSchema = coachNoteTraineeParamsSchema.extend({ weekStart: monday })
+/** A blank note clears the week's note. */
+export const nutritionWeekNoteBodySchema = z.object({ body: z.string().trim().max(2000, "Ghi chú tối đa 2000 ký tự.") })
 
 const dayType = z.enum(DayType, "Loại ngày không hợp lệ.")
 export const coachDayTypeBodySchema = z.object({ dayType })

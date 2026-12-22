@@ -8,6 +8,7 @@ const store = vi.hoisted(() => ({
   assignments: vi.fn(),
   entries: vi.fn(),
   logs: vi.fn(),
+  notify: vi.fn(),
   ownsTrainee: vi.fn(),
   rows: [] as Row[],
   settings: vi.fn(),
@@ -16,6 +17,7 @@ const store = vi.hoisted(() => ({
 }))
 
 vi.mock("../lib/prisma", () => ({ prisma: null, retryTransaction: (fn: () => Promise<unknown>) => fn() }))
+vi.mock("./notifications/nutrition-target-notifications", () => ({ notifyTraineeOfNutritionTargets: store.notify }))
 vi.mock("./fitness-data/shared/guards", async (importOriginal) => {
   const inScope = (row: Row, traineeId: string | { in: string[] }) =>
     typeof traineeId === "string" ? row.traineeId === traineeId : traineeId.in.includes(row.traineeId)
@@ -176,6 +178,30 @@ describe("deleteCoachNutritionTarget", () => {
 
   it("answers 404 for a target of someone else", async () => {
     await expect(deleteCoachNutritionTarget(coach, "trainee-1", "other", MONDAY)).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe("telling the trainee", () => {
+  it("sends the day and the new calories, an end, and a cancelled change", async () => {
+    await save(phase)
+    await save(change)
+    await save({ effectiveDate: "2027-02-01", kind: "end" })
+    const [end] = (await getCoachNutritionTargets(coach, "trainee-1", MONDAY)).targets
+    await deleteCoachNutritionTarget(coach, "trainee-1", end.id, MONDAY)
+
+    expect(store.notify.mock.calls.map(([notice]) => notice)).toEqual([
+      { change: "set", effectiveDate: "2027-01-04", restKcal: 2041, traineeId: "trainee-1", trainingKcal: 2500 },
+      { change: "set", effectiveDate: "2027-01-20", restKcal: 2150, traineeId: "trainee-1", trainingKcal: 2600 },
+      { change: "ended", effectiveDate: "2027-02-01", traineeId: "trainee-1" },
+      { change: "cancelled", effectiveDate: "2027-02-01", traineeId: "trainee-1" },
+    ])
+  })
+
+  it("stays quiet when nothing changed for them or the save was refused", async () => {
+    await save(phase)
+    await save({ ...phase, reason: "Only the coach reads this" })
+    await expect(save({ ...phase, trainingKcal: 900 })).rejects.toMatchObject({ status: 422 })
+    expect(store.notify).toHaveBeenCalledTimes(1)
   })
 })
 

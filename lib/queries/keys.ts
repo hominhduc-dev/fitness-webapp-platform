@@ -135,6 +135,12 @@ export const queryKeys = {
     traineeDetail: (traineeId: string) => ["coach", "trainee-detail", traineeId] as const,
     traineeInsight: (traineeId: string, days: number, locale: string) => ["coach", "trainee-insight", traineeId, days, locale] as const,
     traineeProgress: (traineeId: string) => ["coach", "trainee-progress", traineeId] as const,
+    nutrition: {
+      all: (traineeId: string) => ["coach", "nutrition", traineeId] as const,
+      settings: (traineeId: string) => ["coach", "nutrition", traineeId, "settings"] as const,
+      targets: (traineeId: string) => ["coach", "nutrition", traineeId, "targets"] as const,
+      weeks: (traineeId: string, from: string, to: string) => ["coach", "nutrition", traineeId, "weeks", { from, to }] as const,
+    },
     programReports: (traineeId: string) => ["coach", "program-reports", traineeId] as const,
     programReport: (traineeId: string, programId: string) => ["coach", "program-report", traineeId, programId] as const,
     programs: (options?: { includeArchived?: boolean; includePersonalized?: boolean }) =>

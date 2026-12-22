@@ -6,6 +6,8 @@ import {
   dayTrackingBodySchema,
   nutritionSettingsBodySchema,
   nutritionTargetBodySchema,
+  nutritionWeekNoteBodySchema,
+  nutritionWeeksQuerySchema,
 } from "./nutrition.schemas"
 
 const daily = { fatG: 60, proteinG: 190, restKcal: 2041, trainingKcal: 2500 }
@@ -73,5 +75,28 @@ describe("one day's tracking", () => {
   it("lets a coach send the day type and nothing else", () => {
     expect(coachDayTypeBodySchema.parse({ dayType: "training", steps: 5 })).toEqual({ dayType: "training" })
     expect(coachTrackingDayParamsSchema.safeParse({ date: "2027-02-30", traineeId: "00000000-0000-4000-8000-000000000002" }).success).toBe(false)
+  })
+})
+
+describe("nutritionWeeksQuerySchema", () => {
+  const accepts = (from: string, to: string) => nutritionWeeksQuerySchema.safeParse({ from, to }).success
+
+  it("takes up to a year of weeks named by their Mondays", () => {
+    expect(accepts("2027-01-04", "2027-01-04")).toBe(true)
+    expect(accepts("2027-01-04", "2027-12-27")).toBe(true)
+    expect(accepts("2027-01-04", "2028-01-03")).toBe(false)
+    expect(accepts("2027-01-11", "2027-01-04")).toBe(false)
+  })
+
+  it("refuses other days and text that is no date, without throwing", () => {
+    expect(accepts("2027-01-05", "2027-01-11")).toBe(false)
+    expect(accepts("2027-01-04", "soon")).toBe(false)
+  })
+})
+
+describe("nutritionWeekNoteBodySchema", () => {
+  it("trims, so a note of spaces clears the week", () => {
+    expect(nutritionWeekNoteBodySchema.parse({ body: "  " })).toEqual({ body: "" })
+    expect(nutritionWeekNoteBodySchema.safeParse({ body: "x".repeat(2001) }).success).toBe(false)
   })
 })
