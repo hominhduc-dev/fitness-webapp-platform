@@ -71,7 +71,7 @@ function createCallbackRedirect(nextPath?: string | null, coachEmailSignup = fal
 }
 
 export function AuthModal({ open, onOpenChange, defaultTab = "login", redirectToPath }: AuthModalProps) {
-  const { messages } = useLocale()
+  const { locale, messages } = useLocale()
   const supabaseConfigError = getSupabasePublicConfigError()
   const isSupabaseConfigured = supabaseConfigError === null
   const [activeTab, setActiveTab] = useState<"login" | "register">(defaultTab)
@@ -895,11 +895,11 @@ export function AuthModal({ open, onOpenChange, defaultTab = "login", redirectTo
                 />
                 <p className="min-w-0 flex-1 text-xs leading-snug">
                   <label htmlFor="terms" className="cursor-pointer">{messages.auth.termsPrefix}</label>{" "}
-                  <Link href="/terms-of-service" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                  <Link href={`/terms-of-service?lang=${locale}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
                     {messages.auth.terms}
                   </Link>{" "}
                   {messages.auth.and}{" "}
-                  <Link href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                  <Link href={`/privacy-policy?lang=${locale}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
                     {messages.auth.privacy}
                   </Link>
                 </p>

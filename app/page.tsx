@@ -5,87 +5,52 @@ import { LandingPage } from "@/components/landing/landing-page"
 import { getServerAuthState } from "@/lib/auth/server"
 import { getRoleLandingPath } from "@/lib/auth/roles"
 import { AppProviders } from "@/components/providers/app-providers"
-import { getServerLocale } from "@/lib/i18n/server"
+import { getDocumentLocale } from "@/lib/i18n/public-server"
+import { seoMessages } from "@/lib/i18n/messages/seo"
+import { languageUrls, publicMetadata, siteOrigin } from "@/lib/seo"
 
-export const metadata: Metadata = {
-  title: "YeahBuddy Fitness - Your Fitness Companion",
-  description:
-    "The all-in-one fitness app to track workouts, log meals, monitor weight, and connect with professional coaches. Start your fitness journey today.",
-  keywords: [
-    "fitness app",
-    "workout tracker",
-    "meal log",
-    "weight tracker",
-    "calorie tracker",
-    "fitness coach",
-    "nutrition app",
-    "gym app",
-    "health tracker",
-    "macro tracker",
-  ],
-  openGraph: {
-    title: "YeahBuddy Fitness - Your Fitness Companion",
-    description:
-      "Track workouts, log meals, monitor your weight, and connect with professional coaches. Everything you need to reach your fitness goals.",
-    url: "/",
-    type: "website",
-    images: ["/og-image.png"],
-  },
-  alternates: {
-    canonical: "/",
-    languages: {
-      "en-US": "/",
-      "vi-VN": "/?lang=vi",
-    },
-  },
+export async function generateMetadata({ searchParams }: PageProps<"/">): Promise<Metadata> {
+  const [locale, params] = await Promise.all([getDocumentLocale(), searchParams])
+  return publicMetadata("/", locale, seoMessages[locale].home, {
+    index: params.auth === undefined,
+  })
 }
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "YeahBuddy Fitness",
-  applicationCategory: "HealthApplication",
-  operatingSystem: "Web",
-  description:
-    "The all-in-one fitness app to track workouts, log meals, monitor weight, and connect with professional coaches.",
-  offers: {
-    "@type": "Offer",
-    price: "0",
-    priceCurrency: "USD",
-  },
-  featureList: [
-    "Workout tracking",
-    "Meal logging",
-    "Calorie and macro tracking",
-    "Weight tracking",
-    "Coach connection",
-    "Progress analytics",
-    "Workout scheduling",
-  ],
-  audience: {
-    "@type": "Audience",
-    audienceType: "Fitness enthusiasts, gym-goers, athletes",
-  },
-}
-
-export default async function Home({ searchParams }: PageProps<"/">) {
-  const [{ profile }, { lang }, savedLocale] = await Promise.all([
-    getServerAuthState(),
-    searchParams,
-    getServerLocale(),
-  ])
-
+export default async function Home() {
+  const [{ profile }, locale] = await Promise.all([getServerAuthState(), getDocumentLocale()])
   if (profile) {
     redirect(getRoleLandingPath(profile.role))
   }
 
-  const locale = lang === "en" || lang === "vi" ? lang : savedLocale
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        name: "YeahBuddy Fitness",
+        alternateName: "YeahBuddy",
+        url: siteOrigin + "/",
+        inLanguage: ["vi", "en"],
+      },
+      {
+        "@type": "WebApplication",
+        name: "YeahBuddy Fitness",
+        url: languageUrls("/")[locale],
+        inLanguage: locale,
+        applicationCategory: "HealthApplication",
+        operatingSystem: "Web",
+        image: siteOrigin + "/og-image.png",
+        description: seoMessages[locale].home.description,
+        offers: { "@type": "Offer", price: "0", priceCurrency: "VND" },
+      },
+    ],
+  }
 
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       {/* Signed-out landing is always light; does not overwrite the stored theme. */}
       <AppProviders initialLocale={locale} initialTheme="light" withAuth={false}>

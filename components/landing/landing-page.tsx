@@ -114,8 +114,9 @@ export function LandingPage() {
       <footer className={styles.footer}>
         <p>{c.footerLine}</p>
         <div className={styles.footerLinks}>
-          <Link href="/privacy-policy">{c.privacy}</Link>
-          <Link href="/terms-of-service">{c.terms}</Link>
+          <Link href={`/install?lang=${locale}`}>{c.install}</Link>
+          <Link href={`/privacy-policy?lang=${locale}`}>{c.privacy}</Link>
+          <Link href={`/terms-of-service?lang=${locale}`}>{c.terms}</Link>
           <Link href="#features">{c.navFeatures}</Link>
           <Link href={`/?lang=${locale}&auth=login`} scroll={false}>
             {c.signIn}
@@ -138,7 +139,7 @@ function TopBar() {
     <header className={styles.header}>
       <div className={styles.headerInner}>
         <Link
-          href="/"
+          href={`/?lang=${locale}`}
           className="flex shrink-0 items-center font-semibold tracking-tight"
         >
           <BrandLogo
@@ -369,7 +370,7 @@ function ProductPreview() {
   return (
     <figure id="demo" className={cn(styles.previewFigure, styles.heroStep6)}>
       <div className={styles.previewHeading}>
-        <p className={styles.eyebrow}>01 / {c.productPreview}</p>
+        <h2 className={styles.eyebrow}>01 / {c.productPreview}</h2>
         <p>{c.demoHint}</p>
       </div>
       <div className={styles.preview}>
@@ -849,7 +850,7 @@ function FeaturesSection() {
 }
 
 function TrainerSection() {
-  const { messages } = useLocale()
+  const { locale, messages } = useLocale()
   const c = messages.landing
   return (
     <section
@@ -879,7 +880,7 @@ function TrainerSection() {
           ))}
         </ul>
         <Button asChild size="lg" variant="outline" className={styles.ctaSecondary}>
-          <Link href="/coach-signup">
+          <Link href={`/coach-signup?lang=${locale}`}>
             {c.coachSignupCta}
             <ArrowRight />
           </Link>

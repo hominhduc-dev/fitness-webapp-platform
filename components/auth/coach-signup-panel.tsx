@@ -8,7 +8,7 @@ import { useLocale } from "@/components/providers/locale-provider"
 
 /** The marketing half of /coach-signup, next to the form itself. */
 export function CoachSignupPanel({ notice }: { notice?: CoachSignupResult | "oauth-failed" | null }) {
-  const { messages } = useLocale()
+  const { locale, messages } = useLocale()
   const benefits = [
     { icon: ListChecks, label: messages.landing.coachBenefitPlan },
     { icon: BarChart3, label: messages.landing.coachBenefitProgress },
@@ -42,13 +42,13 @@ export function CoachSignupPanel({ notice }: { notice?: CoachSignupResult | "oau
         <div className="mt-8 space-y-2 text-sm text-muted-foreground">
           <p>
             {messages.auth.coachSignupHasAccount}{" "}
-            <Link href="/?auth=login" className="font-medium text-primary hover:underline">
+            <Link href={`/?lang=${locale}&auth=login`} className="font-medium text-primary hover:underline">
               {messages.auth.login}
             </Link>
           </p>
           <p>
             {messages.auth.coachSignupTraineePrompt}{" "}
-            <Link href="/?auth=register" className="font-medium text-primary hover:underline">
+            <Link href={`/?lang=${locale}&auth=register`} className="font-medium text-primary hover:underline">
               {messages.auth.coachSignupTraineeCta}
             </Link>
           </p>

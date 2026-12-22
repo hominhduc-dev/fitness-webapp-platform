@@ -6,30 +6,15 @@ import { CoachSignupPanel } from "@/components/auth/coach-signup-panel"
 import { AppProviders } from "@/components/providers/app-providers"
 import { getRoleLandingPath } from "@/lib/auth/roles"
 import { getServerAuthState } from "@/lib/auth/server"
-import { getServerLocale } from "@/lib/i18n/server"
+import { getDocumentLocale } from "@/lib/i18n/public-server"
+import { seoMessages } from "@/lib/i18n/messages/seo"
+import { publicMetadata } from "@/lib/seo"
 
-export const metadata: Metadata = {
-  title: "Become a coach - YeahBuddy Fitness",
-  description:
-    "Apply for a YeahBuddy coach account: build training programs, assign them to your clients, and follow every trainee's progress in one workspace.",
-  keywords: [
-    "fitness coach app",
-    "personal trainer software",
-    "coach client management",
-    "training program builder",
-    "online coaching platform",
-  ],
-  openGraph: {
-    title: "Become a YeahBuddy coach",
-    description:
-      "Build programs, assign them to clients, and follow every trainee's progress in one workspace. Coach accounts are reviewed before activation.",
-    url: "/coach-signup",
-    type: "website",
-    images: ["/og-image.png"],
-  },
-  alternates: {
-    canonical: "/coach-signup",
-  },
+export async function generateMetadata({ searchParams }: PageProps<"/coach-signup">): Promise<Metadata> {
+  const [locale, params] = await Promise.all([getDocumentLocale(), searchParams])
+  return publicMetadata("/coach-signup", locale, seoMessages[locale].coach, {
+    index: params.status === undefined && params.error === undefined,
+  })
 }
 
 export default async function CoachSignupPage({
@@ -39,7 +24,7 @@ export default async function CoachSignupPage({
 }) {
   const [{ profile }, locale, params] = await Promise.all([
     getServerAuthState(),
-    getServerLocale(),
+    getDocumentLocale(),
     searchParams,
   ])
   const { status, error } = params
@@ -54,9 +39,9 @@ export default async function CoachSignupPage({
 
   return (
     <AppProviders initialLocale={locale} initialTheme="light" withAuth={false}>
-      <main className="min-h-[100dvh] bg-background text-foreground">
+      <main lang={locale} className="min-h-[100dvh] bg-background text-foreground">
         <div className="mx-auto w-full max-w-5xl px-4 py-10 md:px-6 md:py-16">
-          <Link href="/" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+          <Link href={`/?lang=${locale}`} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
             YeahBuddy<span className="text-primary">.</span>
           </Link>
 

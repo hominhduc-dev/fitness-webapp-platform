@@ -1,29 +1,20 @@
 import Link from "next/link"
 import type { Metadata } from "next"
-import { getServerLocale } from "@/lib/i18n/server"
+import { getDocumentLocale } from "@/lib/i18n/public-server"
 import { legalMessages } from "@/lib/i18n/messages/legal"
+import { publicMetadata } from "@/lib/seo"
 
 type LegalKind = "privacy" | "terms"
-type LegalSearchParams = Promise<{ lang?: string | string[] }>
 
-async function getLegalLocale(searchParams: LegalSearchParams) {
-  const { lang } = await searchParams
-  return lang === "vi" || lang === "en" ? lang : getServerLocale()
-}
-
-export async function getLegalMetadata(kind: LegalKind, searchParams: LegalSearchParams): Promise<Metadata> {
-  const locale = await getLegalLocale(searchParams)
+export async function getLegalMetadata(kind: LegalKind): Promise<Metadata> {
+  const locale = await getDocumentLocale()
   const { title, description } = legalMessages[locale][kind]
   const path = kind === "privacy" ? "/privacy-policy" : "/terms-of-service"
-  return {
-    title, description,
-    alternates: { canonical: path, languages: { en: `${path}?lang=en`, vi: `${path}?lang=vi` } },
-    openGraph: { title, description, url: path, type: "website" },
-  }
+  return publicMetadata(path, locale, { title: title + " | YeahBuddy Fitness", description })
 }
 
-export async function LegalPage({ kind, searchParams }: { kind: LegalKind; searchParams: LegalSearchParams }) {
-  const locale = await getLegalLocale(searchParams)
+export async function LegalPage({ kind }: { kind: LegalKind }) {
+  const locale = await getDocumentLocale()
   const copy = legalMessages[locale]
   const document = copy[kind]
   const path = kind === "privacy" ? "/privacy-policy" : "/terms-of-service"
@@ -33,15 +24,15 @@ export async function LegalPage({ kind, searchParams }: { kind: LegalKind; searc
     <div lang={locale} className="min-h-svh bg-background text-foreground">
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-5 md:px-6">
-          <Link href="/" className="text-xl font-semibold tracking-tight">YeahBuddy Fitness</Link>
+          <Link href={`/?lang=${locale}`} className="text-xl font-semibold tracking-tight">YeahBuddy Fitness</Link>
           <nav aria-label="Language" className="flex gap-4">
-            <Link href={`${path}?lang=vi`} hrefLang="vi" lang="vi" aria-current={locale === "vi" ? "page" : undefined} className={linkClass}>Tiếng Việt</Link>
-            <Link href={`${path}?lang=en`} hrefLang="en" lang="en" aria-current={locale === "en" ? "page" : undefined} className={linkClass}>English</Link>
+            <a href={`${path}?lang=vi`} hrefLang="vi" lang="vi" aria-current={locale === "vi" ? "page" : undefined} className={linkClass}>Tiếng Việt</a>
+            <a href={`${path}?lang=en`} hrefLang="en" lang="en" aria-current={locale === "en" ? "page" : undefined} className={linkClass}>English</a>
           </nav>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-10 md:px-6 md:py-16">
-        <Link href="/" className={linkClass}>← {copy.home}</Link>
+        <Link href={`/?lang=${locale}`} className={linkClass}>← {copy.home}</Link>
         <div className="mb-10 mt-6 max-w-3xl">
           <p className="mb-4 text-sm text-muted-foreground">{copy.updated}</p>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">{document.title}</h1>

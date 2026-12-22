@@ -1,11 +1,9 @@
 import { getLegalMetadata, LegalPage } from "@/components/legal/legal-page"
 
-type Props = { searchParams: Promise<{ lang?: string | string[] }> }
-
-export async function generateMetadata({ searchParams }: Props) {
-  return getLegalMetadata("terms", searchParams)
+export async function generateMetadata() {
+  return getLegalMetadata("terms")
 }
 
-export default function TermsOfServicePage({ searchParams }: Props) {
-  return <LegalPage kind="terms" searchParams={searchParams} />
+export default function TermsOfServicePage() {
+  return <LegalPage kind="terms" />
 }

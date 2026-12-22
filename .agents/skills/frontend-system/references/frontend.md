@@ -371,14 +371,14 @@ Thẻ thống kê rời khỏi app dưới dạng PNG và được xem trên Ins
 
 ### Theme lifecycle
 
-- Modes: `light`, sáu palette IDs, `dark`, `system`; default `black-volt` cho trình duyệt chưa lưu lựa chọn. Theme đã lưu (kể cả light/system) được giữ nguyên.
+- Modes: `light`, sáu palette IDs, `dark`, `system`; default `light` cho trình duyệt chưa lưu lựa chọn. Theme đã lưu (kể cả light/system) được giữ nguyên.
 - `ThemeProvider` đặt class palette tương ứng; Black + Volt đặt thêm `.dark`. Provider đồng bộ `color-scheme`, meta `theme-color` và `resolvedTheme`; `system` chỉ resolve về light/dark.
 - Giá trị `yeahbuddy-theme` cũ (`glass`, `midnight`) migrate về `dark`; `sport` migrate sang `electric-blue` ở cả provider lẫn pre-paint script.
 - Root pre-paint script trong `app/layout.tsx` phải luôn ra **cùng kết quả** với `applyThemeToDocument()`: cùng class, cùng `color-scheme`, cùng `theme-color`. Lệch là flash khi reload.
 - `BrandLogo` giữ artwork YB và màu xanh dương gốc xuyên theme; không áp filter đổi màu logo.
 - Thêm theme color literal mới phải allowlist trong `scripts/check-ui-colors.mjs` và thêm case vào `lib/design-system/color-contrast.test.ts`.
-- Landing `/` dùng cùng lifecycle với app, không ép `initialTheme`; Black + Volt là màu thương hiệu mặc định nhưng landing cũng tôn trọng lựa chọn light/system đã lưu. CSS marketing và demo dùng semantic tokens của theme đang chạy.
-- `/` cũng là `start_url` của PWA và với user đã đăng nhập là bước redirect; không override theme theo route để tránh splash khác màu trước app. SSR root mặc định `.dark.black-volt`, pre-paint khôi phục preference trước paint. Splash lấy màu từ `bg-background`; manifest/background, browser tile và viewport mặc định dùng canvas Black + Volt `#0d0f0e`.
+- Landing `/` truyền `initialTheme="light"` khi chưa đăng nhập. CSS marketing và demo dùng semantic tokens của theme đang chạy.
+- `/` cũng là `start_url` của PWA và với user đã đăng nhập là bước redirect; không override theme theo route để tránh splash khác màu trước app. Pre-paint khôi phục preference trước paint. Splash lấy màu từ `bg-background`.
 - Landing owner: `components/landing/landing-page.tsx`, CSS cục bộ `landing-page.module.css`, copy song ngữ `lib/i18n/messages/landing.ts`. Preview dùng dữ liệu minh họa được gắn nhãn, CTA dùng auth modal qua query param.
 - Phễu đăng ký miễn phí: `lib/analytics/registration.ts` gửi sự kiện mở/gửi/lỗi biểu mẫu và `sign_up` sau khi API tạo tài khoản thành công. GA4 dùng measurement ID công khai, Vercel Analytics nhận custom events trên Vercel; không gửi thông tin cá nhân. Đăng ký email chỉ cần tên, email, mật khẩu; username và điện thoại có thể bổ sung sau.
 - Khi effect/canvas phụ thuộc theme, dùng `resolvedTheme`, không dùng raw `theme` vì mode `system` có thể đổi.
@@ -477,7 +477,8 @@ Nguồn duy nhất: `components/layout/shell-nav.ts`.
 
 ### i18n
 
-- Locales: `en`, `vi`; default hiện tại `en`.
+- Ứng dụng đăng nhập giữ mặc định `en`. Năm trang SEO công khai dùng `?lang=vi/en`, sau đó cookie, mặc định `vi`. Proxy chuyển locale qua request header để layout, metadata và nội dung SSR dùng cùng ngôn ngữ. Root layout đọc headers nên các trang render động.
+- `lib/seo.ts` quản lý URL chuẩn (tiếng Việt không query, tiếng Anh `?lang=en`), hreflang và ảnh chia sẻ. Đặt `NEXT_PUBLIC_SITE_URL=https://www.hominhduc.me` khi build. Chỉ trang công khai bật index. Đồng bộ `publicPaths` và matcher trong `proxy.ts` khi thêm trang.
 - Client đọc `useLocale()`, server đọc `getServerMessages()`/`getServerLocale()`.
 - Messages chia domain trong `lib/i18n/messages/*.ts` rồi merge ở `index.ts`.
 - Thêm key phải cập nhật cả `en` và `vi` với cùng shape.

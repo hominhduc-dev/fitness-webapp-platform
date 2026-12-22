@@ -148,7 +148,7 @@ export const landingMessages = {
       heroTitle: "Make every",
       heroMutedTitle: "set count.",
       heroCopy:
-        "Log your workouts, meals, and progress in one place. Train on your own, or give your coach the context to review sessions and adjust your plan.",
+        "Use YeahBuddy to log gym workouts, track meals and see your weekly progress. Train on your own or share your workout log with your coach.",
       livePreviewCta: "Explore the app",
       heroMockup: {
         trainee: "Trainee · Desktop web",
@@ -219,6 +219,7 @@ export const landingMessages = {
       clientDaysOff: "4 days off",
       clientOnTrack: "on track",
       footerLine: "© 2026 YeahBuddy Fitness · log the set, move on.",
+      install: "Install YeahBuddy",
       privacy: "Privacy",
       terms: "Terms",
       changelog: "Changelog",
@@ -372,7 +373,7 @@ export const landingMessages = {
       heroTitle: "Tập từng set.",
       heroMutedTitle: "Tiến từng buổi.",
       heroCopy:
-        "Ghi buổi tập, bữa ăn và tiến độ ở cùng một nơi. Tự tập theo kế hoạch hoặc chia sẻ dữ liệu để coach xem lại buổi tập và điều chỉnh giáo án.",
+        "YeahBuddy giúp bạn ghi nhật ký tập gym, theo dõi bữa ăn và xem tiến bộ mỗi tuần. Bạn có thể tự tập hoặc cùng huấn luyện viên điều chỉnh giáo án.",
       livePreviewCta: "Khám phá giao diện",
       heroMockup: {
         trainee: "Học viên · Web desktop",
@@ -442,6 +443,7 @@ export const landingMessages = {
       clientDaysOff: "nghỉ 4 ngày",
       clientOnTrack: "đúng tiến độ",
       footerLine: "© 2026 YeahBuddy Fitness · ghi set tập, rồi tập tiếp.",
+      install: "Cài đặt YeahBuddy",
       privacy: "Quyền riêng tư",
       terms: "Điều khoản",
       changelog: "Changelog",

@@ -13,7 +13,7 @@ import globals from "globals"
 import reactHooks from "eslint-plugin-react-hooks"
 import tseslint from "typescript-eslint"
 
-const FRONTEND_FILES = ["app/**/*.{ts,tsx}", "components/**/*.{ts,tsx}", "lib/**/*.{ts,tsx}"]
+const FRONTEND_FILES = ["proxy.ts", "app/**/*.{ts,tsx}", "components/**/*.{ts,tsx}", "lib/**/*.{ts,tsx}"]
 const BACKEND_FILES = ["backend/src/**/*.ts"]
 
 /**

@@ -7,7 +7,8 @@ import { SpeedInsights } from "@vercel/speed-insights/next"
 import { PwaZoomLock } from "@/components/pwa/pwa-zoom-lock"
 import { ServiceWorkerRegistrar } from "@/components/pwa/service-worker-registrar"
 import { LiquidGlassFilters } from "@/components/ui/liquid-glass-filters"
-import { defaultLocale } from "@/lib/i18n/config"
+import { getDocumentLocale } from "@/lib/i18n/public-server"
+import { siteOrigin } from "@/lib/seo"
 import "./globals.css"
 
 // -- Lift typography ---------------------------------------------------
@@ -28,7 +29,6 @@ const geistMono = Geist_Mono({
   weight: ["400", "500", "600"],
 })
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://yeahbuddy.fit"
 const isVercelRuntime = process.env.VERCEL === "1"
 const gaMeasurementId = /^G-[A-Z0-9]+$/.test(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? "")
   ? process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID
@@ -117,68 +117,17 @@ const themeInitScript = `
 `
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(siteOrigin),
   title: {
     default: "YeahBuddy Fitness — Log the set. Move on.",
     template: "%s | YeahBuddy Fitness",
   },
   description:
     "Track workouts, log meals, monitor weight progress, and connect with professional coaches to achieve your fitness goals. Your all-in-one fitness companion.",
-  keywords: [
-    "fitness app",
-    "workout tracker",
-    "meal logging",
-    "weight tracking",
-    "calorie counter",
-    "fitness coach",
-    "gym tracker",
-    "nutrition tracker",
-    "body weight log",
-    "exercise tracker",
-    "macro tracker",
-    "personal trainer",
-    "fitness goals",
-    "strength training",
-  ],
   authors: [{ name: "YeahBuddy Fitness" }],
   creator: "YeahBuddy Fitness",
   publisher: "YeahBuddy Fitness",
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      "max-image-preview": "large",
-      "max-snippet": -1,
-    },
-  },
-  openGraph: {
-    type: "website",
-    locale: "en_US",
-    alternateLocale: "vi_VN",
-    url: siteUrl,
-    siteName: "YeahBuddy Fitness",
-    title: "YeahBuddy Fitness — Log the set. Move on.",
-    description:
-      "Track workouts, log meals, monitor weight progress, and connect with professional coaches to achieve your fitness goals.",
-    images: [
-      {
-        url: "/og-image.png",
-        width: 1536,
-        height: 1024,
-        alt: "YeahBuddy Fitness — Your Fitness Companion",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "YeahBuddy Fitness — Log the set. Move on.",
-    description:
-      "Track workouts, log meals, monitor weight progress, and connect with professional coaches to achieve your fitness goals.",
-    images: ["/og-image.png"],
-    creator: "@yeahbuddyfit",
-  },
+  robots: { index: false, follow: false },
   icons: {
     icon: [
       { url: "/favicon.ico" },
@@ -234,13 +183,13 @@ export const viewport: Viewport = {
   viewportFit: "cover", // let content extend under the notch; pair with env(safe-area-inset-*)
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
   return (
-    <html lang={defaultLocale} suppressHydrationWarning>
+    <html lang={await getDocumentLocale()} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <link rel="dns-prefetch" href="https://bljmubatdtvuomucqmoj.supabase.co" />

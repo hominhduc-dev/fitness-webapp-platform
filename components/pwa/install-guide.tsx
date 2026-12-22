@@ -19,6 +19,7 @@ import {
 import { useEffect, useState, useSyncExternalStore } from "react"
 
 import { Button } from "@/components/ui/button"
+import type { AppLocale } from "@/lib/i18n/config"
 import type { InstallCopy } from "@/lib/i18n/messages/install"
 import { readInstallPlatform, type InstallPlatform } from "@/lib/pwa/install-platform"
 import { cn } from "@/lib/utils"
@@ -64,7 +65,7 @@ export function InstallSteps({ icons, steps }: { icons: LucideIcon[]; steps: Ins
  * no device to read, so it renders the iPhone tab; the client then shows what
  * this device needs.
  */
-export function InstallGuide({ copy }: { copy: InstallCopy }) {
+export function InstallGuide({ copy, locale }: { copy: InstallCopy; locale: AppLocale }) {
   const detected = useSyncExternalStore(subscribeNever, readInstallPlatform, () => null)
   const [justInstalled, setJustInstalled] = useState(false)
   const [chosenTab, setChosenTab] = useState<Tab | null>(null)
@@ -119,7 +120,7 @@ export function InstallGuide({ copy }: { copy: InstallCopy }) {
         <h2 className="mt-3 text-xl font-semibold">{copy.installedTitle}</h2>
         <p className="mt-2 text-muted-foreground">{copy.installedBody}</p>
         <Button asChild className="mt-5">
-          <Link href="/">{copy.openApp}</Link>
+          <Link href={`/?lang=${locale}`}>{copy.openApp}</Link>
         </Button>
       </section>
     )
