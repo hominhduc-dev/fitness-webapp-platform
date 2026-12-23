@@ -186,7 +186,7 @@ Không có global Redux/Zustand store. Không thêm global store nếu state ch�
 - Pull-to-refresh invalidate cache; `router.refresh()` chỉ giữ cho thay đổi locale cần render lại server.
 - Seed nhiều query cùng lúc: server page lấy dữ liệu song song (`Promise.all`, seed lỗi → `undefined`) rồi truyền qua props. Client component cha gọi hook với `initialData` trước khi render con; nếu cha không cần tự fetch thì dùng `enabled: false` (observer chỉ gieo seed). TanStack vẫn áp `initialData` cho query đã được observer khác tạo mà chưa có data.
 - Component nằm ngoài Suspense (vd. `DashboardGreeting`) chỉ observe key đã seed (`enabled: false`), không tự fetch để khỏi đua với seed.
-- Dashboard seed `/api/dashboard`, `volume-recovery`, `analytics`. Progress chỉ seed dữ liệu của tab đang mở; đổi tab dùng `window.history.pushState` (shallow), không gọi lại server. Phạm vi ngày dùng chung ở `lib/fitness/progress-ranges.ts` để key seed khớp key client.
+- Dashboard seed `/api/dashboard` và `volume-recovery`; `analytics` chỉ đọc ở server cho chuỗi tuần. Progress chỉ seed dữ liệu của tab đang mở; đổi tab dùng `window.history.pushState` (shallow), không gọi lại server. Phạm vi ngày dùng chung ở `lib/fitness/progress-ranges.ts` để key seed khớp key client.
 - Số liệu theo biến thể bài tập mở trong dialog từ logger, log review và program builder. Placeholder của builder tham chiếu mức tạ cao nhất trong lịch sử.
 - Progress có 3 tab: `overview` (Tuần này, Cơ thể, 90 ngày qua), `history` (chế độ Tháng/Năm, calendar hoặc heatmap, gần đây, nhóm cơ đã tập, export), `volume` (nhãn "Recovery": readiness + tín hiệu check-in, insight, xu hướng, volume nhóm cơ). `?tab=year` mở History ở chế độ Năm, `?tab=prs` mở Overview. Khoảng 90 ngày ghim về nửa đêm UTC (`progressAnalyticsRange`).
 - Xem `docs/tanstack-query-migration.md` cho phạm vi, invalidation và giới hạn kiểm chứng.
@@ -198,7 +198,7 @@ Không có global Redux/Zustand store. Không thêm global store nếu state ch�
 | `components/ui` | Primitive dùng chung: button, input, input-otp (`input-otp`), dialog, bottom sheet, select, tabs, glass filters |
 | `components/providers` | Theme, locale, auth và provider composition |
 | `components/layout` | Sidebar, mobile nav, account menu, splash/loading shell, theme/language controls |
-| `components/dashboard` | Dashboard cards, quick actions, nutrition, recent activity |
+| `components/dashboard` | Màn "hôm nay làm gì": việc cần làm, buổi tập, sẵn sàng + calo, tiến độ tuần, nhận xét của coach |
 | `components/workout` | Routine board/builder, session resume, logs/export |
 | `components/schedule` | Weekly calendar và schedule dialogs |
 | `components/progress` | Charts, progress calendar, muscle areas, weight tracking |
@@ -216,7 +216,10 @@ Không có global Redux/Zustand store. Không thêm global store nếu state ch�
 ### Primitive conventions
 
 - Import từ `@/components/ui/*`; không dùng raw Radix trong feature nếu primitive đã tồn tại.
-- Dùng `Button` variants: `default`, `destructive`, `outline`, `secondary`, `ghost`, `link`.
+- Dùng `Button` variants: `default`, `destructive`, `outline`, `secondary`, `soft`, `ghost`, `link`. `soft` là accent nhẹ cho hành động đứng cạnh một hành động mạnh hơn; không tự ghép `bg-primary-soft text-primary` lên Button.
+- Primitive tự lo vùng chạm qua `pointer-coarse:*` (item của select/dropdown, tabs, nút đóng dialog/toast 44px; chip 40px); call site không cần thêm chiều cao cho mobile.
+- `DialogContent` tự giới hạn chiều cao theo `100dvh` trừ safe area và tự cuộn. Dialog có header/footer cố định thì đặt `overflow-hidden` và cuộn phần thân.
+- Primitive trong `components/ui` cần ngôn ngữ thì dùng `useOptionalLocale()` (`providers/locale-context.ts`), vì phải render được khi không có provider.
 - Dialog dùng Radix `DialogContent` và tự nhận `glass-surface`.
 - Sheet đáy trên mobile / dialog canh giữa từ `sm` dùng `BottomSheet` (`components/ui/bottom-sheet.tsx`)
   cùng `BottomSheetHeader/Body/Footer`. Primitive lo sẵn dvh sizing, safe-area đáy, Escape và scroll lock —
@@ -257,7 +260,7 @@ Nguyên tắc nền tảng: **Color is a role, not decoration**. Component chỉ
 | `--brand-primary` | `#1349ec` | Primary action/accent |
 | `--brand-primary-hover` | `#0f3bcc` | Primary hover |
 | `--brand-primary-press` | `#0a2fb3` | Primary pressed |
-| `--brand-primary-soft` | `#eff3ff` | Active/soft accent |
+| `--brand-primary-soft` | `#dfe7ff` | Active/soft accent |
 | `--brand-secondary` | `#22c55e` | Success |
 | `--brand-accent` | `#3b82f6` | Info/chart |
 | `--ink-0` | `#e8ecf3` | Canvas/background, `--page-backdrop`, `theme-color` |
@@ -274,20 +277,26 @@ Nguyên tắc nền tảng: **Color is a role, not decoration**. Component chỉ
 | `--ok`, `--ok-text`, `--ok-soft` | `#22c55e`, `#166534`, `#dcfce7` | Success solid/text/soft |
 | `--warn`, `--warn-text`, `--warn-soft` | `#f59e0b`, `#92400e`, `#fef3c7` | Warning solid/text/soft |
 | `--info-token`, `--info-token-text`, `--info-token-soft` | `#3b82f6`, `#1e40af`, `#dbeafe` | Info solid/text/soft |
-| `--danger`, `--danger-text`, `--danger-soft` | `#ef4444`, `#b91c1c`, `#fee2e2` | Destructive solid/text/soft |
+| `--danger`, `--danger-text`, `--danger-soft` | `#dc2626`, `#b91c1c`, `#fee2e2` | Destructive solid/text/soft |
 
 ### YeahBuddy palette collection
 
 | Theme/class | Primary | Primary Dark | Accent | Surface | Background | Text |
 |---|---:|---:|---:|---:|---:|---:|
-| `.performance-green` | `#08783e` | `#055c30` | `#16a05d` | `#eaf5ef` | `#f5f8f6` | `#101828` |
-| `.electric-blue` | `#2457f5` | `#173cc8` | `#22c55e` | `#eaf0ff` | `#f3f6fc` | `#101828` |
-| `.volt-lime` | `#3f6f0d` | derived | `#a3e635` | `#f0f7e7` | `#f3f6f5` | `#172012` |
-| `.iron-orange` | `#f97316` | `#c2410c` | `#ffb020` | `#fff7ed` | `#faf9f7` | `#171717` |
+| `.performance-green` | `#07703a` | `#055c30` | `#16a05d` | `#ffffff` | `#e6efe9` | `#101828` |
+| `.electric-blue` | `#1f4ff0` | `#173cc8` | `#0ea5e9` | `#ffffff` | `#e5ebfa` | `#101828` |
+| `.volt-lime` | `#3f6f0d` | derived | `#a3e635` | `#ffffff` | `#eaf0e4` | `#172012` |
+| `.iron-orange` | `#f97316` | `#b83c08` | `#ffb020` | `#fff7ed` | `#f2ece6` | `#171717` |
 | `.black-volt` | `#b6f23a` | `#8bc926` | `#c7ff32` | `#171a18` | `#0d0f0e` | `#f7f9f7` |
-| `.crimson-performance` | `#e63946` | `#b91c2a` | `#ffb703` | `#fde8e8` | `#f8f8f7` | `#111827` |
+| `.crimson-performance` | `#e11d5a` | `#b0124a` | `#ffb703` | `#ffffff` | `#f4eaec` | `#111827` |
 
-Các màu brand quá sáng (Volt Lime, Iron Orange, Crimson Performance) giữ nguyên cho chart/highlight; `--primary` tương tác dùng trạng thái tối hơn để đạt WCAG AA. Volt Lime dùng card trắng `#ffffff` và soft green surface `#f0f7e7`. Iron Orange dùng card trắng `#ffffff`, primary soft `#fff0e5`, border `#e7e5e4`, secondary text `#667085`, success `#16a05d` và danger `#ef4444`; gradient định hướng là primary `#f97316 → #ea580c`, energy `#f97316 → #ffb020`, soft `#fff7ed → #faf9f7`. Black + Volt dùng sidebar `#101311`, card elevated `#1d211e`, soft surface `#242824`, border `#2b302c`, secondary text `#a5ada7`; `#707872` chỉ dành cho disabled/non-essential metadata. Start Workout dùng gradient `#c7ff32 → #9fe51f`, streak dùng `#b6f23a → #8bc926` với glow 20%. Giá trị lưu cũ `sport` migrate sang `electric-blue`.
+Các màu brand quá sáng (Volt Lime, Iron Orange, Crimson Performance) giữ nguyên cho chart/highlight; `--primary` tương tác dùng trạng thái tối hơn để đạt WCAG AA. Volt Lime dùng card trắng `#ffffff` và soft green surface `#f0f7e7`, primary soft `#e0f3c4`. Iron Orange dùng card trắng `#ffffff`, primary soft `#ffe6d5`, border `#e4dcd4`, secondary text `#5f6673`, success `#16a05d` và danger `#dc2626`; gradient định hướng là primary `#f97316 → #ea580c`, energy `#f97316 → #ffb020`, soft `#fff7ed → #f2ece6`. Black + Volt dùng sidebar `#101311`, card elevated `#1d211e`, soft surface `#242824`, border `#2b302c`, secondary text `#a5ada7`; `#707872` chỉ dành cho disabled/non-essential metadata. Giá trị lưu cũ `sport` migrate sang `electric-blue`.
+
+Quy tắc chung cho mọi palette (có test trong `color-contrast.test.ts`):
+
+- Palette sáng: card trắng trên canvas nhuốm nhẹ hue của theme. Không tô card bằng `--primary-soft`: icon chip và nút nhạt trên card sẽ biến mất.
+- `--primary` phải khác rõ `--destructive-text` và `--info`. Crimson nghiêng raspberry còn danger nghiêng đỏ cam; Iron Orange dùng danger nghiêng hồng.
+- `chart-1..5` cách nhau ít nhất 10 (OKLab ×100) và đạt 3:1 trên card. Palette có primary trùng hue với một slot thì đổi slot đó sang `#0369a1`.
 
 Light page backdrop là off-white rất nhẹ, gần phẳng; hierarchy đến từ border, spacing, surface trắng và cobalt accent thay vì blur/glass.
 
@@ -324,7 +333,7 @@ Dark backdrop dùng radial cobalt `20%` + green `10%` trên gradient `#10131b �
 | `chart-1` | `#1349ec` | `#8facff` |
 | `chart-2` | `#15803d` | `#5ee0a0` |
 | `chart-3` | `#b45309` | `#fbbf24` |
-| `chart-4` | `#7c3aed` | `#c4b5fd` |
+| `chart-4` | `#7c3aed` | `#d8a4ff` |
 | `chart-5` | `#be185d` | `#fda4af` |
 
 ### Semantic token rule
@@ -427,17 +436,20 @@ Token của thẻ nằm trong `exercise-group-grid.module.css`. Nền thẻ lấ
 ### Mobile shell
 
 - Mobile top header dùng chung cho mọi route trong authenticated shell: logo dẫn về role home, avatar mở More sheet chứa các destination chưa có trên bottom nav cùng settings. Lọc theo href của `primaryItems` cho cả trainee/coach/admin, giữ toàn bộ nav items cho title lookup.
-- Bottom nav: fixed, centered, `max-w-[390px]`, safe-area bottom; mỗi item có icon + nhãn ngắn bên dưới. Trainee dùng Home, Routine (`/schedule`), Progress và Nutrition trong một thanh bo tròn. Panel + đặt Food database và Exercise search ở hai cột đầu, để trống cột thứ ba. Food database mở trên tab hiện tại. Thư viện bài tập bắt đầu tải ngay khi mở menu và hiển thị theo từng nhóm kết quả. Cả hai mở sheet sát đáy với hiệu ứng `mobile-sheet-rise` có hỗ trợ reduced motion. Workouts nằm trong More.
+- Bottom nav: fixed, centered, `max-w-[390px]`, safe-area bottom; mỗi item có icon + nhãn ngắn bên dưới. Trainee dùng Home, Routine (`/schedule`), Progress và Nutrition trong một thanh bo tròn. Panel + có bốn ô: ghi cân nặng (`/trackweight?log=1`), Food database, Exercise search và AI Coach (`/chat`). Food database mở trên tab hiện tại. Thư viện bài tập bắt đầu tải ngay khi mở menu và hiển thị theo từng nhóm kết quả. Cả hai mở sheet sát đáy với hiệu ứng `mobile-sheet-rise` có hỗ trợ reduced motion. Workouts nằm trong More.
 - Nội dung shell phải có padding bottom để không bị nav che.
 - `ResumeWorkoutCard` nằm phía trên bottom nav; AI bubble có rule tránh đè workout chip.
-- AI Coach không dùng floating bubble toàn cục. Dashboard trainee mở `/chat` từ nút AI Coach trong Quick actions; coach mở cùng trang từ icon Sparkles; `ShellMain` không dành khoảng trống riêng cho AI.
+- AI Coach không dùng floating bubble toàn cục. Trainee mở `/chat` từ panel + (mobile) hoặc nút ở lời chào dashboard (desktop, cạnh nút ghi cân nặng); coach mở cùng trang từ icon Sparkles; `ShellMain` không dành khoảng trống riêng cho AI.
 
 ### Dashboard trainee
 
 - Dashboard và Routine dùng `scheduleEntries` từ cùng bộ dựng lịch backend: buổi recurring chưa hoàn thành dời về ngày trống từ hôm nay trong tuần hiện tại, buổi có ngày cố định giữ nguyên. Week Strip và Next Workout không suy lại từ `scheduledDay`. Start từ lịch hiệu lực truyền `logDate` là ngày thực tế; `plannedDate` vẫn theo lịch gốc. TodayWorkout ưu tiên session đang tập trong danh sách workout hiện hành; buổi hoàn thành dẫn về lịch để review.
 
-- Thứ tự phone: greeting → `WeekStrip` → `CheckInPrompt` (ẩn khi đã check-in hôm nay theo giờ Việt Nam) → `ReadinessCard` → `QuickActions` → `TodayWorkout` → `WeeklyProgressCard` → nutrition, muscle volume, recent activity → quote. Brand/account header thuộc shell.
-- Từ `lg`, `dashboard-overview-client.tsx` dùng grid ba cột với `TodayWorkout` dẫn đầu hàng 1 bên trái (`row-span-2`); `ReadinessCard` trên `WeeklyProgressCard` ở cột giữa; `NutritionSummary` trên `RecentActivity` ở cột phải; `WeeklyVolumeCard` trải hai cột trái ở hàng 3; `QuickActions` thu gọn thành thanh pill ngang ở hàng cuối desktop (mobile giữ `order` 5 ô ngang ngay dưới `TodayWorkout`). `RecentActivity` mở dialog `WorkoutLogReview` khi bấm vào từng buổi; `WeekStrip` desktop dùng cùng bộ chỉ báo trạng thái (tick, gạch bỏ lỡ, chấm màu split) với dải tuần mobile.
+- Trang chủ trả lời "hôm nay làm gì", rồi "tuần này tới đâu". Thứ tự: greeting + dải tuần → `CoachInviteCard` (khi có) → `TodayTasks` → `TodayWorkout` → `TodayGlance` (readiness + calo) → `WeeklyProgressCard` → `CoachFeedback` (chỉ khi coach nhận xét trong 7 ngày qua). `WeeklyProgressCard` tính theo tuần lịch T2–CN để khớp số buổi trong tuần; volume 7 ngày gần nhất (`WeekVolumeBars`), volume nhóm cơ và lịch sử buổi tập thuộc `/progress`; không thêm lại vào dashboard.
+- `TodayWorkout` là khối `bg-primary` duy nhất của trang và chỉ khi buổi tập chưa xong; ngày nghỉ và buổi đã xong dùng nền nhẹ. Mọi thứ quanh nó giữ yên: dải tuần mobile dùng chung y nguyên ô ngày với Nutrition (`week-day-cell.tsx`), không thêm biến thể riêng cho từng trang, `DailyTaskCard` nằm trên thẻ `bg-card` với icon `bg-primary-soft`, nút hành động là nút primary đặc nhỏ (check-in: chạm cả thẻ), `TodayGlance` là hai thẻ, mỗi thẻ một `ProgressRing` có số ở giữa, kết luận bên cạnh và bốn số chi tiết bên dưới (check-in / calo từng bữa); calo dùng màu `info`; vòng sẵn sàng đổi màu theo mức (success/warning/destructive). Chữ trên nền primary luôn là `text-primary-foreground` đủ độ đậm, không giảm opacity (AA trên mọi palette). Từ `lg`, `TodayWorkout` chiếm hai cột, `TodayGlance` một cột cao bằng nó. Nút "Xem trước" cạnh nút bắt đầu phủ cả thẻ `TodayWorkout`, nên chạm bất kỳ chỗ nào cũng mở xem trước (kèm khuyến nghị trong ngày, RIR và link giáo án); trên thẻ hiện giai đoạn · RIR, còn khuyến nghị chỉ hiện khi khác "tập theo kế hoạch". `WeekStrip` desktop dùng cùng bộ chỉ báo trạng thái (tick, gạch bỏ lỡ, chấm màu split) với dải tuần mobile.
+- `WorkoutFigure` vẽ `MuscleMap` ở mép phải thẻ buổi tập, tô nhóm cơ chính/phụ và tự canh khung nửa thân trên hoặc dưới; buổi không có nhóm cơ (cardio) thì không vẽ. Hình chỉ để trang trí, nhóm cơ luôn có dòng chữ đi kèm.
+- Vòng tiến độ dùng `ui/progress-ring.tsx`; không vẽ lại SVG vòng tròn cho từng thẻ. Cột volume theo ngày dùng `progress/overview/day-volume-bars.tsx`.
+- Coach nhận xét buổi tập không tạo notification, nên `CoachFeedback` là nơi báo cho học viên; sau 7 ngày nhận xét vẫn nằm trong chi tiết buổi tập ở Progress → History (`WorkoutLogComments`).
 - Nội dung phụ thuộc giờ/ngày của người xem (lời chào, dải ngày) đọc qua `useSyncExternalStore` với server snapshot `null`, để markup SSR không mang timezone của server.
 
 ### Touch và safe area
@@ -617,7 +629,7 @@ Sau khi sửa:
 - Cập nhật file này nếu architecture, token, route strategy, shared component hoặc convention thay đổi.
 
 ### Trainee dashboard (2026-12-17)
-- Mobile giữ bố cục gọn: daily task/compact coach insight trước today’s workout, 5 quick actions trên một hàng, tiếp theo là cặp readiness/nutrition cạnh nhau cùng chiều cao tự nhiên (không ép `aspect-square`) với vòng tròn 68px và nhãn ngắn hiển thị rõ trên từng ô `2×2`. `TodayTasks` giữ chỗ bằng skeleton trước hydration khi server seed cho thấy có task/insight để tránh layout shift.
+- `TodayTasks` giữ chỗ bằng skeleton trước hydration khi server seed cho thấy có task/insight để tránh layout shift.
 - Active inline workout links expose `data-workout-resume-id`; the shared resume card observes this matching CTA on dashboard to avoid duplicated visible resume actions. Discard requires confirmation before clearing local/offline drafts.
 
 - Workout completion reuses the existing actual-date dialog when the suggested log date differs from the coach schedule. URL logDate and restored start dates must pass the same check; explicit scheduledDate takes priority over scheduledDay. See lib/workout/log-date.ts.

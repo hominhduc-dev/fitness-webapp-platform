@@ -27,35 +27,19 @@ export const onboardingMessages = {
           },
           quickActions: {
             title: "Quick actions",
-            body: "Jump straight into the most common logs and trainee tools without hunting through tabs.",
+            body: "Tap + to log weight or food, look up an exercise, or ask the AI Coach from any screen.",
           },
           readiness: {
             title: "Readiness",
-            body: "Use this card to understand sleep, fatigue, stress and soreness before training.",
+            body: "Your recovery score for today. Tap it for the sleep, fatigue, stress and soreness behind it.",
           },
           nutrition: {
             title: "Nutrition",
-            body: "Track calories, macros and meal progress for the day at a glance.",
+            body: "Calories left today. Tap for meals and macros.",
           },
           todayWorkout: {
             title: "Today's workout",
-            body: "See the next workout or rest-day guidance and open the plan when you are ready.",
-          },
-          weeklyProgress: {
-            title: "Weekly progress",
-            body: "Review completed sessions, active days, volume and the next scheduled workout.",
-          },
-          weeklyVolume: {
-            title: "Weekly muscle volume",
-            body: "Check main working sets by muscle group and spot when a muscle is near or above its recovery range.",
-          },
-          trainingMetrics: {
-            title: "Training metrics",
-            body: "Tap this info button to understand working sets, RIR, MEV, MAV, MRV and e1RM.",
-          },
-          recentActivity: {
-            title: "Recent activity",
-            body: "Use recent sessions to quickly review what was completed and when.",
+            body: "Start here. Tap the workout name to preview every exercise first.",
           },
         },
         coachPrograms: {
@@ -282,35 +266,19 @@ export const onboardingMessages = {
           },
           quickActions: {
             title: "Thao tác nhanh",
-            body: "Đi thẳng tới các thao tác thường dùng mà không cần tìm qua nhiều tab.",
+            body: "Bấm + ở bất kỳ màn hình nào để ghi cân nặng, ghi món ăn, tìm bài tập hoặc hỏi AI Coach.",
           },
           readiness: {
             title: "Mức sẵn sàng",
-            body: "Theo dõi giấc ngủ, mệt mỏi, căng thẳng và đau nhức trước khi tập.",
+            body: "Điểm phục hồi hôm nay. Chạm để xem giấc ngủ, mệt mỏi, căng thẳng và đau nhức.",
           },
           nutrition: {
             title: "Dinh dưỡng",
-            body: "Xem nhanh calories, macro và tiến độ các bữa trong ngày.",
+            body: "Lượng calo còn lại hôm nay. Chạm để xem bữa ăn và macro.",
           },
           todayWorkout: {
             title: "Buổi tập hôm nay",
-            body: "Xem buổi tập kế tiếp hoặc gợi ý ngày nghỉ, rồi mở giáo án khi bạn sẵn sàng.",
-          },
-          weeklyProgress: {
-            title: "Tiến độ tuần",
-            body: "Xem số buổi đã hoàn thành, ngày hoạt động, volume và buổi tập kế tiếp.",
-          },
-          weeklyVolume: {
-            title: "Volume cơ theo tuần",
-            body: "Theo dõi set chính theo từng nhóm cơ và nhận biết khi cơ gần hoặc vượt vùng phục hồi.",
-          },
-          trainingMetrics: {
-            title: "Chỉ số tập luyện",
-            body: "Bấm nút thông tin để hiểu set chính, RIR, MEV, MAV, MRV và e1RM.",
-          },
-          recentActivity: {
-            title: "Hoạt động gần đây",
-            body: "Xem nhanh các buổi vừa hoàn thành và thời điểm đã tập.",
+            body: "Bắt đầu tập từ đây. Chạm vào tên buổi tập để xem trước các bài.",
           },
         },
         coachPrograms: {

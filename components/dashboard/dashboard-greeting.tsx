@@ -1,33 +1,22 @@
 "use client"
 
 import Link from "next/link"
-import { CircleCheck, User } from "lucide-react"
+import { CircleCheck, Flame, Scale, Sparkles, User } from "lucide-react"
 import { useSyncExternalStore } from "react"
 
 import { NotificationBell } from "@/components/layout/notification-bell"
 import { SyncStatusBadge } from "@/components/offline/sync-status-badge"
 import { useLocale } from "@/components/providers/locale-provider"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Button } from "@/components/ui/button"
 import type { fetchDashboard } from "@/lib/fitness/api"
-import { cn } from "@/lib/utils"
 import { WeekDayCellContent, weekDayCellClass } from "@/components/layout/week-day-cell"
 import { WEEK_STRIP_GRID_CLASS } from "@/components/layout/week-strip-layout"
 import { inferRoutineTag, TAG_DOT_COLOR } from "@/lib/fitness/routine-tag"
 import { shortWeekday } from "@/lib/i18n/weekday"
-
-type DayPeriod = "morning" | "afternoon" | "evening"
+import { cn } from "@/lib/utils"
 
 const subscribeNever = () => () => {}
-
-function currentDayPeriod(): DayPeriod {
-  const hour = new Date().getHours()
-  return hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"
-}
-
-/** The greeting follows the viewer's clock, so the server renders a neutral one. */
-function useDayPeriod() {
-  return useSyncExternalStore<DayPeriod | null>(subscribeNever, currentDayPeriod, () => null)
-}
 
 function todayKey() {
   const today = new Date()
@@ -99,27 +88,35 @@ function initials(name: string) {
     .toUpperCase()
 }
 
+/** Vietnamese names end with the given name; most others start with it. */
+function givenName(fullName: string, locale: string) {
+  const parts = fullName.trim().split(/\s+/)
+  return (locale === "vi" ? parts.at(-1) : parts[0]) ?? ""
+}
+
 function openMobileMoreMenu() {
   window.dispatchEvent(new CustomEvent("yeahbuddy:open-mobile-more"))
 }
 
 export function DashboardGreeting({
   avatar,
-  firstName,
   fullName,
   scheduleEntries,
   streakWeeks,
 }: {
   avatar?: string | null
-  firstName: string
   fullName: string
   scheduleEntries: Awaited<ReturnType<typeof fetchDashboard>>["scheduleEntries"]
   streakWeeks: number
 }) {
   const { locale, messages } = useLocale()
   const copy = messages.dashboard
-  const period = useDayPeriod()
-  const currentWeek = mobileWeek(useTodayKey(), locale === "vi" ? "vi-VN" : "en-US")
+  const dateLocale = locale === "vi" ? "vi-VN" : "en-US"
+  const currentWeek = mobileWeek(useTodayKey(), dateLocale)
+  const today = currentWeek?.find((day) => day.isToday)?.date
+  // Blank on the server, which does not know the viewer's date.
+  const dateLabel = today?.toLocaleDateString(dateLocale, { day: "numeric", month: "long", weekday: "long" }) ?? "\u00a0"
+  const greeting = `${copy.hello} ${givenName(fullName, locale)}`
   const entryFor = (date: Date) =>
     scheduleEntries.find(
       (item) =>
@@ -129,8 +126,8 @@ export function DashboardGreeting({
   return (
     <section className="min-w-0">
       <div className="min-w-0 md:hidden">
-        <div className="fixed inset-x-0 top-0 z-50 flex items-start justify-between gap-2 bg-background pb-2 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-[calc(0.45rem+env(safe-area-inset-top))]">
-          <div className="flex min-w-0 items-start gap-2">
+        <div className="fixed inset-x-0 top-0 z-50 flex items-center justify-between gap-2 bg-background pb-2 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-[calc(0.45rem+env(safe-area-inset-top))]">
+          <div className="flex min-w-0 items-center gap-2">
             <div className="flex shrink-0 flex-col items-center">
               <button
                 type="button"
@@ -146,19 +143,18 @@ export function DashboardGreeting({
                 </Avatar>
               </button>
             </div>
-            <div className="min-w-0 pt-1">
-              <h1 className="truncate text-base font-semibold leading-tight text-foreground">
-                {period ? copy.greeting[period] : copy.welcomeBack}, {firstName}!
-              </h1>
-              <p className="mt-0.5 truncate text-xs leading-tight text-muted-foreground">{copy.motto}</p>
+            <div className="min-w-0">
+              <p className="truncate text-xs leading-tight text-muted-foreground first-letter:uppercase">{dateLabel}</p>
+              <h1 className="mt-0.5 truncate text-xl font-bold leading-tight tracking-[-0.02em] text-foreground">{greeting}</h1>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <SyncStatusBadge />
             <Link
               href="/progress"
-              className="inline-flex h-8 items-center rounded-full border border-primary/25 bg-primary-soft px-3 text-xs font-semibold leading-none text-primary"
+              className="inline-flex h-8 items-center gap-1 rounded-full bg-primary-soft px-3 text-xs font-semibold leading-none text-primary"
             >
+              <Flame className="size-3.5 max-[359px]:hidden" aria-hidden="true" />
               {copy.weekStreak(streakWeeks)}
             </Link>
             <NotificationBell
@@ -172,7 +168,10 @@ export function DashboardGreeting({
             greeting as every other page's content sits under its title. */}
         <div aria-hidden="true" className="h-[calc(3.7rem+env(safe-area-inset-top))]" />
 
-        <nav aria-label={copy.thisWeekDays} className={WEEK_STRIP_GRID_CLASS}>
+        <nav
+          aria-label={copy.thisWeekDays}
+          className={WEEK_STRIP_GRID_CLASS}
+        >
           {(currentWeek ?? Array.from({ length: 7 }, () => null)).map((day, index) => {
             const entry = day ? entryFor(day.date) : undefined
             const status = day ? dayStatus(entry, day) : null
@@ -200,19 +199,31 @@ export function DashboardGreeting({
         </nav>
       </div>
 
-      <div className="hidden items-start justify-between gap-4 md:flex">
+      <div className="hidden items-center justify-between gap-4 md:flex">
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-semibold leading-tight text-foreground">
-            {period ? copy.greeting[period] : copy.welcomeBack}, {firstName}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">{copy.motto}</p>
+          <p className="text-sm text-muted-foreground first-letter:uppercase">{dateLabel}</p>
+          <h1 className="mt-0.5 text-3xl font-bold leading-tight tracking-[-0.02em] text-foreground">{greeting}</h1>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <SyncStatusBadge />
+          {/* Phones reach these two from the + button; the sidebar has neither. */}
+          <Button asChild variant="ghost" size="sm" className="gap-2">
+            <Link href="/trackweight?log=1">
+              <Scale className="size-4" aria-hidden="true" />
+              {copy.quickLogWeight}
+            </Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm" className="gap-2">
+            <Link href="/chat">
+              <Sparkles className="size-4" aria-hidden="true" />
+              {copy.aiCoach}
+            </Link>
+          </Button>
           <Link
             href="/progress"
-            className="inline-flex h-8 items-center rounded-full border border-primary/25 bg-primary-soft px-4 text-sm font-semibold leading-none text-primary transition-colors hover:bg-primary/15"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary-soft px-4 text-sm font-semibold leading-none text-primary transition-colors hover:bg-primary/15"
           >
+            <Flame className="size-4" aria-hidden="true" />
             {copy.weekStreak(streakWeeks)}
           </Link>
         </div>

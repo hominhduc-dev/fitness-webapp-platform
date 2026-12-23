@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { Dumbbell, LogOut, Plus, Settings, User, Utensils, X } from "lucide-react"
+import { Dumbbell, LogOut, Plus, Scale, Settings, Sparkles, User, Utensils, X } from "lucide-react"
 import dynamic from "next/dynamic"
 import { Fragment, Suspense, useEffect, useRef, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -112,7 +112,7 @@ function NavItems({
 /* ------------------------------------------------------------------ */
 /** The floating nav's column gap (`gap-0.5`), in px. */
 const NAV_GAP_PX = 2
-const QUICK_ACTION_CLASS = "flex min-h-16 min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl px-1 py-1.5 text-center text-xs font-medium leading-tight hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+const QUICK_ACTION_CLASS = "flex min-h-16 min-w-0 flex-col items-center justify-start gap-1.5 rounded-2xl px-1 py-1.5 text-center text-xs font-medium leading-tight hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 const QUICK_ACTION_ICON_CLASS = "grid size-8 shrink-0 place-items-center rounded-full bg-muted"
 
 function MobileNavLinkList({
@@ -375,6 +375,7 @@ export function ShellHeader({ role = "trainee" }: { role?: AppRole }) {
               ref={quickActionsTrigger}
               type="button"
               aria-controls="mobile-quick-actions"
+              data-tour="mobile-quick-actions"
               aria-expanded={quickActionsOpen}
               aria-label={quickActionsOpen ? messages.shell.closeQuickActions : messages.dashboard.quickActions}
               onClick={() => {
@@ -394,8 +395,14 @@ export function ShellHeader({ role = "trainee" }: { role?: AppRole }) {
                 id="mobile-quick-actions"
                 role="group"
                 aria-label={messages.dashboard.quickActions}
-                className="glass-sheet absolute inset-x-0 bottom-full mb-2.5 grid grid-cols-3 gap-1 rounded-3xl border p-2 shadow-xl motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150"
+                className="glass-sheet absolute inset-x-0 bottom-full mb-2.5 grid grid-cols-4 gap-1 rounded-3xl border p-2 shadow-xl motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150"
               >
+                <Link href="/trackweight?log=1" onClick={() => setQuickActionsOpen(false)} className={QUICK_ACTION_CLASS}>
+                  <span className={QUICK_ACTION_ICON_CLASS}>
+                    <Scale aria-hidden="true" className="size-5" strokeWidth={1.7} />
+                  </span>
+                  {messages.dashboard.quickLogWeight}
+                </Link>
                 <button
                   type="button"
                   onClick={() => {
@@ -422,6 +429,12 @@ export function ShellHeader({ role = "trainee" }: { role?: AppRole }) {
                   </span>
                   {messages.shell.exerciseSearch}
                 </button>
+                <Link href="/chat" onClick={() => setQuickActionsOpen(false)} className={QUICK_ACTION_CLASS}>
+                  <span className={QUICK_ACTION_ICON_CLASS}>
+                    <Sparkles aria-hidden="true" className="size-5" strokeWidth={1.7} />
+                  </span>
+                  {messages.dashboard.aiCoach}
+                </Link>
               </div>
             ) : null}
           </div>

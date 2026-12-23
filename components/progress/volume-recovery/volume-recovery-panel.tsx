@@ -5,6 +5,7 @@ import { Activity, Brain, Check, ChevronLeft, Dumbbell, Moon, X } from "lucide-r
 
 import { useLocale } from "@/components/providers/locale-provider"
 import { BottomSheet, BottomSheetBody, BottomSheetFooter, BottomSheetHeader } from "@/components/ui/bottom-sheet"
+import { ProgressRing } from "@/components/ui/progress-ring"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatReadinessScore, readinessRingProgress } from "@/lib/fitness/readiness"
@@ -25,6 +26,7 @@ import { cn } from "@/lib/utils"
 import { LandmarkEditor } from "./landmark-editor"
 import { ReadinessTrend } from "./readiness-trend"
 import { SorenessBodyPicker, buildSorenessPayload, sorestMuscle, type SorenessByMuscle } from "./soreness-body-picker"
+import { TrainingMetricsInfo } from "./training-metrics-info"
 import { VolumeLandmarkBar, volumeZoneClass } from "./volume-landmark-bar"
 
 type CheckInOption = { description: string; label: string; value: number }
@@ -81,28 +83,10 @@ function OptionList({
 }
 
 function ReadinessRing({ score, size = "size-28" }: { score: number | null; size?: string }) {
-  const circumference = 2 * Math.PI * 42
-
   return (
-    <div className={cn("relative shrink-0 text-primary", size)}>
-      <svg viewBox="0 0 100 100" className="size-full -rotate-90" aria-hidden="true">
-        <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" strokeOpacity="0.12" strokeWidth="8" />
-        <circle
-          cx="50"
-          cy="50"
-          r="42"
-          fill="none"
-          stroke="currentColor"
-          strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - readinessRingProgress(score))}
-          strokeLinecap="round"
-          strokeWidth="8"
-        />
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center font-mono text-3xl font-semibold tnum text-foreground">
-        {formatReadinessScore(score)}
-      </span>
-    </div>
+    <ProgressRing value={readinessRingProgress(score)} className={size}>
+      <span className="font-mono text-3xl font-semibold tnum text-foreground">{formatReadinessScore(score)}</span>
+    </ProgressRing>
   )
 }
 
@@ -529,7 +513,10 @@ export function VolumeRecoveryPanel() {
 
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-5" data-tour="progress-recovery-volume">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h2 className="text-base font-semibold text-foreground">{copy.weeklyVolume}</h2>
+          <div className="flex items-center gap-1.5">
+            <h2 className="text-base font-semibold text-foreground">{copy.weeklyVolume}</h2>
+            <TrainingMetricsInfo />
+          </div>
           <p className="font-mono text-xs tnum text-muted-foreground">
             {data.summary.hardSets} {copy.hardSets} · {copy.avgRir} {data.summary.averageRir ?? "—"} · {copy.performance}{" "}
             {performance == null ? "—" : `${performance > 0 ? "+" : ""}${performance}%`}

@@ -46,7 +46,7 @@ export function DisclosureCard({
         aria-expanded={open}
         aria-controls={contentId}
         onClick={toggle}
-        className="flex w-full items-center gap-3 rounded-xl p-3 text-left transition-colors hover:bg-surface-hover sm:gap-4 sm:p-4"
+        className="flex w-full items-center gap-3 rounded-xl p-3 text-left transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-4 sm:p-4"
       >
         {icon}
         <span className="min-w-0 flex-1">

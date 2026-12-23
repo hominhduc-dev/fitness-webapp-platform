@@ -13,7 +13,7 @@ import type { AppMessages } from "@/lib/i18n/messages"
  * `activate` is a control to click before the step when its target is not on
  * screen — a tab, so one tour can walk through every tab of a page.
  */
-type TourStep = { activate?: string; body: string; target?: string; title: string }
+type TourStep = { activate?: string; body: string; target?: string; title: string; mobileOnly?: boolean }
 type TourMessages = AppMessages["onboarding"]["productTour"]
 const WELCOME_KEY = "yb_product_tour_welcome_v1"
 const CONTEXT_KEY_PREFIX = "yb_product_tour_context_v1:"
@@ -72,14 +72,10 @@ function progressSteps(copy: TourMessages["traineeProgress"]): TourStep[] {
 export function buildTours(copy: TourMessages) {
   const dashboardSteps: TourStep[] = [
     { ...copy.dashboard.checkIn, target: "[data-tour='dashboard-check-in']" },
-    { ...copy.dashboard.quickActions, target: "[data-tour='dashboard-quick-actions']" },
+    { ...copy.dashboard.todayWorkout, target: "[data-tour='dashboard-today-workout']" },
     { ...copy.dashboard.readiness, target: "[data-tour='dashboard-readiness']" },
     { ...copy.dashboard.nutrition, target: "[data-tour='dashboard-nutrition']" },
-    { ...copy.dashboard.todayWorkout, target: "[data-tour='dashboard-today-workout']" },
-    { ...copy.dashboard.weeklyProgress, target: "[data-tour='dashboard-weekly-progress']" },
-    { ...copy.dashboard.weeklyVolume, target: "[data-tour='dashboard-weekly-volume']" },
-    { ...copy.dashboard.trainingMetrics, target: "[data-tour='dashboard-volume-info']" },
-    { ...copy.dashboard.recentActivity, target: "[data-tour='dashboard-recent-activity']" },
+    { ...copy.dashboard.quickActions, target: "[data-tour='mobile-quick-actions']", mobileOnly: true },
   ]
   const welcomeSteps: Record<AppRole, TourStep[]> = { trainee: dashboardSteps, coach: [], admin: [] }
   const contextualTours: Array<{ match: (pathname: string) => boolean; key: string; roles: AppRole[]; steps: TourStep[] }> = [
@@ -265,8 +261,10 @@ export function ContextualProductTour({ role }: { role: AppRole }) {
           ? { key: `${CONTEXT_KEY_PREFIX}${contextTour.key}`, steps: contextTour.steps }
           : null
       if (!selected || selected.steps.length === 0) return
+      const isDesktop = window.matchMedia("(min-width: 768px)").matches
       // A step behind a tab is kept: its target only renders once the tab opens.
-      const availableSteps = selected.steps.filter((step) => !step.target || step.activate || document.querySelector(step.target))
+      const availableSteps = selected.steps.filter((step) =>
+        !(step.mobileOnly && isDesktop) && (!step.target || step.activate || document.querySelector(step.target)))
       const targetsHydrated = availableSteps.every((step) => {
         const target = step.target ? document.querySelector(step.target) : null
         return !target || isHydrated(target)

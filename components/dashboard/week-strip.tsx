@@ -66,7 +66,7 @@ function resolveDayStatus(plan: WeekDayPlan, day: { isFuture: boolean; isToday: 
 // Phones: a tall pill, since seven columns leave ~44px, too tight for three
 // lines in a circle. From md up there is room for true circles.
 const CIRCLE_CLASS_NAME =
-  "flex h-16 w-full max-w-16 min-w-0 flex-col items-center justify-center gap-0.5 justify-self-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:aspect-square md:h-auto md:max-w-[4.5rem]"
+  "flex h-16 w-full max-w-16 min-w-0 flex-col items-center justify-center gap-0.5 justify-self-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:aspect-square md:h-auto md:max-w-[4.5rem]"
 
 /**
  * One row of day circles on desktop, using the same visual vocabulary as the
@@ -81,7 +81,7 @@ export function WeekStrip({ getDayPlan }: { getDayPlan: (date: Date) => WeekDayP
   const thisWeekButton = (
     <Link
       href="/schedule"
-      className="hidden h-11 shrink-0 items-center gap-2 rounded-xl border border-border bg-card px-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
+      className="hidden h-11 shrink-0 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
     >
       <CalendarDays className="size-4 text-primary" aria-hidden="true" />
       {copy.thisWeek}
@@ -133,28 +133,28 @@ export function WeekStrip({ getDayPlan }: { getDayPlan: (date: Date) => WeekDayP
               className={cn(
                 CIRCLE_CLASS_NAME,
                 isToday
-                  ? "border-primary bg-primary text-primary-foreground shadow-[0_10px_28px_-12px_var(--primary)]"
-                  : "day-card-glow bg-card text-foreground hover:bg-surface-hover",
+                  ? "bg-card text-primary"
+                  : cn("hover:bg-surface-hover", isFuture ? "text-muted-foreground" : "text-foreground"),
               )}
             >
               <span className="flex h-3.5 items-center justify-center" aria-hidden="true">
                 {status === "done" ? (
-                  <CircleCheck className={cn("size-3.5", isToday ? "text-primary-foreground" : "text-success-text")} strokeWidth={2.25} />
+                  <CircleCheck className="size-3.5 text-success-text" strokeWidth={2.25} />
                 ) : status === "missed" ? (
                   <span className="h-0.5 w-3 rounded-full bg-muted-foreground/60" />
                 ) : status === "planned" ? (
                   <span
                     className="size-2 rounded-full"
-                    style={{ background: isToday ? "var(--primary-foreground)" : splitColor }}
+                    style={{ background: splitColor }}
                   />
                 ) : (
-                  <span className={cn("size-1.5 rounded-full", isToday ? "bg-primary-foreground/60" : "bg-muted-foreground/30")} />
+                  <span className="size-1.5 rounded-full bg-muted-foreground/30" />
                 )}
               </span>
               <span
                 className={cn(
                   "truncate text-[11px] font-medium leading-none md:text-xs",
-                  isToday ? "text-primary-foreground/85" : "text-muted-foreground",
+                  isToday ? "text-primary" : "text-muted-foreground",
                 )}
               >
                 {weekday}

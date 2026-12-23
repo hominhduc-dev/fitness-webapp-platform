@@ -59,14 +59,32 @@ describe("TodayWorkout", () => {
     render(<TodayWorkout workout={workout} />)
 
     expect(screen.getByRole("link", { name: copy.dashboard.startWorkout })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: copy.schedule.previewWorkout }))
+    fireEvent.click(screen.getByRole("button", { name: `${copy.schedule.previewWorkout}: ${workout.name}` }))
 
     const preview = screen.getByRole("dialog", { name: workout.name })
     expect(within(preview).getByText("Cable Fly")).toBeInTheDocument()
   })
 
+  it("names and draws the muscles the session trains, most sets first", () => {
+    const legs = { ...workout, exercises: [
+      { ...exercise("a", "Calf Raise", 2), exercise: { id: "a", muscleGroup: "calves", name: "Calf Raise" } },
+      { ...exercise("b", "Leg Curl", 4), exercise: { id: "b", muscleGroup: "hamstrings", name: "Leg Curl" } },
+    ] } as unknown as Workout
+    const { container } = render(<TodayWorkout workout={legs} />)
+
+    expect(screen.getByText("Đùi sau, bắp chân")).toBeInTheDocument()
+    expect(container.querySelector('[data-muscle="hamstring"]')).toHaveAttribute("fill", "var(--primary-foreground)")
+  })
+
+  it("leaves the figure out when no muscle is known", () => {
+    const cardio = { ...workout, exercises: [{ ...exercise("c", "Run"), exercise: { id: "c", muscleGroup: "Cardio", name: "Run" } }] } as unknown as Workout
+    const { container } = render(<TodayWorkout workout={cardio} />)
+    expect(container.querySelector("[data-muscle]")).toBeNull()
+  })
+
   it("links to the displayed workout's program when available", () => {
     const { rerender } = render(<TodayWorkout workout={{ ...workout, programId: "program-1" }} />)
+    fireEvent.click(screen.getByRole("button", { name: /Upper A/ }))
     const viewPlan = () => screen.getByRole("link", { name: getMessages("vi").dashboard.viewPlan })
 
     expect(viewPlan()).toHaveAttribute("href", "/workout/programs/program-1")
@@ -79,7 +97,9 @@ describe("TodayWorkout", () => {
     state.recommendation = recommendation
     render(<TodayWorkout workout={workout} />)
 
-    expect(screen.getByText("Tập theo kế hoạch")).toBeInTheDocument()
+    // Training as planned is the default, so the card does not announce it.
+    expect(screen.queryByText("Tập theo kế hoạch")).not.toBeInTheDocument()
+    // The phase and target effort belong to this session, so it does show those.
     expect(screen.getByText("Tích lũy · RIR 2")).toBeInTheDocument()
     // Bench carries the reconciled target, set change and why.
     expect(screen.getByText("80×10")).toBeInTheDocument()
@@ -88,11 +108,28 @@ describe("TodayWorkout", () => {
     // An exercise without an adjustment keeps the programmed sets × reps.
     expect(screen.getByText("3×8-10")).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole("button", { name: getMessages("vi").schedule.previewWorkout }))
+    fireEvent.click(screen.getByRole("button", { name: /Upper A/ }))
     const preview = within(screen.getByRole("dialog", { name: workout.name }))
+    expect(preview.getByText("Tập theo kế hoạch")).toBeInTheDocument()
+    expect(preview.getByText("Tích lũy · RIR 2")).toBeInTheDocument()
     expect(preview.getByText("Giữ nguyên · theo volume ngực · -1 set")).toBeInTheDocument()
     expect(preview.getByRole("cell", { name: "80" })).toBeInTheDocument()
     expect(preview.getByRole("cell", { name: "10" })).toBeInTheDocument()
+  })
+
+  it("puts the day's advice on the card when it changes the session", () => {
+    state.recommendation = { ...recommendation, day: { ...recommendation.day, action: "light_session" } }
+    render(<TodayWorkout workout={workout} />)
+
+    expect(screen.getByText(getMessages("vi").trainingRecommendation.day.light_session)).toBeInTheDocument()
+  })
+
+  it("offers a review instead of a start once today is done", () => {
+    const copy = getMessages("vi")
+    render(<TodayWorkout workout={workout} completed />)
+
+    expect(screen.getByRole("link", { name: copy.schedule.review })).toHaveAttribute("href", "/schedule")
+    expect(screen.queryByRole("link", { name: copy.dashboard.startWorkout })).not.toBeInTheDocument()
   })
 
   it("keeps the programmed plan when the recommendation is for another workout", () => {
@@ -100,6 +137,7 @@ describe("TodayWorkout", () => {
     render(<TodayWorkout workout={workout} />)
 
     expect(screen.queryByText("80×10")).not.toBeInTheDocument()
+    expect(screen.queryByText("Tích lũy · RIR 2")).not.toBeInTheDocument()
     expect(screen.getAllByText("3×8-10")).toHaveLength(2)
   })
 })

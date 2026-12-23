@@ -33,7 +33,13 @@ function formatSleepDuration(minutes: number) {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
 }
 
+/** "7h30", for places too narrow for the full form. */
+function compactSleep(minutes: number) {
+  return `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, "0")}`
+}
+
 export {
+  compactSleep,
   formatSleepDuration,
   SLEEP_BANDS,
   SLEEP_MAX_MINUTES,

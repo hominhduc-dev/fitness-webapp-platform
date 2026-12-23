@@ -42,7 +42,7 @@ export function TodayTasks({ seed }: { seed?: Awaited<ReturnType<typeof fetchVol
     const expectsTask = Boolean(
       seed && (!seed.checkIn || seed.muscles.some((muscle) => muscle.recommendation.status === "pending")),
     )
-    return expectsTask ? <Skeleton aria-hidden="true" className="h-[3.75rem] rounded-2xl" /> : null
+    return expectsTask ? <Skeleton aria-hidden="true" className="h-16 rounded-2xl" /> : null
   }
   if (!data) return null
 
@@ -73,13 +73,17 @@ function CheckInTask({ onStart }: { onStart: () => void }) {
   return (
     <DailyTaskCard
       icon={Sun}
-      tone="warning"
       title={copy.checkInTitle}
       description={copy.checkInShort}
       data-tour="dashboard-check-in"
     >
-      <Button type="button" onClick={onStart} className="h-9 gap-1 rounded-xl px-3">
-        {copy.checkInAction}
+      {/* Stretched over the card, so the whole row opens the check-in. */}
+      <Button
+        type="button"
+        onClick={onStart}
+        className="h-10 gap-1.5 rounded-xl px-3.5 font-semibold after:absolute after:inset-0 after:rounded-2xl"
+      >
+        <span className="max-[359px]:sr-only">{copy.checkInAction}</span>
         <ArrowRight className="size-4" aria-hidden="true" />
       </Button>
     </DailyTaskCard>
@@ -119,7 +123,6 @@ function WeighInTask({ entries }: { entries: BodyMetricEntry[] }) {
   return (
     <DailyTaskCard
       icon={Scale}
-      tone="primary"
       title={copy.weighInTitle}
       description={
         error ? (
@@ -145,7 +148,7 @@ function WeighInTask({ entries }: { entries: BodyMetricEntry[] }) {
           />
           <span className="text-xs text-muted-foreground">{unit}</span>
         </label>
-        <Button type="submit" disabled={!valid || createEntry.isPending} className="h-9 rounded-xl px-3">
+        <Button type="submit" disabled={!valid || createEntry.isPending} className="px-3">
           {createEntry.isPending ? copy.weighInSaving : copy.weighInSave}
         </Button>
       </form>

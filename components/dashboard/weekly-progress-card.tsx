@@ -1,112 +1,100 @@
 "use client"
 
-import Link from "next/link"
 import { Activity, CalendarDays, ChevronRight, Flame, TrendingUp } from "lucide-react"
-import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import Link from "next/link"
 
+import { DayVolumeBars } from "@/components/progress/overview/day-volume-bars"
 import { useLocale } from "@/components/providers/locale-provider"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { fetchProgressAnalytics } from "@/lib/fitness/api"
+import { convertWeightFromKg, type WeightUnit } from "@/lib/fitness/weight"
+import { shortWeekday } from "@/lib/i18n/weekday"
 import { useHydrationSafeQuery } from "@/lib/queries/hydration"
 import { useProgressAnalytics } from "@/lib/queries/progress"
+import { cn } from "@/lib/utils"
 
-type WeeklyProgressCardProps = {
-  activeDays: number
-  completedWorkouts: number
-  nextWorkout: { subtitle: string; value: string }
-  scheduledWorkouts: number
-  /** The server-rendered analytics, shown until hydration. */
-  seed?: Awaited<ReturnType<typeof fetchProgressAnalytics>>
-  volumeUnitLabel: string
+/** Monday to Sunday of `today`'s week. `lastSevenDays` ends today, so days still to come have none. */
+function calendarWeek(lastSevenDays: ReadonlyArray<{ volume: number }>, today: Date) {
+  const todayIndex = (today.getDay() + 6) % 7
+  return Array.from({ length: 7 }, (_, index) => ({
+    date: new Date(today.getFullYear(), today.getMonth(), today.getDate() - todayIndex + index),
+    isToday: index === todayIndex,
+    volume: index > todayIndex ? 0 : lastSevenDays[lastSevenDays.length - 1 - (todayIndex - index)]?.volume ?? 0,
+  }))
 }
 
-function formatVolume(value: number) {
-  return value >= 1000 ? `${(value / 1000).toFixed(1)}k` : String(Math.round(value))
-}
-
+/** The week so far: volume per day over four headline numbers. Detail lives on /progress. */
 export function WeeklyProgressCard({
   activeDays,
   completedWorkouts,
   nextWorkout,
   scheduledWorkouts,
   seed,
-  volumeUnitLabel,
-}: WeeklyProgressCardProps) {
-  const { messages } = useLocale()
+  today,
+  unit,
+}: {
+  activeDays: number
+  completedWorkouts: number
+  nextWorkout: { name: string; when: string }
+  scheduledWorkouts: number
+  /** The server-rendered analytics, shown until hydration. */
+  seed?: Awaited<ReturnType<typeof fetchProgressAnalytics>>
+  today: Date
+  unit: WeightUnit
+}) {
+  const { locale, messages } = useLocale()
   const copy = messages.dashboard
   const query = useHydrationSafeQuery(useProgressAnalytics(), seed)
-  // The last seven days, ending today.
-  const weeklyVolume = query.data?.weeklyVolume ?? []
-  const totalVolume = weeklyVolume.reduce((sum, point) => sum + point.volume, 0)
+  const dateLocale = locale === "vi" ? "vi-VN" : "en-US"
+  const number = new Intl.NumberFormat(dateLocale, { maximumFractionDigits: 0 })
+  const formatVolume = (volumeKg: number) => `${number.format(convertWeightFromKg(volumeKg, unit))} ${unit}`
+
+  const week = calendarWeek(query.data?.weeklyVolume ?? [], today)
+  const total = week.reduce((sum, day) => sum + day.volume, 0)
+
+  const stats = [
+    { icon: Activity, label: copy.completed, value: `${completedWorkouts}/${scheduledWorkouts}`, wraps: false },
+    { icon: Flame, label: copy.activeDays, value: String(activeDays), wraps: false },
+    { icon: TrendingUp, label: copy.volume, value: query.data ? formatVolume(total) : "—", wraps: false },
+    { icon: CalendarDays, label: nextWorkout.when, value: nextWorkout.name, wraps: true },
+  ]
 
   return (
-    <section className="glass-card h-full min-w-0 rounded-2xl border border-border bg-card p-3.5 lg:p-3">
+    <section className="min-w-0 rounded-3xl border border-border bg-card p-4 md:p-6">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold text-foreground">{copy.weeklyProgress}</h2>
-        <Link href="/progress" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+        <h2 className="text-lg font-bold text-foreground">{copy.weeklyProgress}</h2>
+        <Link href="/progress" className="-my-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary hover:underline">
           {copy.viewDetails}
           <ChevronRight className="size-4" aria-hidden="true" />
         </Link>
       </div>
 
-      <div className="mt-2 h-24 w-full md:h-28 lg:h-28">
+      <div className="mt-4 grid gap-4 md:grid-cols-2 md:items-end md:gap-8">
         {query.isPending ? (
-          <Skeleton className="size-full rounded-xl" />
+          <Skeleton className="h-28 rounded-xl" />
         ) : (
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={weeklyVolume} margin={{ bottom: 0, left: -18, right: 0, top: 8 }}>
-              <CartesianGrid stroke="var(--border)" strokeDasharray="2 4" vertical={false} />
-              <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} />
-              <YAxis
-                axisLine={false}
-                tickLine={false}
-                tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-                tickFormatter={formatVolume}
-              />
-              <Tooltip
-                cursor={{ fill: "var(--muted)" }}
-                formatter={(value: number) => [`${value.toLocaleString()} ${volumeUnitLabel}`, copy.volume]}
-                contentStyle={{
-                  background: "var(--card)",
-                  border: "1px solid var(--border)",
-                  borderRadius: 12,
-                  boxShadow: "var(--glass-shadow)",
-                  color: "var(--foreground)",
-                  fontSize: 12,
-                }}
-                itemStyle={{ color: "var(--muted-foreground)" }}
-                labelStyle={{ color: "var(--foreground)", fontWeight: 600 }}
-              />
-              <Bar dataKey="volume" radius={[6, 6, 0, 0]} maxBarSize={32}>
-                {weeklyVolume.map((point, index) => (
-                  // Today stands out; the days before it recede.
-                  <Cell
-                    key={`${point.day}-${index}`}
-                    fill="var(--primary)"
-                    fillOpacity={index === weeklyVolume.length - 1 ? 1 : 0.35}
-                  />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+          <DayVolumeBars
+            chartClassName="h-20 md:h-32"
+            days={week.map((day) => ({
+              className: day.isToday ? "bg-chart-3" : "bg-primary",
+              emptyClassName: day.isToday ? "bg-chart-3" : undefined,
+              key: String(day.date.getDate()),
+              label: shortWeekday(day.date, dateLocale),
+              valueLabel: formatVolume(day.volume),
+              volume: day.volume,
+            }))}
+          />
         )}
-      </div>
 
-      <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-        {[
-          { icon: Activity, label: copy.completed, value: `${completedWorkouts}/${scheduledWorkouts}` },
-          { icon: Flame, label: copy.activeDays, value: String(activeDays) },
-          { icon: TrendingUp, label: copy.volume, value: `${formatVolume(totalVolume)} ${volumeUnitLabel}` },
-          { icon: CalendarDays, label: copy.nextWorkout, value: nextWorkout.value, helper: nextWorkout.subtitle },
-        ].map((metric) => (
-          <div key={metric.label} className="min-w-0 rounded-lg bg-surface-subtle px-2 py-1.5 text-center lg:py-1">
-            <metric.icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
-            <div className="mt-1 min-w-0">
-              <p className="truncate text-sm font-semibold leading-tight tnum text-foreground">{metric.value}</p>
-              <p className="mt-0.5 truncate text-[0.6875rem] leading-tight text-muted-foreground">{metric.helper ?? metric.label}</p>
+        <dl className="grid min-w-0 grid-cols-2 gap-2">
+          {stats.map((stat) => (
+            <div key={stat.label} className="flex min-w-0 flex-col rounded-2xl bg-surface-subtle p-3">
+              <stat.icon className="size-4 text-primary" aria-hidden="true" />
+              <dt className="order-last truncate text-xs text-muted-foreground">{stat.label}</dt>
+              <dd className={cn("mt-1.5 font-bold leading-tight tnum text-foreground", stat.wraps && stat.value.length > 12 ? "line-clamp-2 text-sm md:text-base" : "truncate text-lg")}>{stat.value}</dd>
             </div>
-          </div>
-        ))}
+          ))}
+        </dl>
       </div>
     </section>
   )

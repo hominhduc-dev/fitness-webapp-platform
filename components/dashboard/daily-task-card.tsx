@@ -1,16 +1,11 @@
 import type { LucideIcon } from "lucide-react"
 import type { ReactNode } from "react"
 
+import { IconTile } from "@/components/ui/icon-tile"
 import { cn } from "@/lib/utils"
-
-const TONE_CLASS = {
-  primary: "bg-primary-soft text-primary",
-  warning: "bg-warning-soft text-warning-text",
-} as const
 
 interface DailyTaskCardProps {
   icon: LucideIcon
-  tone: keyof typeof TONE_CLASS
   title: string
   /** One line; truncated rather than wrapped so the card keeps its height. */
   description?: ReactNode
@@ -22,20 +17,21 @@ interface DailyTaskCardProps {
 
 /**
  * One compact row in the dashboard's Today tasks (`TodayTasks`): something the
- * trainee should do today, done in place, that disappears once it is done.
+ * trainee should do today, done in place, that disappears once it is done. It
+ * sits on a plain card above the workout, whose block stays the page's one accent.
  */
-export function DailyTaskCard({ icon: Icon, tone, title, description, children, className, ...rest }: DailyTaskCardProps) {
+export function DailyTaskCard({ icon: Icon, title, description, children, className, ...rest }: DailyTaskCardProps) {
   return (
     <section
-      className={cn("flex min-w-0 items-center gap-2.5 rounded-2xl border border-border bg-card px-3 py-2.5 md:gap-3 md:px-4", className)}
+      className={cn("relative flex min-h-16 min-w-0 items-center gap-3 rounded-2xl border border-border bg-card py-2.5 pl-3 pr-2.5", className)}
       {...rest}
     >
-      <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", TONE_CLASS[tone])}>
-        <Icon className="size-5" aria-hidden="true" />
-      </span>
+      <IconTile tone="primary" className="max-[359px]:hidden">
+        <Icon />
+      </IconTile>
       <div className="min-w-0 flex-1">
-        <h2 className="truncate text-sm font-semibold text-foreground">{title}</h2>
-        {description ? <p className="truncate text-xs text-muted-foreground">{description}</p> : null}
+        <h2 className="truncate text-sm font-semibold leading-snug text-foreground md:text-base">{title}</h2>
+        {description ? <p className="truncate text-xs text-muted-foreground md:text-sm">{description}</p> : null}
       </div>
       <div className="shrink-0">{children}</div>
     </section>

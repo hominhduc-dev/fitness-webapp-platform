@@ -9,7 +9,7 @@ import { cn } from'@/lib/utils'
 const tabsListVariants = cva('', {
   variants: {
     variant: {
-      default:'bg-muted text-muted-foreground inline-flex h-9 w-fit items-center justify-center rounded-lg p-[3px]',
+      default:'bg-muted text-muted-foreground inline-flex h-9 pointer-coarse:h-11 w-fit items-center justify-center rounded-lg p-[3px]',
       // Full-width row of equal options, e.g. choosing an import source.
       segmented:'grid w-full auto-cols-fr grid-flow-col gap-1 rounded-xl border border-border bg-surface-subtle p-1',
     },
@@ -22,7 +22,7 @@ const tabsTriggerVariants = cva(
   {
     variants: {
       variant: {
-        default:'data-[state=active]:bg-background text-foreground h-[calc(100%-1px)] flex-1 px-2 py-1',
+        default:'text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm h-[calc(100%-1px)] flex-1 px-2 py-1',
         // Stacks icon over label on phones so three options fit, and fills the
         // selected option with primary so the choice reads at a glance.
         segmented:

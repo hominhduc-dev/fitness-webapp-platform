@@ -61,6 +61,7 @@ export const progressMessages = {
       overview: {
         tab: "Overview",
         thisWeek: "This week",
+        weekVolume: "Volume, last 7 days",
         workouts: "Workouts",
         hardSets: "Working sets",
         avgRir: "Avg RIR",
@@ -255,6 +256,7 @@ export const progressMessages = {
       overview: {
         tab: "Tổng quan",
         thisWeek: "Tuần này",
+        weekVolume: "Khối lượng 7 ngày qua",
         workouts: "Buổi tập",
         hardSets: "Set chính",
         avgRir: "RIR trung bình",

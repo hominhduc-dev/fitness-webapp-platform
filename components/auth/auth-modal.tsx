@@ -652,7 +652,7 @@ export function AuthModal({ open, onOpenChange, defaultTab = "login", redirectTo
         )}
 
         <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-          <TabsList className="auth-theme-tabs mb-3 grid h-9 w-full grid-cols-2 rounded-full p-[3px] sm:mb-4 sm:h-10">
+          <TabsList className="auth-theme-tabs mb-3 grid h-9 w-full grid-cols-2 rounded-full p-[3px] pointer-coarse:h-9 sm:mb-4 sm:h-10">
             <TabsTrigger
               value="login"
               className="auth-theme-tab rounded-full text-sm sm:text-base"

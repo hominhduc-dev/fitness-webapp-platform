@@ -1,18 +1,11 @@
 "use client"
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react"
+import { useContext, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 
+import { LocaleContext, type LocaleContextValue } from "@/components/providers/locale-context"
 import { defaultLocale, localeCookieName, type AppLocale } from "@/lib/i18n/config"
-import { getMessages, type AppMessages } from "@/lib/i18n/messages"
-
-type LocaleContextValue = {
-  locale: AppLocale
-  messages: AppMessages
-  setLocale: (nextLocale: AppLocale) => void
-}
-
-const LocaleContext = createContext<LocaleContextValue | undefined>(undefined)
+import { getMessages } from "@/lib/i18n/messages"
 
 export function LocaleProvider({
   children,

@@ -12,6 +12,7 @@ import { ExportWorkoutDialog } from "@/components/progress/export-workout-dialog
 import { ProgressOverview } from "@/components/progress/progress-overview"
 import { TrainedAreasCard } from "@/components/progress/trained-areas-card"
 import { VolumeRecoveryPanel } from "@/components/progress/volume-recovery/volume-recovery-panel"
+import { WorkoutLogComments } from "@/components/workout/workout-log-comments"
 import { BottomSheet, BottomSheetBody, BottomSheetHeader } from "@/components/ui/bottom-sheet"
 import { GlassSegmented } from "@/components/ui/glass-segmented"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -344,6 +345,7 @@ function WorkoutLogModal({
           <p className="text-sm text-muted-foreground">{messages.workoutPage.noExerciseData}</p>
         ) : (
           <div className="space-y-4">
+            {log ? <WorkoutLogComments comments={log.comments} /> : null}
             {log?.exercises.map((ex, i) => (
               <div key={ex.id ?? i}>
                 <div className="mb-2 flex items-center gap-2">

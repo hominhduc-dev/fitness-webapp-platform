@@ -12,6 +12,7 @@ import { MuscleZoneCard } from "@/components/progress/overview/muscle-zone-card"
 import { PrTimeline } from "@/components/progress/overview/pr-timeline"
 import { StrengthList } from "@/components/progress/overview/strength-list"
 import { WeekRings } from "@/components/progress/overview/week-rings"
+import { WeekVolumeBars } from "@/components/progress/overview/week-volume-bars"
 import { useAuth } from "@/components/providers/auth-provider"
 import { useLocale } from "@/components/providers/locale-provider"
 import { ShareStatsDialog } from "@/components/share/share-stats-dialog"
@@ -266,6 +267,7 @@ export function ProgressOverview({ analyticsRange }: { analyticsRange: { end: Da
               ]}
             />
           )}
+          <WeekVolumeBars />
         </Card>
 
         <Card

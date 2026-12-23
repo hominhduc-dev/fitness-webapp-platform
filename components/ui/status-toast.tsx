@@ -46,16 +46,16 @@ export function StatusToast({ action, description, dismissLabel, onDismiss, titl
         variant={isError ? "destructive" : tone === "celebration" ? "primary" : "success"}
       >
         <Icon />
-        <AlertTitle className="pr-6">{title}</AlertTitle>
-        {description ? <AlertDescription className="pr-6">{description}</AlertDescription> : null}
+        <AlertTitle className="pr-8">{title}</AlertTitle>
+        {description ? <AlertDescription className="pr-8">{description}</AlertDescription> : null}
         {action ? <div className="mt-2 pl-7">{action}</div> : null}
         <button
           type="button"
           aria-label={dismissLabel}
           onClick={onDismiss}
-          className="absolute right-2 top-2 rounded-md p-1 opacity-60 transition-opacity hover:opacity-100"
+          className="absolute right-1 top-1 flex size-9 items-center justify-center rounded-full opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
         >
-          <X className="size-3.5" />
+          <X className="size-4" />
         </button>
       </Alert>
     </div>

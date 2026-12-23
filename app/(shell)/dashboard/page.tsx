@@ -4,8 +4,7 @@ import { DashboardOverviewSkeleton } from "@/components/dashboard/dashboard-skel
 import { Suspense } from "react"
 
 import { requireAppSession } from "@/lib/auth/server"
-import { fetchDashboard, fetchProgressAnalytics, fetchRecoveryHistory, fetchVolumeRecovery } from "@/lib/fitness/api"
-import { READINESS_TREND_DEFAULT_DAYS } from "@/lib/fitness/progress-ranges"
+import { fetchDashboard, fetchProgressAnalytics, fetchVolumeRecovery } from "@/lib/fitness/api"
 
 type DashboardOverviewProps = {
   accessToken: string
@@ -17,28 +16,22 @@ type DashboardOverviewProps = {
 export const revalidate = 30
 
 async function DashboardOverview({ accessToken, analytics, initialData, preferredWeightUnit }: DashboardOverviewProps) {
-  // Fetched together so the readiness, check-in and weekly cards render with the
-  // page instead of each starting its own request after hydration. A failed seed
-  // is dropped and that card's query fetches on the client.
-  const [volumeRecovery, recoveryHistory] = await Promise.all([
-    fetchVolumeRecovery(accessToken).catch(() => undefined),
-    // The check-in streak in the greeting; the same range the readiness trend uses,
-    // so the Recovery tab reuses this cache entry.
-    fetchRecoveryHistory(accessToken, READINESS_TREND_DEFAULT_DAYS).catch(() => undefined),
-  ])
+  // Rendered with the page so the daily task and readiness do not each start a
+  // request after hydration. A failed seed is dropped and the client fetches it.
+  const volumeRecovery = await fetchVolumeRecovery(accessToken).catch(() => undefined)
 
   return (
     <DashboardOverviewClient
+      analyticsSeed={analytics}
       initialData={initialData}
       preferredWeightUnit={preferredWeightUnit}
-      seeds={{ analytics, recoveryHistory, volumeRecovery }}
+      volumeRecoverySeed={volumeRecovery}
     />
   )
 }
 
 export default async function DashboardPage() {
   const { accessToken, profile } = await requireAppSession({ role: "trainee" })
-  const firstName = profile.name.split(" ")[0]
   const [dashboard, analytics] = await Promise.all([
     fetchDashboard(accessToken),
     fetchProgressAnalytics(accessToken).catch(() => undefined),
@@ -49,7 +42,6 @@ export default async function DashboardPage() {
       <div className="space-y-4">
         <DashboardGreeting
           avatar={profile.avatar}
-          firstName={firstName}
           fullName={profile.name}
           scheduleEntries={dashboard.scheduleEntries}
           streakWeeks={analytics?.summary.currentStreakWeeks ?? 0}

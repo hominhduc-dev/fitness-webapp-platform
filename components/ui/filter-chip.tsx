@@ -15,7 +15,7 @@ export function FilterChip({ active, count, className, children, ...props }: Fil
       data-slot="filter-chip"
       data-active={active ? "" : undefined}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+        "inline-flex min-h-8 items-center gap-1.5 rounded-full pointer-coarse:min-h-10 border px-3 py-1.5 text-xs font-medium transition-colors",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         active
           ? "border-primary/30 bg-primary-soft text-primary"

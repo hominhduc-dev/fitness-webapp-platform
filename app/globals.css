@@ -15,7 +15,7 @@
   --brand-primary:       #1349ec;
   --brand-primary-hover: #0f3bcc;
   --brand-primary-press: #0a2fb3;
-  --brand-primary-soft:  #eff3ff;
+  --brand-primary-soft:  #dfe7ff;
   --brand-secondary:     #22c55e;
   --brand-accent:        #3b82f6;
 
@@ -47,7 +47,7 @@
   --info-token:  var(--brand-accent);
   --info-token-text: #1e40af;
   --info-token-soft: #dbeafe;
-  --danger:      #ef4444;
+  --danger:      #dc2626;
   --danger-text: #b91c1c;
   --danger-soft: #fee2e2;
 
@@ -57,7 +57,8 @@
   --primary-pressed: var(--accent-press-color);
   --primary-foreground: #ffffff;
 
-  --secondary: var(--surface);
+  /* One step off the card, so a secondary button never vanishes on it. */
+  --secondary: var(--surface-hover);
   --secondary-hover: var(--ink-100);
   --secondary-foreground: var(--ink-800);
 
@@ -97,7 +98,7 @@
   --destructive: var(--danger);
   --destructive-text: var(--danger-text);
   --destructive-soft: var(--danger-soft);
-  --destructive-foreground: #050505;
+  --destructive-foreground: #ffffff;
   --primary-soft: var(--accent-soft-color);   /* soft accent bg tint */
 
   --border: var(--ink-100);
@@ -253,6 +254,7 @@
   --color-primary-pressed: var(--primary-pressed);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
@@ -567,16 +569,17 @@ input[type="button"] {
 
 /* ============================================================
    YeahBuddy palette collection
-   The five light-family themes keep the opaque editorial material. Black +
+   The five light-family themes keep the opaque editorial material: white cards
+   on a tinted canvas, with a soft accent that stays visible on both. Black +
    Volt is applied together with .dark and overrides its Kinetic Glass tokens.
    ============================================================ */
 .performance-green {
   color-scheme: light;
 
-  --brand-primary:       #08783e;
+  --brand-primary:       #07703a;
   --brand-primary-hover: #055c30;
   --brand-primary-press: #034523;
-  --brand-primary-soft:  #dff3e8;
+  --brand-primary-soft:  #d5efdf;
   --brand-secondary:     #16a05d;
   --brand-accent:        #16a05d;
   /* Pinned to the light family's blue. --info-token otherwise aliases
@@ -585,54 +588,55 @@ input[type="button"] {
      while --info-soft/--info-text stayed blue. */
   --info-token: #3b82f6;
 
-  --ink-0:   #f5f8f6;
-  --ink-50:  #eaf5ef;
-  --ink-100: #d5e8dd;
-  --ink-150: #c7ddcf;
-  --ink-200: #b6d1c1;
+  --ink-0:   #e6efe9;
+  --ink-50:  #ffffff;
+  --ink-100: #d5e3da;
+  --ink-150: #c6d8cd;
+  --ink-200: #b2c8bb;
   --ink-400: #667085;
   --ink-600: #475569;
   --ink-800: #101828;
   --ink-900: #0b1220;
 
-  --surface: #eaf5ef;
-  --surface-subtle: #dff0e7;
-  --surface-hover: #d3eadf;
+  --surface: #ffffff;
+  --surface-subtle: #eef6f1;
+  --surface-hover: #e4f0e9;
   --muted-foreground: #596579;
   --success-foreground: #032118;
   --accent: var(--brand-primary-soft);
   --accent-foreground: #055c30;
-  --glass-solid: #eaf5ef;
+  --glass-solid: #ffffff;
+  --chart-2: #0369a1;
 }
 
 .electric-blue {
   color-scheme: light;
 
-  --brand-primary:       #2457f5;
+  --brand-primary:       #1f4ff0;
   --brand-primary-hover: #173cc8;
   --brand-primary-press: #102b99;
-  --brand-primary-soft:  #eaf0ff;
+  --brand-primary-soft:  #dce6ff;
   --brand-secondary:     #22c55e;
-  --brand-accent:        #2457f5;
+  --brand-accent:        #0ea5e9;
 
-  --ink-0:   #f3f6fc;
-  --ink-50:  #eaf0ff;
-  --ink-100: #d8e2f5;
-  --ink-150: #cbd8ee;
-  --ink-200: #b9c9e4;
+  --ink-0:   #e5ebfa;
+  --ink-50:  #ffffff;
+  --ink-100: #d5def2;
+  --ink-150: #c8d4ec;
+  --ink-200: #b4c3e2;
   --ink-400: #667085;
   --ink-600: #475569;
   --ink-800: #101828;
   --ink-900: #0b1220;
 
-  --surface: #eaf0ff;
-  --surface-subtle: #dfe8ff;
-  --surface-hover: #d3dfff;
+  --surface: #ffffff;
+  --surface-subtle: #eef3ff;
+  --surface-hover: #e3ebff;
   --muted-foreground: #596579;
   --accent: var(--brand-primary-soft);
   --accent-foreground: #173cc8;
-  --info-foreground: #ffffff;
-  --glass-solid: #eaf0ff;
+  --info-foreground: #082f49;
+  --glass-solid: #ffffff;
 }
 
 .volt-lime {
@@ -641,7 +645,7 @@ input[type="button"] {
   --brand-primary:       #3f6f0d;
   --brand-primary-hover: #315909;
   --brand-primary-press: #244307;
-  --brand-primary-soft:  #f0f7e7;
+  --brand-primary-soft:  #e0f3c4;
   --brand-secondary:     #16a05d;
   --brand-accent:        #a3e635;
   /* Pinned to the light family's blue: --info-token otherwise aliases
@@ -654,11 +658,11 @@ input[type="button"] {
   --accent-hover-color:  #315909;
   --accent-press-color:  #244307;
 
-  --ink-0:   #f3f6f5;
+  --ink-0:   #eaf0e4;
   --ink-50:  #ffffff;
-  --ink-100: #dfe8dc;
-  --ink-150: #d0ddcc;
-  --ink-200: #bdcdb8;
+  --ink-100: #d8e3d1;
+  --ink-150: #c9d7c1;
+  --ink-200: #b5c7ab;
   --ink-400: #667085;
   --ink-600: #475569;
   --ink-800: #172012;
@@ -667,12 +671,13 @@ input[type="button"] {
   --surface: #ffffff;
   --surface-subtle: #f0f7e7;
   --surface-hover: #e5f1d8;
-  --muted-foreground: #667085;
+  --muted-foreground: #5a6675;
   --primary-foreground: #ffffff;
   --success-foreground: #032118;
   --accent: var(--brand-primary-soft);
   --accent-foreground: #3f6f0d;
   --glass-solid: #ffffff;
+  --chart-2: #0369a1;
 }
 
 .iron-orange {
@@ -681,7 +686,7 @@ input[type="button"] {
   --brand-primary:       #f97316;
   --brand-primary-hover: #c2410c;
   --brand-primary-press: #c2410c;
-  --brand-primary-soft:  #fff0e5;
+  --brand-primary-soft:  #ffe6d5;
   --brand-secondary:     #16a05d;
   --brand-accent:        #ffb020;
   --ok:                  var(--brand-secondary);
@@ -692,37 +697,41 @@ input[type="button"] {
   --info-token: #3b82f6;
   /* Bright orange is preserved for charts and highlights. Interactive
      primary uses Primary Dark so it remains legible as both text and fill. */
-  --accent-color:        #c2410c;
+  --accent-color:        #b83c08;
   --accent-hover-color:  #9a3412;
   --accent-press-color:  #7c2d12;
 
-  --ink-0:   #faf9f7;
+  --ink-0:   #f2ece6;
   --ink-50:  #ffffff;
-  --ink-100: #e7e5e4;
-  --ink-150: #d6d3d1;
-  --ink-200: #c7c3c0;
+  --ink-100: #e4dcd4;
+  --ink-150: #d6ccc3;
+  --ink-200: #c3b8ae;
   --ink-400: #667085;
   --ink-600: #525252;
   --ink-800: #171717;
   --ink-900: #0a0a0a;
 
   --surface: #fff7ed;
-  --surface-subtle: #f5f4f2;
-  --surface-hover: #eeece9;
-  --muted-foreground: #667085;
+  --surface-subtle: #f8f4f0;
+  --surface-hover: #f1ebe5;
+  --muted-foreground: #5f6673;
   --success-foreground: #032118;
   --accent: var(--brand-primary-soft);
   --accent-foreground: #9a3412;
   --glass-solid: #ffffff;
+  --chart-1: #ea580c;
+  --chart-3: #0369a1;
+  --danger-text: #a5103f;
+  --danger-soft: #fdd3dd;
 }
 
 .crimson-performance {
   color-scheme: light;
 
-  --brand-primary:       #e63946;
-  --brand-primary-hover: #b91c2a;
-  --brand-primary-press: #991b1b;
-  --brand-primary-soft:  #fde8e8;
+  --brand-primary:       #e11d5a;
+  --brand-primary-hover: #b0124a;
+  --brand-primary-press: #8f0e3c;
+  --brand-primary-soft:  #fbdfe8;
   --brand-secondary:     #16a05d;
   --brand-accent:        #ffb703;
   /* Pinned to the light family's blue: --info-token otherwise aliases
@@ -730,30 +739,34 @@ input[type="button"] {
      near-indistinguishable from warning — while --info-soft/--info-text
      stayed blue. */
   --info-token: #3b82f6;
-  /* Crimson Primary is a vivid highlight; Primary Dark carries interactive
-     text/button contrast on the pale crimson surface. */
-  --accent-color:        #b91c2a;
-  --accent-hover-color:  #991b1b;
-  --accent-press-color:  #7f1d1d;
+  /* The vivid crimson stays a highlight; the darker state carries text and
+     buttons. Both lean raspberry, and danger leans orange-red, so a primary
+     button never reads as a destructive one. */
+  --accent-color:        #b0124a;
+  --accent-hover-color:  #8f0e3c;
+  --accent-press-color:  #720a30;
 
-  --ink-0:   #f8f8f7;
-  --ink-50:  #fde8e8;
-  --ink-100: #eed9da;
-  --ink-150: #e2cbcd;
-  --ink-200: #d3b9bc;
+  --ink-0:   #f4eaec;
+  --ink-50:  #ffffff;
+  --ink-100: #ecdade;
+  --ink-150: #e0c9ce;
+  --ink-200: #cfb2b9;
   --ink-400: #667085;
   --ink-600: #475569;
   --ink-800: #111827;
   --ink-900: #090f1c;
 
-  --surface: #fde8e8;
-  --surface-subtle: #f9dddd;
-  --surface-hover: #f4cfd1;
+  --surface: #ffffff;
+  --surface-subtle: #fbf3f5;
+  --surface-hover: #f6e8ec;
   --muted-foreground: #596579;
   --success-foreground: #032118;
   --accent: var(--brand-primary-soft);
-  --accent-foreground: #991b1b;
-  --glass-solid: #fde8e8;
+  --accent-foreground: #8f0e3c;
+  --glass-solid: #ffffff;
+  --chart-5: #0369a1;
+  --danger-text: #b42318;
+  --danger-soft: #ffd2bd;
 }
 
 /* ============================================================
@@ -813,7 +826,7 @@ input[type="button"] {
   --primary-pressed: var(--accent-press-color);
   --primary-foreground: #15161a;
 
-  --secondary: var(--surface);
+  --secondary: var(--surface-hover);
   --secondary-hover: var(--ink-100);
   --secondary-foreground: var(--ink-800);
 
@@ -865,7 +878,7 @@ input[type="button"] {
   --chart-1: var(--brand-primary);
   --chart-2: var(--brand-secondary);
   --chart-3: var(--warn);
-  --chart-4: #c4b5fd;
+  --chart-4: #d8a4ff;
   --chart-5: #fda4af;
 
   /* ── Body map ───────────────────────────────────────────────────────────── */
@@ -938,6 +951,7 @@ input[type="button"] {
      the whole job of the role. --brand-accent itself is left at volt for the
      highlight/chart use the palette contract pins it to. */
   --info-token: #89c8ff;
+  --info-token-text: #89c8ff;
 
   --accent-ink-color: #b6f23a;
   --primary-foreground: #0d0f0e;
@@ -973,22 +987,6 @@ input[type="button"] {
   --glass-solid: #171a18;
   --glass-dome-fill: rgb(23 26 24 / 72%);
   --page-backdrop: #0d0f0e;
-}
-
-.black-volt .dashboard-primary-cta {
-  color: #0d0f0e;
-  background-image: linear-gradient(135deg, #c7ff32, #9fe51f);
-  box-shadow: 0 10px 28px rgb(182 242 58 / 20%);
-}
-
-.black-volt .dashboard-primary-cta:hover {
-  background-image: linear-gradient(135deg, #b6f23a, #8bc926);
-}
-
-.black-volt .dashboard-energy-accent.bg-primary-soft.text-primary {
-  color: #0d0f0e;
-  background-image: linear-gradient(135deg, #b6f23a, #8bc926);
-  box-shadow: 0 6px 18px rgb(182 242 58 / 20%);
 }
 
 .dark .bg-primary-soft.text-primary,

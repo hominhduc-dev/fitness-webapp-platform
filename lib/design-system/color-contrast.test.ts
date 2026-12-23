@@ -74,6 +74,26 @@ function contrast(foreground: Rgba, background: Rgba) {
   return (lighter + 0.05) / (darker + 0.05)
 }
 
+/** Perceptual distance (OKLab ×100). Contrast ratio misses hue, so it cannot tell two mid-tones apart. */
+function distance(first: Rgba, second: Rgba) {
+  const toLab = (color: Rgba) => {
+    const [r, g, b] = color.slice(0, 3).map((channel) => {
+      const value = channel / 255
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+    })
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+    return [
+      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+    ]
+  }
+  const [a, b] = [toLab(first), toLab(second)]
+  return 100 * Math.hypot(...a.map((value, index) => value - b[index]))
+}
+
 // [foreground, ...surfaces from nearest to furthest]; the page canvas is implied.
 const requiredPairs: ReadonlyArray<readonly [string, ...string[]]> = [
   ["--foreground", "--background"],
@@ -83,6 +103,8 @@ const requiredPairs: ReadonlyArray<readonly [string, ...string[]]> = [
   ["--primary-foreground", "--primary"],
   ["--primary", "--card"],
   ["--primary", "--primary-soft", "--card"],
+  ["--primary", "--primary-soft"],
+  ["--primary", "--background"],
   ["--success-text", "--success-soft"],
   ["--warning-text", "--warning-soft"],
   ["--info-text", "--info-soft"],
@@ -118,7 +140,7 @@ describe("Volt Lime palette contract", () => {
   const tokens = new Map([...lightTokens, ...tokenBlock(".volt-lime")])
 
   it.each([
-    ["--background", "#f3f6f5"],
+    ["--background", "#eaf0e4"],
     ["--card", "#ffffff"],
     ["--surface-subtle", "#f0f7e7"],
     ["--brand-accent", "#a3e635"],
@@ -138,15 +160,15 @@ describe("Iron Orange palette contract", () => {
     ["--brand-primary", "#f97316"],
     ["--brand-primary-hover", "#c2410c"],
     ["--brand-accent", "#ffb020"],
-    ["--brand-primary-soft", "#fff0e5"],
+    ["--brand-primary-soft", "#ffe6d5"],
     ["--surface", "#fff7ed"],
-    ["--background", "#faf9f7"],
+    ["--background", "#f2ece6"],
     ["--card", "#ffffff"],
-    ["--border", "#e7e5e4"],
+    ["--border", "#e4dcd4"],
     ["--foreground", "#171717"],
-    ["--muted-foreground", "#667085"],
+    ["--muted-foreground", "#5f6673"],
     ["--success", "#16a05d"],
-    ["--destructive", "#ef4444"],
+    ["--destructive", "#dc2626"],
     // Info stays blue even though --brand-accent is amber.
     ["--info", "#3b82f6"],
   ])("keeps %s at %s", (token, expected) => {
@@ -186,6 +208,36 @@ describe.each(themeTokens)("%s theme contrast", (_theme, tokens) => {
     const background = flatten(tokens, surfaces)
     const text = composite(parseColor(resolveToken(tokens, foreground)), background)
     expect(contrast(text, background)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  // Three palettes once shipped a card in the soft accent's own colour, which
+  // erased every soft button and icon chip that sat on a card.
+  it("keeps cards, the canvas and the soft accent apart", () => {
+    const card = flatten(tokens, ["--card"])
+    expect(distance(card, flatten(tokens, []))).toBeGreaterThanOrEqual(4.5)
+    expect(distance(card, flatten(tokens, ["--primary-soft", "--card"]))).toBeGreaterThanOrEqual(6)
+  })
+
+  it("keeps a secondary button visible on a card", () => {
+    expect(distance(flatten(tokens, ["--card"]), flatten(tokens, ["--secondary", "--card"]))).toBeGreaterThanOrEqual(4)
+  })
+
+  it("keeps the primary apart from danger and info", () => {
+    const primary = parseColor(resolveToken(tokens, "--primary"))
+    expect(distance(primary, parseColor(resolveToken(tokens, "--destructive-text")))).toBeGreaterThanOrEqual(6)
+    expect(distance(primary, parseColor(resolveToken(tokens, "--info")))).toBeGreaterThanOrEqual(6)
+    expect(
+      distance(flatten(tokens, ["--primary-soft", "--card"]), flatten(tokens, ["--destructive-soft", "--card"])),
+    ).toBeGreaterThanOrEqual(4)
+  })
+
+  it("keeps chart colours visible on cards and apart from each other", () => {
+    const card = flatten(tokens, ["--card"])
+    const charts = [1, 2, 3, 4, 5].map((slot) => parseColor(resolveToken(tokens, `--chart-${slot}`)))
+    charts.forEach((color, index) => {
+      expect(contrast(color, card)).toBeGreaterThanOrEqual(3)
+      charts.slice(index + 1).forEach((other) => expect(distance(color, other)).toBeGreaterThanOrEqual(10))
+    })
   })
 
   it("defines distinct semantic surface roles", () => {

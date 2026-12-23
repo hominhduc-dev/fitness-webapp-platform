@@ -77,12 +77,12 @@ function resolveTheme(theme: ThemeMode): ResolvedTheme {
 
 const themeColors: Record<ResolvedTheme, string> = {
   light: lightThemeColor,
-  "performance-green": "#f5f8f6",
-  "electric-blue": "#f3f6fc",
-  "volt-lime": "#f3f6f5",
-  "iron-orange": "#faf9f7",
+  "performance-green": "#e6efe9",
+  "electric-blue": "#e5ebfa",
+  "volt-lime": "#eaf0e4",
+  "iron-orange": "#f2ece6",
   "black-volt": "#0d0f0e",
-  "crimson-performance": "#f8f8f7",
+  "crimson-performance": "#f4eaec",
   dark: darkThemeColor,
 }
 

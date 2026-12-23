@@ -3,7 +3,7 @@
 import Link from "next/link"
 import type { ActiveWorkoutSession } from "@/lib/workout/session-storage"
 import { useActiveWorkoutSessionList } from "@/lib/workout/use-active-workout-sessions"
-import { ChevronRight, Clock, Dumbbell, Eye, Layers, Minus, Moon, Play, TrendingDown, TrendingUp } from "lucide-react"
+import { ChevronRight, Eye, Minus, Play, TrendingDown, TrendingUp } from "lucide-react"
 
 import { useLocale } from "@/components/providers/locale-provider"
 import { Button } from "@/components/ui/button"
@@ -16,6 +16,12 @@ import { useTrainingRecommendation } from "@/lib/queries/progress"
 import type { Workout } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { formatRepTarget } from "@/lib/workout-reps"
+
+import { WorkoutFigure, workoutTargetMuscles } from "./workout-figure"
+
+// A soft light behind the figure; the text side stays on the plain primary.
+const HERO_CLASS =
+  "bg-primary bg-[radial-gradient(circle_at_85%_30%,color-mix(in_srgb,var(--primary)_84%,var(--primary-foreground)),var(--primary)_60%)] text-primary-foreground"
 
 type ExerciseRecommendation = NonNullable<TrainingRecommendation["workout"]>["exercises"][number]
 
@@ -62,43 +68,32 @@ export function TodayWorkout({ activeSessions, workout: scheduledWorkout, comple
   const recommendation = recommendationQuery.data
   const planCopy = messages.trainingRecommendation
 
-  const header = (
-    <div className="flex items-center justify-between gap-3">
-      <h2 className="text-base font-semibold text-foreground">{copy.todaysWorkout}</h2>
-      <Link
-        href={workout?.programId ? `/workout/programs/${workout.programId}` : "/workout"}
-        className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
-      >
-        {copy.viewPlan}
-        <ChevronRight className="size-4" aria-hidden="true" />
-      </Link>
-    </div>
+  const planHref = workout?.programId ? `/workout/programs/${workout.programId}` : "/workout"
+  const planLink = (
+    <Link href={planHref} className="inline-flex min-h-9 w-fit items-center gap-1 text-sm font-medium text-primary hover:underline">
+      {copy.viewPlan}
+      <ChevronRight className="size-4" aria-hidden="true" />
+    </Link>
   )
 
   if (!workout) {
     return (
-      <section className="glass-card flex h-full min-w-0 flex-col rounded-2xl border border-border bg-card p-4">
-        {header}
-        <div className="mt-3 flex items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
-            <Moon className="size-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <h3 className="text-base font-semibold text-foreground">{copy.restDay}</h3>
-            <p className="text-xs text-muted-foreground">{copy.restDayCopy}</p>
-          </div>
+      <section className="flex h-full min-w-0 items-center justify-between gap-3 rounded-3xl bg-primary-soft p-5">
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold text-foreground">{copy.restDay}</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">{copy.restDayCopy}</p>
         </div>
+        <div className="shrink-0">{planLink}</div>
       </section>
     )
   }
 
-  const muscleGroups = [...new Set(workout.exercises.map((exercise) => exercise.exercise.muscleGroup).filter(Boolean))]
   const totalSets = workout.exercises.reduce((sum, exercise) => sum + exercise.sets.length, 0)
   const stats = [
-    ...(workout.duration ? [{ icon: Clock, label: `${workout.duration} ${copy.min}` }] : []),
-    { icon: Dumbbell, label: `${workout.exercises.length} ${copy.exercises}` },
-    { icon: Layers, label: `${totalSets} ${copy.sets}` },
-  ]
+    workout.duration ? `${workout.duration} ${copy.min}` : null,
+    `${workout.exercises.length} ${copy.exercises}`,
+    `${totalSets} ${copy.sets}`,
+  ].filter(Boolean).join(" · ")
   // The coach's plan, adjusted: the server reconciles today's readiness, the
   // week's muscle volume and each exercise's history into one target per
   // exercise. Only applied to the workout it was computed for — an active
@@ -125,56 +120,59 @@ export function TodayWorkout({ activeSessions, workout: scheduledWorkout, comple
   }
   const phase = recommendation?.intensity.phase ? planCopy.phase[recommendation.intensity.phase] ?? recommendation.intensity.phase : null
 
+  const intensityLabel = recommendation
+    ? [phase, recommendation.intensity.targetRir != null ? planCopy.targetRir(recommendation.intensity.targetRir) : null].filter(Boolean).join(" · ")
+    : ""
+
+  const dayAdvice = (tone?: string) => recommendation && !isCompleted ? (
+    <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", tone ?? DAY_TONE[recommendation.day.action])}>
+      {planCopy.day[recommendation.day.action]}
+      {recommendation.day.setAdjustmentPct !== 0 && recommendation.day.action !== "rest"
+        ? ` · ${planCopy.setAdjustment(recommendation.day.setAdjustmentPct)}`
+        : ""}
+    </span>
+  ) : null
+
+  const targetMuscles = workoutTargetMuscles(workout)
+  const hasFigure = targetMuscles.length > 0
+  // Text keeps clear of the figure on its right.
+  const besideFigure = hasFigure && "pr-[40%] md:pr-64"
+  const targetLabel = targetMuscles
+    .slice(0, 3)
+    .map((slug) => muscleLabels[slug as keyof typeof muscleLabels] ?? slug)
+    .map((label, index) => (index === 0 ? label : label.toLowerCase()))
+    .join(", ")
+
+  // The page's one block of accent colour, until the session is done. Small text
+  // on it stays at full strength: palettes only guarantee AA for the solid pair.
+  const muted = isCompleted ? "text-muted-foreground" : "text-primary-foreground"
+
   return (
-      <section className="glass-card flex h-full min-w-0 flex-col rounded-2xl border border-border bg-card p-4">
-      {header}
+    <section className={cn(
+      "relative flex h-full min-w-0 flex-col overflow-hidden rounded-3xl p-5 md:p-6",
+      isCompleted ? "border border-border bg-card" : HERO_CLASS,
+    )}>
+      {hasFigure ? <WorkoutFigure muscles={targetMuscles} onPrimary={!isCompleted} workout={workout} /> : null}
+      <p className={cn("text-sm", besideFigure, muted)}>
+        {copy.todaysWorkout}
+        {isCompleted ? <span className="font-medium text-success-text"> · {copy.dayDone}</span> : null}
+      </p>
 
-      <div className="mt-3 flex min-w-0 items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
-          <Dumbbell className="size-5" aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <h3 className="truncate text-base font-semibold leading-snug text-foreground">{workout.name}</h3>
-          {muscleGroups.length > 0 ? (
-            <p className="truncate text-xs capitalize text-muted-foreground">
-              {muscleGroups.slice(0, 4).join(" · ")}
-            </p>
-          ) : null}
-        </div>
-      </div>
+      <h2 className={cn("mt-1 line-clamp-2 text-[1.75rem] font-bold leading-tight tracking-[-0.02em] md:text-4xl", besideFigure)}>{workout.name}</h2>
+      {targetLabel ? <p className={cn("mt-2 text-sm font-semibold", besideFigure)}>{targetLabel}</p> : null}
+      <p className={cn("mt-1 text-sm tnum", besideFigure, muted)}>{stats}</p>
 
-      {recommendation && !isCompleted ? (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", DAY_TONE[recommendation.day.action])}>
-            {planCopy.day[recommendation.day.action]}
-            {recommendation.day.setAdjustmentPct !== 0 && recommendation.day.action !== "rest"
-              ? ` · ${planCopy.setAdjustment(recommendation.day.setAdjustmentPct)}`
-              : ""}
-          </span>
-          {phase || recommendation.intensity.targetRir != null ? (
-            <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
-              {[phase, recommendation.intensity.targetRir != null ? planCopy.targetRir(recommendation.intensity.targetRir) : null]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
+      {/* "Train as planned" needs no badge; anything else changes the session. */}
+      {!isCompleted && recommendation && ((plan && intensityLabel) || recommendation.day.action !== "proceed") ? (
+        <div className={cn("mt-3 flex flex-wrap gap-1.5", besideFigure)}>
+          {recommendation.day.action !== "proceed" ? dayAdvice("bg-primary-foreground text-primary") : null}
+          {plan && intensityLabel ? (
+            <span className="rounded-full border border-primary-foreground/40 px-2.5 py-1 text-xs font-semibold">{intensityLabel}</span>
           ) : null}
         </div>
       ) : null}
 
-      {/* One quiet line of numbers rather than a row of chips. */}
-      <ul className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-        {stats.map((stat) => (
-          <li
-            key={stat.label}
-            className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium tnum text-muted-foreground"
-          >
-            <stat.icon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-            {stat.label}
-          </li>
-        ))}
-      </ul>
-
-      <ul className="mt-3 hidden min-w-0 space-y-1.5 md:block">
+      <ul className={cn("mt-5 hidden min-w-0 space-y-2 md:block", besideFigure)}>
         {workout.exercises.slice(0, 4).map((exercise) => {
           const adjustment = isCompleted ? undefined : adjustments.get(exercise.id)
           const target = adjustment ? adjustedTarget(adjustment) : null
@@ -184,7 +182,7 @@ export function TodayWorkout({ activeSessions, workout: scheduledWorkout, comple
           return (
             <li key={exercise.id} className="flex min-w-0 items-center justify-between gap-3">
               <span className="min-w-0">
-                <span className="block truncate text-sm leading-5 text-foreground">
+                <span className="block truncate text-sm leading-5">
                   {formatExerciseVariationLabel({
                     displayName: exercise.variation.displayName,
                     exerciseName: exercise.exercise.name,
@@ -193,7 +191,7 @@ export function TodayWorkout({ activeSessions, workout: scheduledWorkout, comple
                   })}
                 </span>
                 {adjustment ? (
-                  <span className="block truncate text-xs text-muted-foreground">
+                  <span className={cn("block truncate text-xs", muted)}>
                     {describeAdjustment(adjustment)}
                   </span>
                 ) : null}
@@ -202,28 +200,18 @@ export function TodayWorkout({ activeSessions, workout: scheduledWorkout, comple
                 <span className="flex shrink-0 items-center gap-1.5">
                   {adjustment.setDelta !== 0 ? (
                     <span
-                      className={cn(
-                        "rounded-full px-1.5 py-px font-mono text-[10px] font-semibold tnum",
-                        adjustment.setDelta > 0 ? "bg-primary/10 text-primary" : "bg-warning-soft text-warning-text",
-                      )}
+                      className="rounded-full bg-primary-foreground px-1.5 py-px font-mono text-[10px] font-semibold tnum text-primary"
                     >
                       {planCopy.setDelta(adjustment.setDelta)}
                     </span>
                   ) : null}
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-1 font-mono text-sm font-semibold tnum",
-                      trend === "up" && "text-success-text",
-                      trend === "down" && "text-warning-text",
-                      trend === "hold" && "text-foreground",
-                    )}
-                  >
+                  <span className="inline-flex items-center gap-1 font-mono text-sm font-semibold tnum">
                     <TrendIcon className="size-3.5" strokeWidth={2.5} aria-hidden="true" />
                     {target}
                   </span>
                 </span>
               ) : (
-                <span className="shrink-0 font-mono text-xs font-medium tnum text-muted-foreground">
+                <span className={cn("shrink-0 font-mono text-xs font-medium tnum", muted)}>
                   {exercise.sets.length}×{formatRepTarget({
                     reps: exercise.sets[0]?.targetReps,
                     repsMin: exercise.sets[0]?.targetRepsMin,
@@ -234,36 +222,54 @@ export function TodayWorkout({ activeSessions, workout: scheduledWorkout, comple
           )
         })}
         {workout.exercises.length > 4 ? (
-          <li className="label-micro pt-1">{copy.moreExercises(workout.exercises.length - 4)}</li>
+          <li className={cn("pt-1 text-xs", muted)}>{copy.moreExercises(workout.exercises.length - 4)}</li>
         ) : null}
       </ul>
 
-      <div className="mt-3 flex flex-wrap items-stretch gap-2 lg:mt-auto">
-        <Button asChild size="lg" className="dashboard-primary-cta min-h-11 flex-1 gap-2 rounded-xl text-sm">
-          {isCompleted ? (
-            <Link href="/schedule" scroll>
-              <Play className="size-4 fill-current" aria-hidden="true" />
-              {messages.schedule.review}
-            </Link>
-          ) : (
+      <div aria-hidden="true" className="h-5 shrink-0" />
+      {isCompleted ? (
+        <Button asChild size="lg" variant="soft" className="mt-auto min-h-12 w-full rounded-2xl text-base font-semibold md:w-fit md:px-8">
+          <Link href="/schedule" scroll>{messages.schedule.review}</Link>
+        </Button>
+      ) : (
+        <div className="mt-auto flex gap-2">
+          <Button
+            asChild
+            size="lg"
+            className="relative z-10 min-h-12 min-w-0 flex-1 gap-2 rounded-2xl bg-primary-foreground text-base font-bold text-primary hover:bg-primary-foreground/90 focus-visible:ring-primary-foreground md:flex-none md:px-8"
+          >
             <WorkoutSessionLink data-workout-resume-id={activeWorkout ? workout.id : undefined} href={`/workout/${workout.id}/start${activeWorkout ? '' : `?logDate=${dateKey}`}`} scroll>
               <Play className="size-4 fill-current" aria-hidden="true" />
               {activeWorkout ? messages.schedule.resume : copy.startWorkout}
             </WorkoutSessionLink>
-          )}
-        </Button>
-        {!isCompleted && (
+          </Button>
           <Dialog>
             <DialogTrigger asChild>
-              <Button type="button" variant="outline" size="lg" className="min-h-11 gap-2 rounded-xl px-3" aria-label={messages.schedule.previewWorkout}>
-                <Eye aria-hidden="true" className="size-4" />
-                {copy.preview}
+              {/* Stretched over the card: tapping anywhere but the start button previews the session. */}
+              <Button
+                type="button"
+                size="lg"
+                variant="ghost"
+                aria-label={`${messages.schedule.previewWorkout}: ${workout.name}`}
+                className="min-h-12 shrink-0 gap-2 rounded-2xl border border-primary-foreground/40 px-4 text-sm font-semibold text-primary-foreground after:absolute after:inset-0 after:rounded-3xl hover:bg-primary-foreground/10 hover:text-primary-foreground focus-visible:ring-primary-foreground"
+              >
+                <Eye className="size-4" aria-hidden="true" />
+                <span className="max-[359px]:sr-only">{copy.preview}</span>
               </Button>
             </DialogTrigger>
             <DialogContent className="flex max-h-[calc(100svh-2rem)] min-h-0 flex-col gap-0 overflow-hidden rounded-xl p-0 sm:max-w-2xl">
               <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 text-left sm:px-6 sm:pr-12">
                 <DialogTitle>{workout.name}</DialogTitle>
                 <DialogDescription>{messages.workoutPage.previewWorkoutDescription(workout.exercises.length, totalSets)}</DialogDescription>
+                {recommendation ? (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {dayAdvice()}
+                    {intensityLabel ? (
+                      <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">{intensityLabel}</span>
+                    ) : null}
+                  </div>
+                ) : null}
+                {planLink}
               </DialogHeader>
               <WorkoutPlanPreview
                 workout={workout}
@@ -278,8 +284,8 @@ export function TodayWorkout({ activeSessions, workout: scheduledWorkout, comple
               />
             </DialogContent>
           </Dialog>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   )
 }

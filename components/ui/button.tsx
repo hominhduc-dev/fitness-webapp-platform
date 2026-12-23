@@ -5,17 +5,20 @@ import { cva, type VariantProps } from'class-variance-authority'
 import { cn } from'@/lib/utils'
 
 const buttonVariants = cva(
-"inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 aria-invalid:border-destructive",
+"inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-[color,background-color,border-color,box-shadow,opacity] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 aria-invalid:border-destructive",
   {
     variants: {
       variant: {
         default:'bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed',
         destructive:
-'bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:ring-destructive/20',
+'bg-destructive text-destructive-foreground hover:bg-destructive/90 active:bg-destructive/80 focus-visible:ring-destructive/20',
         outline:
-'border bg-background hover:bg-accent hover:text-accent-foreground',
+'border bg-(--card) hover:bg-accent hover:text-accent-foreground',
         secondary:
-'bg-secondary text-secondary-foreground hover:bg-secondary/80',
+'bg-secondary text-secondary-foreground hover:bg-secondary-hover',
+        // The quiet accent: an action beside a stronger one, e.g. a task card above
+        // the page's primary button.
+        soft:'bg-primary-soft text-primary hover:bg-primary/15',
         ghost:
 'hover:bg-accent hover:text-accent-foreground',
         link:'text-primary underline-offset-4 hover:underline',
