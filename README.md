@@ -1,10 +1,25 @@
 # YeahBuddy Fitness
 
-[Open YeahBuddy](https://www.hominhduc.me/) · [Screenshots](#screenshots) · [Run locally](#getting-started) · [Architecture](#architecture) · [Documentation](docs/README.md)
+<a href="docs/screenshots/home.webp" title="YeahBuddy Fitness"><img src="docs/screenshots/home.webp" width="100%" alt="YeahBuddy home page on laptop and phone with a preview of the workout planner" /></a>
 
-YeahBuddy is a fitness tracker and coaching platform for web and mobile. A coach can assign a training program, set nutrition targets for a date range and review a trainee's weekly progress. Trainees can also train independently, log sets offline and sync them when they reconnect.
+YeahBuddy brings workout logging, meal tracking and coaching into one web app. Train independently or follow a coach’s program, log sets offline and sync when you reconnect. Coaches can adjust nutrition targets and review each trainee’s progress week by week.
+
+[Open YeahBuddy](https://www.hominhduc.me/) · [Run locally](#getting-started) · [Architecture](#architecture) · [Documentation](docs/README.md)
 
 The interface supports Vietnamese and English. [Install the PWA](https://www.hominhduc.me/install?lang=en) to launch it from a phone's home screen.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><strong>Daily training</strong><br /><a href="docs/screenshots/trainee-dashboard.webp" title="Daily training"><img src="docs/screenshots/trainee-dashboard.webp" width="100%" alt="Today’s workout, target muscles, readiness score and remaining calories" /></a></td>
+    <td width="50%" align="center"><strong>Meal tracking</strong><br /><a href="docs/screenshots/trainee-meals.webp" title="Meal tracking"><img src="docs/screenshots/trainee-meals.webp" width="100%" alt="Daily calorie and macronutrient targets with a breakfast log" /></a></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><strong>Coach workspace</strong><br /><a href="docs/screenshots/coach-trainee-detail.webp" title="Coach workspace"><img src="docs/screenshots/coach-trainee-detail.webp" width="100%" alt="Trainee list and selected athlete’s attendance and recovery check-in" /></a></td>
+    <td width="50%" align="center"><strong>Admin overview</strong><br /><a href="docs/screenshots/admin-dashboard.webp" title="Admin overview"><img src="docs/screenshots/admin-dashboard.webp" width="100%" alt="Account totals, active users, workout trends and pending approvals" /></a></td>
+  </tr>
+</table>
+
+The Vietnamese interface is shown with fictional demo accounts. Select any image to view it at full size.
 
 ## Roles and features
 
@@ -13,30 +28,6 @@ The interface supports Vietnamese and English. [Install the PWA](https://www.hom
 | Trainee | `/dashboard` | Plan sessions, log sets and meals, track weight and personal records, connect with a coach. |
 | Coach | `/coach` | Build and assign programs, review logs, export program reports and compare daily intake with nutrition targets. |
 | Admin | `/admin` | Review coach applications, manage accounts and shared exercise and food libraries, inspect audit logs. |
-
-## Screenshots
-
-These [screenshots](docs/screenshots/) show the Vietnamese interface with fictional demo accounts. See the [capture guide](scripts/screenshots/README.md) to reproduce them.
-
-### Trainee – mobile
-
-| Dashboard | Workout session | Meal tracking | Progress |
-| --- | --- | --- | --- |
-| <img src="docs/screenshots/mobile-dashboard.png" width="200" alt="Trainee dashboard with today's workout, quick actions and readiness" /> | <img src="docs/screenshots/mobile-workout-session.png" width="200" alt="Live workout session logging sets, reps, weight and RIR" /> | <img src="docs/screenshots/mobile-meals.png" width="200" alt="Daily calories and macros against the goal" /> | <img src="docs/screenshots/mobile-progress.png" width="200" alt="Weekly readiness ring and body weight trend" /> |
-
-### Trainee – desktop
-
-| Dashboard | Progress |
-| --- | --- |
-| <img src="docs/screenshots/trainee-dashboard.png" alt="Desktop dashboard: today's workout, readiness, nutrition, weekly progress and recent activity" /> | <img src="docs/screenshots/trainee-progress.png" alt="Progress: weekly summary, body weight trend and 90-day stats" /> |
-
-### Coach and admin
-
-| Coach dashboard | Trainee detail |
-| --- | --- |
-| <img src="docs/screenshots/coach-dashboard.png" alt="Coach dashboard: weekly overview, pending requests and training rhythm" /> | <img src="docs/screenshots/coach-trainee-detail.png" alt="Trainee detail: adherence, check-in, readiness and strength trends" /> |
-| **Program builder** | **Admin overview** |
-| <img src="docs/screenshots/coach-program-builder.png" alt="Program builder with the weekly structure of a 6-week program" /> | <img src="docs/screenshots/admin-dashboard.png" alt="Admin overview: users, activity charts, newest users and pending approvals" /> |
 
 ---
 
@@ -302,7 +293,7 @@ You do not commit generated Prisma Client files from `node_modules`.
 | `npm run seed:foods` | Seed food data |
 | `npm --prefix backend run seed:program-templates` | Seed starter program templates (`--dry-run` / `--apply`) |
 | `npm run create:admin` | Create an admin account |
-| `npm run screenshots` | Retake the README screenshots with demo data ([details](scripts/screenshots/README.md)) |
+| `npm run screenshots` | Capture raw PNG screenshots with demo data ([details](scripts/screenshots/README.md)) |
 
 ### Backend
 
