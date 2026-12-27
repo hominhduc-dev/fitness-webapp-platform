@@ -386,7 +386,7 @@ Thẻ thống kê rời khỏi app dưới dạng PNG và được xem trên Ins
 - Root pre-paint script trong `app/layout.tsx` phải luôn ra **cùng kết quả** với `applyThemeToDocument()`: cùng class, cùng `color-scheme`, cùng `theme-color`. Lệch là flash khi reload.
 - `BrandLogo` giữ artwork YB và màu xanh dương gốc xuyên theme; không áp filter đổi màu logo.
 - Thêm theme color literal mới phải allowlist trong `scripts/check-ui-colors.mjs` và thêm case vào `lib/design-system/color-contrast.test.ts`.
-- Landing `/` truyền `initialTheme="light"` khi chưa đăng nhập. CSS marketing và demo dùng semantic tokens của theme đang chạy.
+- Landing `/` truyền `initialTheme="light"` khi chưa đăng nhập. Phần marketing dùng nền navy và token riêng trong phạm vi `.shell` của CSS Module. Hộp thoại xác thực vẫn dùng theme của provider.
 - `/` cũng là `start_url` của PWA và với user đã đăng nhập là bước redirect; không override theme theo route để tránh splash khác màu trước app. Pre-paint khôi phục preference trước paint. Splash lấy màu từ `bg-background`.
 - Landing owner: `components/landing/landing-page.tsx`, CSS cục bộ `landing-page.module.css`, copy song ngữ `lib/i18n/messages/landing.ts`. Preview dùng dữ liệu minh họa được gắn nhãn, CTA dùng auth modal qua query param.
 - Phễu đăng ký miễn phí: `lib/analytics/registration.ts` gửi sự kiện mở/gửi/lỗi biểu mẫu và `sign_up` sau khi API tạo tài khoản thành công. GA4 dùng measurement ID công khai, Vercel Analytics nhận custom events trên Vercel; không gửi thông tin cá nhân. Đăng ký email chỉ cần tên, email, mật khẩu; username và điện thoại có thể bổ sung sau.
@@ -634,4 +634,4 @@ Sau khi sửa:
 
 - Workout completion reuses the existing actual-date dialog when the suggested log date differs from the coach schedule. URL logDate and restored start dates must pass the same check; explicit scheduledDate takes priority over scheduledDay. See lib/workout/log-date.ts.
 
-- Landing hero uses CSS laptop/phone chassis with overlapping absolute composition inside a reserved aspect-ratio stage. Screens reuse public/landing real YeahBuddy captures; device captions are localized and chassis tones stay graphite across themes. Existing device scroll reveal respects reduced motion.
+- Hero trang chủ đặt tiêu đề HTML và màn hình điện thoại trên video nền tắt tiếng. Tư liệu trong `public/landing/cinema` gồm poster, video nền, bốn bản quay dữ liệu demo và phim 35 giây. Chỉ tải phim khi mở Dialog. Dùng ảnh tĩnh thay chuyển động tự phát khi bật giảm chuyển động hoặc trình duyệt báo tiết kiệm dữ liệu.

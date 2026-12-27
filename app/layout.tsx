@@ -189,7 +189,7 @@ export default async function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang={await getDocumentLocale()} suppressHydrationWarning>
+    <html lang={await getDocumentLocale()} data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <link rel="dns-prefetch" href="https://bljmubatdtvuomucqmoj.supabase.co" />

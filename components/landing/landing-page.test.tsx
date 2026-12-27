@@ -18,6 +18,15 @@ it.each(locales)("renders localized public links in the %s landing HTML", (local
   const page = new DOMParser().parseFromString(html, "text/html")
   const copy = getMessages(locale).landing
   expect(page.querySelectorAll("h1")).toHaveLength(1)
+  expect(page.querySelector("h1")?.textContent).toContain(copy.heroMutedTitle)
+  const links = Array.from(page.links, (link) => [link.getAttribute("href"), link.textContent])
+  expect(links).toContainEqual([`/?lang=${locale}&auth=register`, copy.primaryCta])
+  expect(links).toContainEqual([`/?lang=${locale}&auth=login`, copy.signIn])
+  expect(page.querySelector("main button")?.textContent).toContain(copy.watchFilm)
+  expect(page.querySelector('source[src*="film"]')).toBeNull()
+  for (const link of page.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')) {
+    expect(page.getElementById(link.hash.slice(1))).not.toBeNull()
+  }
   expect(page.querySelector("main")?.textContent).toContain(copy.heroCopy)
   for (const [path, label] of [
     ["/install", copy.install],

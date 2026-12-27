@@ -1,16 +1,16 @@
 export const landingMessages = {
   en: {
     landing: {
-      navAI: "AI assistance",
+      navAI: "AI Coach",
       demoHint: "Explore four views of your daily routine.",
       aiEyebrow: "AI, with a clear purpose",
-      aiTitle: "Ask. Understand.",
-      aiMutedTitle: "Decide with context.",
+      aiTitle: "Your training,",
+      aiMutedTitle: "explained.",
       aiCopy: "Get help with training questions and make sense of your progress, right alongside your workouts and coach.",
       aiCoachCopy: "Ask about training, nutrition, or RIR in a dedicated chat. Get explanations you can bring to your next session.",
       aiExampleLabel: "A question to start with",
-      aiQuestion: "What does RIR mean, and how do I use it in my sets?",
-      aiAgentCopy: "Review training progress and recovery signals. The Agent can prepare proposed program changes for your coach to review.",
+      aiQuestion: "What does 2 RIR mean in my workout?",
+      aiAgentCopy: "Ask about your training log or recovery. Your coach reviews proposed changes before they go into your program.",
       aiStepRead: "Read the training context",
       aiStepDraft: "Prepare a proposed change",
       aiStepReview: "Coach reviews and approves",
@@ -70,9 +70,8 @@ export const landingMessages = {
       previewCaption: "A closer look at your training day",
       featuresCopy:
         "From your first warm-up to your last meal. Keep the details together, so you can focus on showing up.",
-      featureNutritionTitle: "Nutrition, in the same place",
-      featureNutritionCopy:
-        "Log meals and follow your calories and macros alongside your training.",
+      featureNutritionTitle: "Keep track of your meals",
+      featureNutritionCopy: "Log a meal and check the calories and macros left for the day.",
       featureCoachTitle: "A connection to your coach",
       featureCoachCopy:
         "Find a coach, follow your program, and keep your training progress in view.",
@@ -141,21 +140,20 @@ export const landingMessages = {
       carbs: "Carbs",
       bodyWeight: "Body weight",
       navFeatures: "Features",
-      navTrainers: "For trainers",
+      navTrainers: "For coaches",
       signIn: "Sign in",
       getStarted: "Start free",
       version: "v1.0 · June 2026",
-      heroTitle: "Make every",
-      heroMutedTitle: "set count.",
-      heroCopy:
-        "Use YeahBuddy to log gym workouts, track meals and see your weekly progress. Train on your own or share your workout log with your coach.",
+      heroTitle: "Every workout,",
+      heroMutedTitle: "a step forward.",
+      heroCopy: "Plan your workouts, track your meals and see your progress with your personal AI coach.",
       livePreviewCta: "Explore the app",
-      heroMockup: {
-        trainee: "Trainee · Desktop web",
-        traineeAlt: "Training program with week tabs, exercise cards, and highlighted muscle groups.",
-        coach: "Trainee · Live session on mobile",
-        coachAlt: "Live workout session logging each set with weight, reps, and RIR.",
-      },
+      watchFilm: "Watch video",
+      explore: "Scroll to explore",
+      playMotion: "Play background video",
+      pauseMotion: "Pause background video",
+      replay: "Replay the app demo",
+      aiAnswer: "RIR stands for reps in reserve. If you finish 10 reps and feel you could still do 2 more with good form, that’s 2 RIR.",
       navCompare: "Compare",
       differences: {
         title: "What makes YeahBuddy different",
@@ -192,7 +190,7 @@ export const landingMessages = {
       featurePrTitle: "PRs that find themselves",
       featurePrCopy:
         "Hit a new best? YeahBuddy notices. No celebrating, no confetti - just a small tag.",
-      featureChartsTitle: "Charts that mean something",
+      featureChartsTitle: "See your progress",
       featureChartsCopy:
         "Follow your training volume, body weight, and progress over time.",
       featureBodyTitle: "Body weight + measurements",
@@ -202,8 +200,7 @@ export const landingMessages = {
       featureTimerCopy:
         "Keep your rest timer alongside your sets, right inside your workout.",
       featureHistoryTitle: "History without the noise",
-      featureHistoryCopy:
-        "A clean monthly calendar. Click any day to see the session.",
+      featureHistoryCopy: "Pick a day on the calendar to revisit a session.",
       trainerEyebrow: "For coaches & trainers",
       trainerTitle: "Know your team.",
       trainerCopy:
@@ -218,7 +215,7 @@ export const landingMessages = {
       clientUnderPlan: "-2 sets vs plan",
       clientDaysOff: "4 days off",
       clientOnTrack: "on track",
-      footerLine: "© 2026 YeahBuddy Fitness · log the set, move on.",
+      footerLine: "© 2026 YeahBuddy Fitness",
       install: "Install YeahBuddy",
       privacy: "Privacy",
       terms: "Terms",
@@ -231,13 +228,13 @@ export const landingMessages = {
       navAI: "Trợ lý AI",
       demoHint: "Khám phá bốn góc nhìn trong routine của bạn.",
       aiEyebrow: "AI hỗ trợ đúng việc",
-      aiTitle: "Hỏi. Hiểu rõ.",
-      aiMutedTitle: "Quyết định có cơ sở.",
+      aiTitle: "Hiểu buổi tập.",
+      aiMutedTitle: "Chọn bước tiếp theo.",
       aiCopy: "Giải đáp thắc mắc tập luyện và hiểu tiến độ của bạn, ngay bên cạnh buổi tập và coach.",
       aiCoachCopy: "Hỏi về tập luyện, dinh dưỡng hoặc RIR trong giao diện chat riêng. Hiểu cách áp dụng vào buổi tập tiếp theo.",
       aiExampleLabel: "Thử bắt đầu bằng câu hỏi",
-      aiQuestion: "RIR là gì và tôi nên áp dụng vào từng set như thế nào?",
-      aiAgentCopy: "Xem tiến độ tập và tín hiệu hồi phục. Agent có thể chuẩn bị đề xuất chỉnh chương trình để coach xem xét.",
+      aiQuestion: "Giáo án ghi 2 RIR nghĩa là gì?",
+      aiAgentCopy: "Hỏi YB Coach về nhật ký tập hoặc mức hồi phục của bạn. Huấn luyện viên sẽ duyệt các điều chỉnh do AI đề xuất trước khi áp dụng vào giáo án.",
       aiStepRead: "Đọc bối cảnh tập luyện",
       aiStepDraft: "Chuẩn bị đề xuất thay đổi",
       aiStepReview: "Coach xem xét và duyệt",
@@ -296,9 +293,8 @@ export const landingMessages = {
       previewCaption: "Một góc nhìn về buổi tập của bạn",
       featuresCopy:
         "Từ set khởi động đến bữa ăn cuối ngày. Mọi chi tiết được lưu cùng nhau để bạn tập trung vào việc tập luyện.",
-      featureNutritionTitle: "Dinh dưỡng cùng một nơi",
-      featureNutritionCopy:
-        "Ghi lại bữa ăn, theo dõi calories và macro song song với lịch tập.",
+      featureNutritionTitle: "Ghi nhanh từng bữa ăn",
+      featureNutritionCopy: "Thêm món vào nhật ký để biết bạn đã nạp bao nhiêu calo, protein, chất béo và tinh bột so với mục tiêu trong ngày.",
       featureCoachTitle: "Kết nối với huấn luyện viên",
       featureCoachCopy:
         "Tìm coach, theo sát giáo án và nắm rõ tiến độ tập luyện của bạn.",
@@ -366,21 +362,20 @@ export const landingMessages = {
       carbs: "Carbs",
       bodyWeight: "Cân nặng",
       navFeatures: "Tính năng",
-      navTrainers: "Cho trainer",
+      navTrainers: "Huấn luyện viên",
       signIn: "Đăng nhập",
       getStarted: "Bắt đầu miễn phí",
       version: "v1.0 · tháng 6 2026",
-      heroTitle: "Tập từng set.",
-      heroMutedTitle: "Tiến từng buổi.",
-      heroCopy:
-        "YeahBuddy giúp bạn ghi nhật ký tập gym, theo dõi bữa ăn và xem tiến bộ mỗi tuần. Bạn có thể tự tập hoặc cùng huấn luyện viên điều chỉnh giáo án.",
+      heroTitle: "Mỗi buổi tập,",
+      heroMutedTitle: "một bước tiến.",
+      heroCopy: "Lên lịch tập, theo dõi dinh dưỡng và nhìn lại tiến bộ mỗi ngày cùng trợ lý AI của bạn.",
       livePreviewCta: "Khám phá giao diện",
-      heroMockup: {
-        trainee: "Học viên · Web desktop",
-        traineeAlt: "Giáo án với các tuần tập, thẻ buổi tập và hình nhóm cơ được tô nổi bật.",
-        coach: "Học viên · Đang tập trên điện thoại",
-        coachAlt: "Màn buổi tập đang diễn ra, ghi từng set với mức tạ, số lần lặp và RIR.",
-      },
+      watchFilm: "Xem video",
+      explore: "Cuộn để khám phá",
+      playMotion: "Phát video nền",
+      pauseMotion: "Tạm dừng video nền",
+      replay: "Phát lại thao tác trên ứng dụng",
+      aiAnswer: "RIR là số lần bạn còn có thể thực hiện. Ví dụ, sau 10 lần đẩy tạ, bạn cảm thấy mình vẫn đẩy thêm được 2 lần đúng kỹ thuật. Đó là 2 RIR.",
       navCompare: "So sánh",
       differences: {
         title: "YeahBuddy có gì khác?",
@@ -416,7 +411,7 @@ export const landingMessages = {
       featurePrTitle: "PR tự được nhận diện",
       featurePrCopy:
         "Vừa đạt mốc mới? YeahBuddy tự nhận ra. Không pháo hoa, chỉ một tag nhỏ.",
-      featureChartsTitle: "Biểu đồ có ý nghĩa",
+      featureChartsTitle: "Nhìn lại tiến bộ",
       featureChartsCopy:
         "Theo dõi khối lượng tập, cân nặng và sự thay đổi qua từng giai đoạn.",
       featureBodyTitle: "Cân nặng + số đo cơ thể",
@@ -426,8 +421,7 @@ export const landingMessages = {
       featureTimerCopy:
         "Theo dõi thời gian nghỉ ngay cạnh các set, trong cùng giao diện buổi tập.",
       featureHistoryTitle: "Lịch sử không nhiễu",
-      featureHistoryCopy:
-        "Lịch tháng sạch sẽ. Chọn một ngày để xem lại buổi tập.",
+      featureHistoryCopy: "Chọn một ngày trên lịch để xem lại từng bài tập.",
       trainerEyebrow: "Cho coach & trainer",
       trainerTitle: "Hiểu từng học viên.",
       trainerCopy:
@@ -442,7 +436,7 @@ export const landingMessages = {
       clientUnderPlan: "-2 set so với plan",
       clientDaysOff: "nghỉ 4 ngày",
       clientOnTrack: "đúng tiến độ",
-      footerLine: "© 2026 YeahBuddy Fitness · ghi set tập, rồi tập tiếp.",
+      footerLine: "© 2026 YeahBuddy Fitness",
       install: "Cài đặt YeahBuddy",
       privacy: "Quyền riêng tư",
       terms: "Điều khoản",
