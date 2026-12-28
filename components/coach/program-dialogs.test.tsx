@@ -61,10 +61,16 @@ it("only removes the explicitly confirmed client on legacy programs", async () =
 })
 
 it("switches weeks and collapses workouts", () => {
-  const workouts = [0, 1].map((weekIndex) => ({ id: String(weekIndex), name: "Workout " + weekIndex, weekIndex, exercises: [] }))
+  const readSecondWeek = vi.fn(() => [])
+  const workouts = [
+    { id: "0", name: "Workout 0", weekIndex: 0, exercises: [] },
+    { id: "1", name: "Workout 1", weekIndex: 1, get exercises() { return readSecondWeek() } },
+  ]
   render(<ProgramViewerDialog program={{ ...plan, workouts }} onClose={vi.fn()} />)
+  expect(readSecondWeek).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole("button", { name: /Workout 0/ }))
   expect(screen.queryByText("No exercises yet.")).toBeNull()
   fireEvent.mouseDown(screen.getByRole("tab", { name: "Week 2" }), { button: 0 })
   expect(screen.getByText("Workout 1")).toBeInTheDocument()
+  expect(readSecondWeek).toHaveBeenCalled()
 })

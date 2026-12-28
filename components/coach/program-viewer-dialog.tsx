@@ -15,7 +15,6 @@ interface ProgramViewerDialogProps {
 
 export function ProgramViewerDialog({ program, onClose }: ProgramViewerDialogProps) {
   const { locale, messages: { coach } } = useLocale()
-  const copy = programDialogMessages[locale]
   if (!program) return null
 
   const weeks = new Map<number, CoachProgram["workouts"]>()
@@ -25,7 +24,6 @@ export function ProgramViewerDialog({ program, onClose }: ProgramViewerDialogPro
     weeks.get(week)?.push(workout)
   }
   const numbers = [...weeks.keys()].sort((a, b) => a - b)
-  const weekday = new Intl.DateTimeFormat(locale === "vi" ? "vi-VN" : "en-US", { weekday: "short" })
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
@@ -45,7 +43,7 @@ export function ProgramViewerDialog({ program, onClose }: ProgramViewerDialogPro
           </div>
         ) : (
           <Tabs key={program.id} defaultValue={String(numbers[0])} className="min-h-0 gap-0">
-            <TabsList aria-label={copy.weeks} className="h-auto w-full shrink-0 justify-start overflow-x-auto rounded-none p-2">
+            <TabsList aria-label={programDialogMessages[locale].weeks} className="h-auto w-full shrink-0 justify-start overflow-x-auto rounded-none p-2">
               {numbers.map((week) => (
                 <TabsTrigger key={week} value={String(week)} className="min-h-11 flex-none px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
                   {coach.programWeek(week)}
@@ -55,24 +53,7 @@ export function ProgramViewerDialog({ program, onClose }: ProgramViewerDialogPro
             {numbers.map((week) => (
               <TabsContent key={week} value={String(week)} className="space-y-3 overflow-y-auto p-3 [overflow-wrap:anywhere] sm:p-4">
                 {program.description && <p className="text-sm text-muted-foreground">{program.description}</p>}
-                {weeks.get(week)?.slice().sort((a,b) => (a.scheduledDay ?? 7) - (b.scheduledDay ?? 7)).map((workout, index) => (
-                  <DisclosureCard
-                    key={workout.id}
-                    defaultOpen={index === 0}
-                    title={workout.name}
-                    description={coach.exerciseCount(workout.exercises.length)}
-                    icon={workout.scheduledDay != null && (
-                      <span className="rounded-xl bg-primary-soft p-2 text-sm font-semibold text-primary">
-                        {weekday.format(new Date(2024, 0, 7 + workout.scheduledDay))}
-                      </span>
-                    )}
-                  >
-                    {workout.notes && <p className="text-sm text-muted-foreground">{workout.notes}</p>}
-                    {workout.exercises.length ? (
-                      <div className="-mx-4 sm:-mx-6"><WorkoutPlanPreview workout={workout} /></div>
-                    ) : <p className="text-sm text-muted-foreground">{copy.empty}</p>}
-                  </DisclosureCard>
-                ))}
+                <WeekWorkouts workouts={weeks.get(week) ?? []} />
               </TabsContent>
             ))}
           </Tabs>
@@ -80,4 +61,30 @@ export function ProgramViewerDialog({ program, onClose }: ProgramViewerDialogPro
       </DialogContent>
     </Dialog>
   )
+}
+
+// Radix mounts this child only for the active tab, deferring sorting and card creation.
+function WeekWorkouts({ workouts }: { workouts: CoachProgram["workouts"] }) {
+  const { locale, messages: { coach } } = useLocale()
+  const copy = programDialogMessages[locale]
+  const weekday = new Intl.DateTimeFormat(locale === "vi" ? "vi-VN" : "en-US", { weekday: "short" })
+
+  return workouts.slice().sort((a, b) => (a.scheduledDay ?? 7) - (b.scheduledDay ?? 7)).map((workout, index) => (
+    <DisclosureCard
+      key={workout.id}
+      defaultOpen={index === 0}
+      title={workout.name}
+      description={coach.exerciseCount(workout.exercises.length)}
+      icon={workout.scheduledDay != null && (
+        <span className="rounded-xl bg-primary-soft p-2 text-sm font-semibold text-primary">
+          {weekday.format(new Date(2024, 0, 7 + workout.scheduledDay))}
+        </span>
+      )}
+    >
+      {workout.notes && <p className="text-sm text-muted-foreground">{workout.notes}</p>}
+      {workout.exercises.length ? (
+        <div className="-mx-4 sm:-mx-6"><WorkoutPlanPreview workout={workout} /></div>
+      ) : <p className="text-sm text-muted-foreground">{copy.empty}</p>}
+    </DisclosureCard>
+  ))
 }
