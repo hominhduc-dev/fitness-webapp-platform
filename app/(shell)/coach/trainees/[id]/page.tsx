@@ -37,14 +37,14 @@ export default async function TraineeDetailPage({ params }: { params: Promise<{ 
   )
 
   return (
-    <div className="space-y-4" data-tour="coach-client-overview">
-      {/* Phones show one screen at a time, so the way back to the roster is here. */}
-      <Link href="/coach/trainees" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground lg:hidden">
+    <div className="space-y-1" data-tour="coach-client-overview">
+      <Link href="/coach/trainees" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary">
         <ArrowLeft className="size-4" aria-hidden="true" />
         {copy.backToList}
       </Link>
 
       <CoachTraineeDetailClient
+        key={id}
         coachPrograms={coachPrograms}
         headerFacts={headerFacts}
         initialDetail={detail}

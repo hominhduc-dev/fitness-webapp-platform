@@ -64,10 +64,10 @@ export function PendingRequestsPanel({ initialRequests }: { initialRequests: Coa
   }
 
   return (
-    <div className="lg:col-span-3 rounded-xl border border-accent/30 bg-accent/5 p-3 sm:p-6">
+    <div className="order-1 min-w-0 rounded-2xl border border-border bg-card p-4 md:p-5">
       <div className="flex items-center justify-between mb-3 sm:mb-4">
         <h3 className="text-base font-semibold sm:text-lg">{messages.coach.pendingRequests}</h3>
-        <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
+        <span className="rounded-full bg-primary-soft px-2 py-1 text-xs font-semibold text-primary">
           {messages.coach.pendingNew(incoming.length || sent.length)}
         </span>
       </div>
@@ -79,24 +79,24 @@ export function PendingRequestsPanel({ initialRequests }: { initialRequests: Coa
         {incoming.map((request) => (
           <div
             key={request.id}
-            className="flex flex-col gap-3 rounded-lg bg-card p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4"
+            className="flex flex-col gap-3 rounded-xl bg-muted/50 p-3"
           >
-            <div className="flex items-center gap-3 sm:gap-4">
-              <Avatar className="h-10 w-10 sm:h-12 sm:w-12 border-2 border-accent/20">
+            <div className="flex min-w-0 items-center gap-3">
+              <Avatar className="h-10 w-10 border-2 border-accent/20">
                 <AvatarImage src={request.trainee.avatar || "/placeholder.svg"} />
                 <AvatarFallback>{getInitials(request.trainee.name)}</AvatarFallback>
               </Avatar>
-              <div>
-                <p className="text-sm font-semibold sm:text-base">{request.trainee.name}</p>
-                <p className="text-xs text-muted-foreground sm:text-sm">{request.trainee.email}</p>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">{request.trainee.name}</p>
+                <p className="truncate text-xs text-muted-foreground">{request.trainee.email}</p>
               </div>
             </div>
 
-            <div className="flex gap-2 w-full sm:w-auto">
+            <div className="flex gap-2 w-full">
               <Button
                 size="sm"
                 variant="outline"
-                className="flex-1 sm:flex-none bg-transparent"
+                className="flex-1 min-h-11 bg-transparent"
                 disabled={pendingId === request.id}
                 onClick={() => void handleRequest(request.id, "rejected")}
               >
@@ -104,7 +104,7 @@ export function PendingRequestsPanel({ initialRequests }: { initialRequests: Coa
               </Button>
               <Button
                 size="sm"
-                className="flex-1 sm:flex-none bg-primary hover:bg-primary/90"
+                className="flex-1 min-h-11 bg-primary hover:bg-primary/90"
                 disabled={pendingId === request.id}
                 onClick={() => void handleRequest(request.id, "approved")}
               >
@@ -127,8 +127,8 @@ export function PendingRequestsPanel({ initialRequests }: { initialRequests: Coa
                     <AvatarFallback>{getInitials(request.trainee.name)}</AvatarFallback>
                   </Avatar>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold sm:text-base">{request.trainee.name}</p>
-                    <p className="truncate text-xs text-muted-foreground sm:text-sm">{copy.waitingOnTrainee}</p>
+                    <p className="truncate text-sm font-semibold">{request.trainee.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">{copy.waitingOnTrainee}</p>
                   </div>
                 </div>
                 <Button

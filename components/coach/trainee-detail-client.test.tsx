@@ -173,6 +173,29 @@ describe("CoachTraineeDetailClient", () => {
     expect(dialog).toBeInTheDocument()
   })
 
+  it("links to the library when every program is already assigned", () => {
+    const messages = getMessages("vi")
+    const taken = { ...unassignedProgram, assignedTrainees: [{ ...sampleProgram.assignedTrainees[0], id: "t-2" }] }
+    render(<CoachTraineeDetailClient coachPrograms={[sampleProgram, taken]} initialDetail={sampleDetail} />)
+    fireEvent.click(screen.getAllByRole("button", { name: messages.traineeHub.assignProgram })[0])
+    const dialog = within(screen.getByRole("dialog"))
+    expect(dialog.queryByRole("combobox")).not.toBeInTheDocument()
+    expect(dialog.getByRole("link")).toHaveAttribute("href", "/coach/programs")
+  })
+
+  it("requires explicit confirmation to remove a program and displays errors in the dialog", async () => {
+    const messages = getMessages("vi")
+    mocks.unassignMutateAsync.mockRejectedValueOnce(new Error("Connection failed"))
+    render(<CoachTraineeDetailClient coachPrograms={[sampleProgram]} initialDetail={sampleDetail} />)
+    fireEvent.keyDown(screen.getByRole("button", { name: messages.coach.programActions }), { key: "Enter" })
+    fireEvent.click(await screen.findByRole("menuitem", { name: messages.coach.removeProgram }))
+    const dialog = within(await screen.findByRole("dialog"))
+    expect(mocks.unassignMutateAsync).not.toHaveBeenCalled()
+    fireEvent.click(dialog.getByRole("button", { name: messages.coach.removeProgram }))
+    expect(await dialog.findByRole("alert")).toHaveTextContent("Connection failed")
+    expect(mocks.unassignMutateAsync).toHaveBeenCalledWith({ programId: sampleProgram.id, traineeId: sampleDetail.trainee.id })
+  })
+
   it("renders macro averages once and opens only the dialog when selecting a nutrition day", () => {
     const messages = getMessages("vi")
     render(

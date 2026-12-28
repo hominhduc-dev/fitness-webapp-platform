@@ -67,18 +67,20 @@ function formatDateTime(value: Date, locale: Locale, timeZone: string | undefine
 function CoachStatCard({ icon: Icon, title, value, subtitle, href, warning = false }: {
   icon: LucideIcon; title: string; value: number | string; subtitle?: string; href?: string; warning?: boolean
 }) {
-  const className = "min-w-0 rounded-2xl border border-border bg-card p-3.5 md:p-4"
+  const className = "min-w-0 rounded-2xl border border-border bg-card p-3 md:p-4"
   const content = (
     <>
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-medium text-muted-foreground">{title}</p>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Icon aria-hidden="true" className={cn("size-4", warning ? "text-warning-text" : "text-muted-foreground")} />
-          {href && <ArrowRight aria-hidden="true" className="size-3.5 text-muted-foreground" />}
-        </div>
+      <div className="flex items-center gap-2">
+        <span className={cn("grid size-8 shrink-0 place-items-center rounded-xl", warning ? "bg-warning-soft text-warning-text" : "bg-primary-soft text-primary")}>
+          <Icon aria-hidden="true" className="size-4" />
+        </span>
+        <p className="text-xs font-medium text-muted-foreground sm:text-sm">{title}</p>
+        {href && <ArrowRight aria-hidden="true" className="ml-auto hidden size-4 text-muted-foreground sm:block" />}
       </div>
-      <p className={cn("mt-2 font-mono text-2xl font-semibold tracking-tight tnum md:text-3xl", warning ? "text-warning-text" : "text-foreground")}>{value}</p>
-      {subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
+      <div className="mt-2 flex flex-wrap items-baseline gap-x-3">
+        <span className={cn("text-3xl font-bold tracking-tight tnum", warning && "text-warning-text")}>{value}</span>
+        {subtitle && <span className="text-xs text-muted-foreground">{subtitle}</span>}
+      </div>
     </>
   )
 
@@ -102,102 +104,64 @@ async function CoachDashboardContent() {
   const weekEnd = dashboard.activityByDay.at(-1)?.label
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 px-4 pb-6 pt-page md:space-y-6 md:px-6 md:pb-8">
+    <div className="mx-auto max-w-7xl space-y-4 px-4 pb-6 pt-page md:px-6 md:pb-8">
       <section aria-labelledby="coach-week-title">
-        <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             {/* ShellPageTitle owns the page's h1, so this stays an h2: the
                 first section's label, not a second top-level heading. */}
             <h2 id="coach-week-title" className="text-xl font-semibold tracking-tight">{copy.week}</h2>
             {weekStart && weekEnd ? <p className="mt-0.5 font-mono text-xs text-muted-foreground tnum">{weekStart} – {weekEnd}</p> : null}
           </div>
-          <Button asChild variant="outline" size="icon" className="size-11 shrink-0 rounded-xl border-primary/20 bg-card text-primary">
-            <Link href="/chat" aria-label={agentMessages[locale].title} title={agentMessages[locale].title}>
-              <Sparkles className="size-5" aria-hidden="true" />
-            </Link>
-          </Button>
+          <nav className="flex flex-wrap items-center gap-2" aria-label={coach.quickActionsTitle}>
+            <Button asChild className="min-h-11 rounded-xl">
+              <Link href="/coach/programs/new"><CalendarPlus aria-hidden="true" />{coach.createProgram}</Link>
+            </Button>
+            {[
+              { href: "/coach/trainees", label: coach.clients, icon: Users },
+              { href: "/coach/exercises", label: coach.exerciseLibraryTitle, icon: Dumbbell },
+              { href: "/chat", label: agentMessages[locale].title, icon: Sparkles },
+            ].map(({ href, label, icon: Icon }) => (
+              <Button key={href} asChild variant="outline" size="icon" className="size-11 rounded-xl bg-card">
+                <Link href={href} aria-label={label} title={label}><Icon aria-hidden="true" /></Link>
+              </Button>
+            ))}
+          </nav>
         </div>
-        {/* No "Need attention" card here: its count is the section below, and
-            its unread-notification subtitle is the header bell's own badge. */}
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <CoachStatCard title={coach.totalTrainees} value={dashboard.summary.totalTrainees} subtitle={copy.plannedSessions(dashboard.summary.totalPlannedSessions)} icon={Users} />
           <CoachStatCard title={coach.workoutsLogged} value={dashboard.summary.workoutsThisWeek} icon={Dumbbell} />
           <CoachStatCard title={coach.averageCompletion} value={formatPercent(dashboard.summary.averageCompletionRate)} subtitle={copy.assignedWorkload} icon={TrendingUp} />
+          <CoachStatCard title={coach.needAttention} value={dashboard.atRiskTrainees.length} icon={AlertTriangle} warning={dashboard.atRiskTrainees.length > 0} href="#coach-attention-title" />
         </div>
       </section>
 
-      <nav className="grid grid-cols-3 gap-2" aria-label={coach.quickActionsTitle}>
-        {[
-          { href: "/coach/programs/new", label: coach.createProgram, icon: CalendarPlus },
-          { href: "/coach/trainees", label: coach.clients, icon: Users },
-          { href: "/coach/exercises", label: coach.exerciseLibraryTitle, icon: Dumbbell },
-        ].map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href} className="flex min-h-16 min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-card px-2 py-3 text-center text-xs font-medium transition-colors hover:border-primary/30 hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:text-sm">
-            <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />{label}
-          </Link>
-        ))}
-      </nav>
-
-      <PendingRequestsPanel initialRequests={dashboard.pendingRequests} />
-
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] xl:gap-6">
-        <section aria-labelledby="coach-attention-title" className="order-1 rounded-2xl border border-border bg-card p-5 xl:col-start-2 xl:row-start-1">
-            <div className="flex items-center justify-between gap-3">
-              <h2 id="coach-attention-title" className="text-lg font-semibold tracking-tight">{coach.needAttention}</h2>
-              <span className={cn("flex size-8 items-center justify-center rounded-xl", dashboard.atRiskTrainees.length > 0 ? "bg-warning-soft text-warning-text" : "bg-success-soft text-success-text")}>
-                {dashboard.atRiskTrainees.length > 0 ? <AlertTriangle className="size-4" aria-hidden="true" /> : <CheckCheck className="size-4" aria-hidden="true" />}
-              </span>
-            </div>
-            {dashboard.atRiskTrainees.length === 0 ? (
-              <div className="mt-4 rounded-xl bg-success-soft p-4">
-                <p className="text-sm font-medium text-success-text">{copy.onTrack}</p>
-                <p className="mt-1 text-xs leading-relaxed text-success-text">{copy.onTrackCopy}</p>
-              </div>
-            ) : (
-              <div className="mt-4 divide-y divide-border">
-                {dashboard.atRiskTrainees.map((trainee) => (
-                  <div key={trainee.id} className="py-4 first:pt-0 last:pb-0">
-                    <div className="flex items-center justify-between gap-3">
-                      <Link href={`/coach/trainees/${trainee.id}`} className="flex min-h-11 min-w-0 items-center text-sm font-semibold hover:underline">
-                        <span className="truncate">{trainee.name}</span>
-                      </Link>
-                      <span className="shrink-0 font-mono text-xs text-muted-foreground tnum">{trainee.thisWeekWorkouts}/{trainee.plannedSessionsPerWeek ?? 0} {coach.workouts}</span>
-                    </div>
-                    <Progress value={Math.max(0, Math.min(100, trainee.completionRate ?? 0))} className="mt-3 h-1.5 bg-muted [&_[data-slot=progress-indicator]]:bg-warning" />
-                    <div className="mt-3 flex justify-end">
-                      <Button asChild size="sm" className="min-h-11"><Link href={getAdjustHref(trainee)}>{coach.adjustPlan}</Link></Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-        <section className="order-2 rounded-2xl border border-border bg-card p-5 md:p-6 xl:col-start-1 xl:row-start-1">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-4">
+          <section className="order-2 rounded-2xl bg-primary p-4 text-primary-foreground md:p-5">
             {/* The week's workout count is already the second stat card above,
                 so the chart carries its title alone rather than repeating it. */}
             <div>
               <h2 className="text-lg font-semibold tracking-tight">{copy.activity}</h2>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{copy.activityCopy}</p>
+              <p className="mt-1 text-xs leading-relaxed text-primary-foreground/85">{copy.activityCopy}</p>
             </div>
-            <div className="mt-6 grid h-40 grid-cols-7 gap-3 sm:gap-5">
+            <div className="mt-4 grid grid-cols-7 gap-1 sm:gap-5">
               {dashboard.activityByDay.map((point) => {
                 const isToday = point.date.toISOString().slice(0, 10) === todayKey
                 return (
                   <div key={point.date.toISOString()} className="flex min-w-0 flex-col items-center gap-2" role="img" aria-label={copy.chartDay(point.label, point.workouts)}>
-                    <div className="flex w-full flex-1 flex-col items-center justify-end gap-2">
-                      <span className={cn("font-mono text-xs tnum", isToday ? "font-semibold text-primary" : "text-muted-foreground")}>{point.workouts}</span>
-                      <div className={cn("w-full max-w-12 rounded-t-lg", isToday ? "bg-primary" : point.workouts > 0 ? "bg-primary/30" : "bg-muted")} style={{ height: `${point.workouts === 0 ? 4 : Math.max(12, (point.workouts / maxWorkouts) * 96)}px` }} />
+                    <span className="text-sm font-semibold tnum">{point.workouts}</span>
+                    <div className="flex h-24 w-full max-w-12 items-end overflow-hidden rounded-lg bg-primary-foreground/15">
+                      <div className="w-full rounded-lg bg-primary-foreground" style={{ height: point.workouts ? `${Math.max(4, point.workouts / maxWorkouts * 100)}%` : 0 }} />
                     </div>
-                    <span className={cn("font-mono text-micro tnum", isToday ? "font-semibold text-primary" : "text-muted-foreground")}>{point.label}</span>
-                    <span className={cn("size-1 rounded-full", isToday ? "bg-primary" : "bg-transparent")} aria-hidden="true" />
+                    <span className={cn("rounded-md py-1 text-xs tnum", isToday && "w-full max-w-12 bg-primary-foreground text-center font-bold text-primary")}>{point.label}</span>
                   </div>
                 )
               })}
             </div>
           </section>
 
-          <section className="order-3 overflow-hidden rounded-2xl border border-border bg-card xl:col-start-1 xl:row-start-2">
+            <section className="order-4 overflow-hidden rounded-2xl border border-border bg-card">
             <div className="flex items-start justify-between gap-3 p-5 md:p-6">
               <div><h2 className="text-lg font-semibold tracking-tight">{copy.roster}</h2><p className="mt-1 text-xs text-muted-foreground">{copy.rosterCopy}</p></div>
               <Link href="/coach/trainees" className="flex min-h-11 shrink-0 items-center gap-1 text-xs font-medium text-primary">{coach.viewAll}<ArrowRight className="size-3.5" aria-hidden="true" /></Link>
@@ -225,7 +189,42 @@ async function CoachDashboardContent() {
             )}
           </section>
 
-        <section className="order-4 rounded-2xl border border-border bg-card p-5 xl:col-start-2 xl:row-start-2">
+        </div>
+        <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-4">
+          <PendingRequestsPanel initialRequests={dashboard.pendingRequests} />
+          <section aria-labelledby="coach-attention-title" className="order-3 rounded-2xl border border-border bg-card p-5">
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="coach-attention-title" className="scroll-mt-24 text-lg font-semibold tracking-tight">{coach.needAttention}</h2>
+              <span className={cn("flex size-8 items-center justify-center rounded-xl", dashboard.atRiskTrainees.length > 0 ? "bg-warning-soft text-warning-text" : "bg-success-soft text-success-text")}>
+                {dashboard.atRiskTrainees.length > 0 ? <AlertTriangle className="size-4" aria-hidden="true" /> : <CheckCheck className="size-4" aria-hidden="true" />}
+              </span>
+            </div>
+            {dashboard.atRiskTrainees.length === 0 ? (
+              <div className="mt-4 rounded-xl bg-success-soft p-4">
+                <p className="text-sm font-medium text-success-text">{copy.onTrack}</p>
+                <p className="mt-1 text-xs leading-relaxed text-success-text">{copy.onTrackCopy}</p>
+              </div>
+            ) : (
+              <div className="mt-4 divide-y divide-border">
+                {dashboard.atRiskTrainees.map((trainee) => (
+                  <div key={trainee.id} className="py-2 first:pt-0 last:pb-0">
+                    <div className="flex items-center justify-between gap-3">
+                      <Link href={`/coach/trainees/${trainee.id}`} className="flex min-h-11 min-w-0 items-center text-sm font-semibold hover:underline">
+                        <span className="truncate">{trainee.name}</span>
+                      </Link>
+                      <span className="text-right font-mono text-xs text-muted-foreground tnum">{trainee.thisWeekWorkouts}/{trainee.plannedSessionsPerWeek ?? 0} {coach.workouts}</span>
+                    </div>
+                    <Progress value={Math.max(0, Math.min(100, trainee.completionRate ?? 0))} className="h-1.5 bg-muted [&_[data-slot=progress-indicator]]:bg-warning" />
+                    <div className="mt-1 flex justify-end">
+                      <Button asChild variant="ghost" size="sm" className="min-h-11 text-primary"><Link href={getAdjustHref(trainee)}>{coach.adjustPlan}</Link></Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="order-5 rounded-2xl border border-border bg-card p-5">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-lg font-semibold tracking-tight">{copy.latest}</h2>
               <Link href="/coach/trainees" className="flex min-h-11 shrink-0 items-center gap-1 text-xs font-medium text-primary">{copy.chooseClient}<ArrowRight className="size-3.5" aria-hidden="true" /></Link>
@@ -247,6 +246,7 @@ async function CoachDashboardContent() {
               ))}
             </div>
           </section>
+        </div>
       </div>
     </div>
   )

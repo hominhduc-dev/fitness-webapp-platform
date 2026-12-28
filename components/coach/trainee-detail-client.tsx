@@ -45,6 +45,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { fetchCoachPrograms, fetchCoachTraineeDetail } from "@/lib/fitness/api"
 import type { CoachProgram, CoachTraineeDetail } from "@/lib/fitness/types"
+import { traineeProfileMessages } from "@/lib/i18n/messages/trainee-profile"
 import { coachInsightMessages } from "@/lib/i18n/messages/coach-insight"
 import { useAssignCoachProgram, useUnassignCoachProgram } from "@/lib/queries/coach"
 import { useCoachData } from "@/lib/queries/coach-data"
@@ -89,6 +90,7 @@ export function CoachTraineeDetailClient({
   )
   const { locale, messages } = useLocale()
   const copy = messages.traineeHub
+  const ui = traineeProfileMessages[locale]
   const dateLocale = locale === "vi" ? "vi-VN" : "en-US"
   const integerFormatter = useMemo(() => new Intl.NumberFormat(dateLocale, { maximumFractionDigits: 0 }), [dateLocale])
   const assignProgram = useAssignCoachProgram()
@@ -108,6 +110,8 @@ export function CoachTraineeDetailClient({
   const [assignNotice, setAssignNotice] = useState<string | null>(null)
   const [isAssigning, setIsAssigning] = useState(false)
   const [removingProgramId, setRemovingProgramId] = useState<string | null>(null)
+  const [removeTarget, setRemoveTarget] = useState<string | null>(null)
+  const [clipboardError, setClipboardError] = useState(false)
   const [selectedNutritionDate, setSelectedNutritionDate] = useState<string | null>(null)
   const [emailCopied, setEmailCopied] = useState(false)
   // Controlled, so Overview shortcuts can jump straight to Logs or Progress.
@@ -131,9 +135,20 @@ export function CoachTraineeDetailClient({
 
   const { trainee } = detail
   const status = deriveTraineeStatus(trainee)
-  const activeProgram = detail.programs.find((program) => !program.archivedAt) ?? detail.programs[0]
+  const activeProgram = detail.programs.find((program) => !program.archivedAt)
   const assignedProgramIds = new Set(detail.programs.map((program) => program.id))
-  const assignablePrograms = coachPrograms.filter((program) => !assignedProgramIds.has(program.id))
+  const assignablePrograms = coachPrograms.filter((program) =>
+    !program.archivedAt && !assignedProgramIds.has(program.id) && !program.assignedTrainees.length && !program.assignedTo?.length,
+  )
+  const selectedProgram = assignablePrograms.find((program) => program.id === selectedProgramId)
+  const programToRemove = detail.programs.find((program) => program.id === removeTarget)
+  function openAssignment() {
+    setAssignError(null)
+    setAssignNotice(null)
+    setSelectedProgramId("")
+    setAssignDialogOpen(true)
+  }
+
   const dayKeyFormatter = useMemo(
     () => new Intl.DateTimeFormat(dateLocale, { day: "numeric", month: "short", timeZone: "UTC" }),
     [dateLocale],
@@ -143,15 +158,16 @@ export function CoachTraineeDetailClient({
   async function handleCopyEmail() {
     try {
       await navigator.clipboard.writeText(trainee.email)
+      setClipboardError(false)
       setEmailCopied(true)
       window.setTimeout(() => setEmailCopied(false), 1800)
     } catch {
-      // Clipboard API may be unavailable on non-HTTPS origins; mailto button still works.
+      setClipboardError(true)
     }
   }
 
   async function handleAssignProgram() {
-    if (!selectedProgramId) return
+    if (!selectedProgram || isAssigning) return
 
     setIsAssigning(true)
     setAssignError(null)
@@ -159,15 +175,13 @@ export function CoachTraineeDetailClient({
 
     try {
       await assignProgram.mutateAsync({ programId: selectedProgramId, traineeId: detail.trainee.id })
-      const assignedProgram = coachPrograms.find((program) => program.id === selectedProgramId)
+      const assignedProgram = selectedProgram
 
-      if (assignedProgram) {
-        setDetail((current) => ({
-          ...current,
-          programs: [assignedProgram, ...current.programs],
-        }))
-        setAssignNotice(messages.coach.assignProgramSuccess(assignedProgram.name))
-      }
+      setDetail((current) => current.programs.some(item => item.id === assignedProgram.id) ? current : ({
+        ...current,
+        programs: [assignedProgram, ...current.programs],
+      }))
+      setAssignNotice(messages.coach.assignProgramSuccess(assignedProgram.name))
 
       setSelectedProgramId("")
       setAssignDialogOpen(false)
@@ -179,6 +193,7 @@ export function CoachTraineeDetailClient({
   }
 
   async function handleUnassignProgram(programId: string) {
+    if (!programToRemove || removingProgramId) return
     setRemovingProgramId(programId)
     setAssignError(null)
     setAssignNotice(null)
@@ -189,6 +204,8 @@ export function CoachTraineeDetailClient({
         ...current,
         programs: current.programs.filter((program) => program.id !== programId),
       }))
+      setAssignNotice(ui.removed(programToRemove.name))
+      setRemoveTarget(null)
     } catch (error) {
       setAssignError(error instanceof Error ? error.message : messages.coach.unassignProgramError)
     } finally {
@@ -245,23 +262,23 @@ export function CoachTraineeDetailClient({
     : []
 
   return (
-    <Tabs value={tab} onValueChange={setTab} className="space-y-4">
+    <Tabs value={tab} onValueChange={setTab} className="min-w-0 gap-0">
       <div ref={stickySentinelRef} className="h-px w-full" aria-hidden="true" />
 
       {/* Sticky from md only: on phones the app header is itself sticky and
           sits over anything pinned at top-0. Once scrolled past the sentinel on
           desktop, the profile header compacts to one row so charts/tables stay
           generous. */}
-      <div className="z-20 bg-background pt-1 md:sticky md:top-0 md:pt-3">
+      <div className="z-20 mb-4 bg-background md:sticky md:top-0 md:pt-2">
         <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-shadow">
           <section
             key={trainee.id}
             className={cn(
-              "transition-all duration-200",
-              isStuck ? "p-4 md:px-4 md:py-2.5" : "p-4 @lg:p-5",
+              "bg-linear-to-br from-primary-soft/70 via-card to-card transition-[padding] duration-200",
+              isStuck ? "p-3 md:px-4 md:py-2.5" : "p-3 @lg:p-5",
             )}
           >
-            <div className="flex flex-col gap-3 @3xl:flex-row @3xl:items-center @3xl:justify-between">
+            <div className="flex flex-col gap-3 @4xl:flex-row @4xl:items-center @4xl:justify-between">
               <div className="flex min-w-0 items-center gap-3 @lg:gap-4">
                 <span className="relative shrink-0">
                   <Avatar
@@ -289,8 +306,8 @@ export function CoachTraineeDetailClient({
                   <div className="flex min-w-0 items-center gap-2">
                     <h1
                       className={cn(
-                        "truncate font-semibold tracking-tight text-foreground transition-all",
-                        isStuck ? "text-xl md:text-base" : "text-xl @lg:text-2xl",
+                        "min-w-0 font-bold tracking-tight text-foreground [overflow-wrap:anywhere]",
+                        isStuck ? "text-xl md:truncate md:text-base" : "text-xl @lg:text-2xl",
                       )}
                     >
                       {trainee.name}
@@ -312,13 +329,13 @@ export function CoachTraineeDetailClient({
                   </div>
                   <div className={cn("mt-0.5 space-y-0.5", isStuck && "md:hidden")}>
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <p className="truncate text-sm text-muted-foreground">{trainee.email}</p>
+                      <p className="min-w-0 select-text text-xs text-muted-foreground [overflow-wrap:anywhere] @lg:text-sm">{trainee.email}</p>
                       <button
                         type="button"
                         onClick={() => void handleCopyEmail()}
                         aria-label={emailCopied ? copy.emailCopied : copy.copyEmail}
                         title={emailCopied ? copy.emailCopied : copy.copyEmail}
-                        className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {emailCopied ? (
                           <Check className="size-3.5 text-success-text" aria-hidden="true" />
@@ -327,15 +344,16 @@ export function CoachTraineeDetailClient({
                         )}
                       </button>
                     </div>
-                    <p className="text-xs text-muted-foreground @lg:text-sm">
+                    {clipboardError && <p role="alert" className="text-xs text-destructive-text">{ui.noClipboard}</p>}
+                    <p className="text-xs text-muted-foreground">
                       <span
                         className={cn(
-                          "mr-2 inline-block font-medium",
+                          "mr-2 inline-block rounded-md px-1.5 py-0.5 font-semibold",
                           status === "on-track"
-                            ? "text-success-text"
+                            ? "bg-success-soft text-success-text"
                             : status === "behind"
-                              ? "text-warning-text"
-                              : "",
+                              ? "bg-warning-soft text-warning-text"
+                              : "bg-muted text-muted-foreground",
                         )}
                       >
                         {traineeStatusLabel(status, messages)}
@@ -346,7 +364,7 @@ export function CoachTraineeDetailClient({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 @md:flex @md:flex-wrap @3xl:shrink-0 @3xl:justify-end">
+              <div className="grid grid-cols-2 gap-2 @md:flex @md:flex-wrap @4xl:shrink-0 @4xl:justify-end [&_a]:min-h-11 [&_button]:min-h-11 [&>*]:h-auto [&>*]:min-w-0 [&>*]:gap-1.5 [&>*]:px-2 [&>*]:whitespace-normal [&>*]:text-xs @md:[&>*]:px-3 @md:[&>*]:text-sm">
                 <Button
                   asChild
                   variant="outline"
@@ -363,10 +381,7 @@ export function CoachTraineeDetailClient({
                   variant="outline"
                   size={isStuck ? "sm" : "default"}
                   className="rounded-xl"
-                  onClick={() => {
-                    setAssignError(null)
-                    setAssignDialogOpen(true)
-                  }}
+                  onClick={openAssignment}
                 >
                   <CalendarPlus />
                   {copy.assignProgram}
@@ -387,33 +402,25 @@ export function CoachTraineeDetailClient({
             </div>
           </section>
 
-          <div className="border-t border-border p-1.5 sm:p-2">
-            <TabsList
-              data-tour="coach-client-tabs"
-              className={cn(
-                "grid h-auto w-full grid-cols-5 gap-1 rounded-xl bg-transparent p-0",
-                "sm:flex sm:justify-start sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-              )}
-            >
+          <div className="border-t border-border p-1.5">
+            <TabsList data-tour="coach-client-tabs" aria-label={trainee.name} className="grid h-auto w-full grid-cols-5 gap-1 bg-transparent p-0 pointer-coarse:h-auto">
               {([
                 ["overview", messages.coach.tabOverview, LayoutGrid],
                 ["progress", messages.coach.tabProgress, BarChart3],
                 ["nutrition", messages.coach.tabNutrition, UtensilsCrossed],
                 ["logs", messages.coach.tabWorkoutLogs, ClipboardList],
                 ["ai", coachInsightMessages[locale].tab, Sparkles],
-              ] as const).map(([value, label, Icon]) => (
+              ] as const).map(([value, label, Icon], index) => (
                 <TabsTrigger
                   key={value}
                   value={value}
-                  className={cn(
-                    "min-w-0 flex-col gap-1 rounded-xl border border-transparent bg-transparent px-1 py-2 text-[0.65rem] leading-tight font-medium text-muted-foreground shadow-none transition-colors",
-                    "sm:flex-none sm:flex-row sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-sm",
-                    "hover:text-foreground",
-                    "data-[state=active]:border-primary/25 data-[state=active]:bg-primary data-[state=active]:font-semibold data-[state=active]:text-primary-foreground data-[state=active]:shadow-md data-[state=active]:shadow-primary/20",
-                  )}
+                  aria-label={label}
+                  title={label}
+                  className="h-auto min-h-11 min-w-0 flex-col gap-1 rounded-xl px-0.5 py-2 text-center text-micro leading-tight whitespace-normal hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground @lg:text-xs @4xl:flex-row @4xl:gap-1.5 @4xl:text-sm"
                 >
                   <Icon className="size-4 shrink-0" aria-hidden="true" />
-                  <span className="w-full truncate text-center sm:w-auto">{label}</span>
+                  <span className="@lg:hidden">{ui.tabs[index]}</span>
+                  <span className="hidden @lg:inline">{label}</span>
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -421,18 +428,17 @@ export function CoachTraineeDetailClient({
         </div>
       </div>
 
-      {/* ── Overview (actionable cockpit) ─────────────────────────────────── */}
+      {assignNotice && <p role="status" className="mb-3 rounded-xl bg-success-soft px-4 py-3 text-sm text-success-text [overflow-wrap:anywhere]">{assignNotice}</p>}
       <TabsContent value="overview" className="space-y-4">
         <TraineeOverview
-          assignError={assignError}
-          assignNotice={assignNotice}
           detail={detail}
           onNotesChange={(notes) => setDetail((current) => ({ ...current, notes }))}
-          onOpenAssignProgram={() => {
+          onOpenAssignProgram={openAssignment}
+          onRemoveProgram={(id) => {
             setAssignError(null)
-            setAssignDialogOpen(true)
+            setAssignNotice(null)
+            setRemoveTarget(id)
           }}
-          onRemoveProgram={(programId) => void handleUnassignProgram(programId)}
           onViewLogs={() => setTab("logs")}
           onViewProgress={() => setTab("progress")}
           removingProgramId={removingProgramId}
@@ -450,12 +456,12 @@ export function CoachTraineeDetailClient({
           latestWeightKg={detail.bodyMetrics.find((entry) => entry.weightKg != null)?.weightKg ?? undefined}
           traineeId={detail.trainee.id}
         />
-        <div className="grid min-w-0 max-w-full gap-4 xl:grid-cols-[minmax(340px,0.82fr)_minmax(0,1.18fr)]">
+        <div className="grid min-w-0 max-w-full gap-4 @5xl:grid-cols-[minmax(340px,0.82fr)_minmax(0,1.18fr)]">
           <div className="min-w-0 space-y-4">
             <TraineeMealPlanPanel traineeId={detail.trainee.id} />
           </div>
 
-          <section className="min-w-0 max-w-full rounded-2xl border border-border bg-card p-4 shadow-sm @lg:p-5">
+          <section className="@container min-w-0 max-w-full rounded-2xl border border-border bg-card p-4 shadow-sm @lg:p-5">
             <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-base font-semibold text-foreground">{messages.coach.nutrition30DaysTitle}</h2>
@@ -476,13 +482,13 @@ export function CoachTraineeDetailClient({
             ) : (
               <>
                 {/* Single responsive 4-card average summary (no mobile/tablet duplication). */}
-                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="mt-4 grid grid-cols-2 gap-2 @2xl:grid-cols-4">
                   {macroCards.map((card) => (
                     <div key={card.label} className="rounded-xl border border-border bg-surface-subtle px-3 py-2.5">
                       <p className="label-micro text-muted-foreground">{card.label}</p>
                       <p className="mt-1 font-mono text-sm font-semibold tnum text-foreground sm:text-base">{card.value}</p>
                       {card.sub ? (
-                        <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{card.sub}</p>
+                        <p className="mt-0.5 text-micro text-muted-foreground">{card.sub}</p>
                       ) : null}
                     </div>
                   ))}
@@ -659,26 +665,26 @@ export function CoachTraineeDetailClient({
       </TabsContent>
 
       {/* ── Assign Program Dialog (accessible from header on every tab) ──── */}
-      <Dialog open={assignDialogOpen} onOpenChange={setAssignDialogOpen}>
-        <DialogContent className="max-w-[min(94vw,460px)]">
+      <Dialog open={assignDialogOpen} onOpenChange={(open) => { if (!isAssigning) setAssignDialogOpen(open) }}>
+        <DialogContent showCloseButton={!isAssigning} className="grid-cols-1 sm:max-w-md">
           <DialogHeader className="text-left">
             <DialogTitle>{messages.coach.assignProgram}</DialogTitle>
-            <DialogDescription>{messages.coach.assignedProgramsDesc}</DialogDescription>
+            <DialogDescription className="[overflow-wrap:anywhere]">{ui.assign(trainee.name)}</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3">
             {assignablePrograms.length === 0 ? (
               <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-                {messages.coach.allProgramsAssigned}
+                {ui.noAvailable}
               </p>
             ) : (
-              <Select value={selectedProgramId} onValueChange={setSelectedProgramId}>
-                <SelectTrigger className="w-full rounded-xl">
+              <Select disabled={isAssigning} value={selectedProgram?.id ?? ""} onValueChange={(id) => { setSelectedProgramId(id); setAssignError(null) }}>
+                <SelectTrigger aria-label={messages.coach.selectProgramPlaceholder} className="min-h-11 w-full rounded-xl">
                   <SelectValue placeholder={messages.coach.selectProgramPlaceholder} />
                 </SelectTrigger>
                 <SelectContent>
                   {assignablePrograms.map((program) => (
-                    <SelectItem key={program.id} value={program.id}>
+                    <SelectItem key={program.id} value={program.id} className="min-h-11 [overflow-wrap:anywhere]">
                       {program.name}
                     </SelectItem>
                   ))}
@@ -687,27 +693,47 @@ export function CoachTraineeDetailClient({
             )}
 
             {assignError ? (
-              <div className="rounded-xl border border-destructive/30 bg-destructive-soft px-3 py-2 text-sm text-destructive-text">
+              <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive-soft px-3 py-2 text-sm text-destructive-text">
                 {assignError}
               </div>
             ) : null}
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" className="rounded-xl" onClick={() => setAssignDialogOpen(false)}>
+            <Button type="button" variant="outline" className="rounded-xl" disabled={isAssigning} onClick={() => setAssignDialogOpen(false)}>
               {messages.common.cancel}
             </Button>
-            <Button
+            {assignablePrograms.length === 0 ? (
+              <Button asChild><Link href="/coach/programs">{messages.coach.programLibraryCopy.library}</Link></Button>
+            ) : <Button
               type="button"
               className="rounded-xl"
               onClick={() => void handleAssignProgram()}
-              disabled={!selectedProgramId || isAssigning || assignablePrograms.length === 0}
+              disabled={!selectedProgram || isAssigning}
             >
               {isAssigning ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" /> : null}
               {messages.coach.assignProgram}
-            </Button>
+            </Button>}
           </DialogFooter>
         </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!programToRemove} onOpenChange={(open) => { if (!open && !removingProgramId) setRemoveTarget(null) }}>
+        {programToRemove && (
+          <DialogContent showCloseButton={!removingProgramId} className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>{ui.remove}</DialogTitle>
+              <DialogDescription className="[overflow-wrap:anywhere]">{ui.confirm(trainee.name, programToRemove.name)}</DialogDescription>
+            </DialogHeader>
+            {assignError && <p role="alert" className="text-sm text-destructive-text">{assignError}</p>}
+            <DialogFooter>
+              <Button variant="outline" disabled={!!removingProgramId} onClick={() => setRemoveTarget(null)}>{messages.common.cancel}</Button>
+              <Button variant="destructive" disabled={!!removingProgramId} onClick={() => void handleUnassignProgram(programToRemove.id)}>
+                {removingProgramId ? messages.common.saving : messages.coach.removeProgram}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
       </Dialog>
 
       {/* ── Single Meal Breakdown Dialog for selected nutrition day ───────── */}

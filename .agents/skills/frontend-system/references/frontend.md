@@ -107,7 +107,7 @@ app/layout.tsx
 | `/trackweight` | route wrapper → lazy client tracker | `components/progress/weight-tracking-*` |
 | `/profile` | SSR session/profile fetch → client form | `components/profile-client.tsx` |
 | `/coach` | SSR guard + Suspense-streamed dashboard | `app/(shell)/coach/page.tsx` |
-| `/coach/trainees` | SSR shell → TanStack client cache/fetch | `components/coach/trainees-client-view.tsx` |
+| `/coach/trainees` | SSR shell → TanStack client cache/fetch | `components/coach/trainee-hub/trainee-roster.tsx` |
 | `/coach/trainees/[id]` | SSR guard/fetch → client detail | `components/coach/trainee-detail-client.tsx` |
 | `/coach/programs` | SSR shell → TanStack client cache/fetch; exercise catalogue lazy on demand | `components/coach/programs-board.tsx` |
 | `/coach/programs/new`, `/coach/programs/[id]` | SSR shell/guard → lazy client editor + parallel cache-first queries | `components/coach/program-editor.tsx` |
@@ -126,10 +126,12 @@ app/layout.tsx
 
 Route-specific `layout.tsx` files enforce role early bằng `requireAppUser({ role })`. Page cần access token dùng `requireAppSession()`.
 
+- `/coach/programs` dùng `ProgramsBoard` cho tìm kiếm, lọc, sắp xếp và menu tạo. `ProgramViewerDialog` hiển thị theo tuần, `AssignClientsDialog` xác nhận trước khi thay người nhận hoặc gỡ từng học viên khỏi giáo án cũ.
+- `ProgramEditor` dùng chung bốn bước thông tin, lịch tập, bài tập và xem lại. Tạo mới bắt đầu ở thông tin, chỉnh sửa mở lịch tập. Giữ mã trình độ trong dữ liệu và chỉ dịch nhãn. Không hiển thị lời mời cài PWA khi đang quản lý giáo án.
 - `/coach/programs/[id]?adjustTrainee=...` mở `ProgramEditorLazy` dạng modal qua `closeHref`, dùng cùng portal/layout với editor trong Programs board. Đóng, hủy hoặc lưu thành công quay về trang học viên; URL không có `adjustTrainee` giữ editor trong trang.
 - Trainee hub: danh sách ở cột trái bám khi cuộn trên desktop (`lg`), có nút thu gọn/mở rộng khi đang xem học viên. Thu gọn thành dải avatar 72px, vẫn chọn được học viên; hover/focus icon Users ở đầu hiện nút mở, chỉ bấm mới mở. Giữ roster mounted để bảo toàn tìm kiếm và bộ lọc, lưu trạng thái sau reload; mobile giữ luồng danh sách/chi tiết riêng.
 - `ShellMain` dùng `overflow-clip` tại `/coach/trainees` và các route con để sticky roster/tabs bám document scroll; không tạo scroll container `overflow-auto` không giới hạn chiều cao tại đây.
-- Trang chi tiết học viên truyền `headerFacts` từ SSR vào `CoachTraineeDetailClient`; header học viên + thanh 5 tab (`Overview`, `Progress`, `Nutrition`, `Workout logs`, `AI`) nằm trong một sticky wrapper và tự thu gọn thành một hàng mảnh khi cuộn trên desktop (`md+`). Nút `Assign program` mở Dialog từ mọi tab; Overview giữ cockpit hành động gọn (cảnh báo thu gọn khi trống, KPI, Today Status, Program thống nhất, Recent Activity, Body Metrics kèm TB 7 ngày/mục tiêu, Coach Notes) còn biểu đồ Strength/Volume/Readiness/Compliance/Consistency nằm ở tab `Progress`. Trạng thái rỗng desktop của `/coach/trainees` (`TraineeHubEmpty`) hiển thị tổng quan roster và nhóm cần chú ý.
+- Trang chi tiết học viên truyền `headerFacts` từ SSR vào `CoachTraineeDetailClient`; header học viên + thanh 5 tab (`Overview`, `Progress`, `Nutrition`, `Workout logs`, `AI`) nằm trong một sticky wrapper và tự thu gọn thành một hàng mảnh khi cuộn trên desktop (`md+`). Nút `Assign program` mở Dialog từ mọi tab; Overview giữ cockpit hành động gọn (cảnh báo thu gọn khi trống, KPI, Today Status, Program thống nhất, Recent Activity, Body Metrics kèm TB 7 ngày/mục tiêu, Coach Notes) còn biểu đồ Strength/Volume/Readiness/Compliance/Consistency nằm ở tab `Progress`. Layout `/coach/trainees` giữ một `TraineeRoster` trên cả hai màn hình. Danh sách chiếm toàn chiều rộng ở trang chính, chuyển thành cột bên khi mở hồ sơ trên desktop và giữ các bộ lọc khi quay lại.
 - Tab `Workout logs` có hai chế độ `Theo tuần | Theo program`. Báo cáo program (`components/coach/program-report-panel.tsx`) và sheet Excel `Program Summary` chỉ hiển thị số từ `useCoachProgramReport`; không tự cộng lại ở client.
 - Tab `Nutrition` mở đầu bằng `NutritionTrackingPanel` (`components/coach/nutrition/`): giai đoạn đang chạy, bảng tuần kèm nhận xét và ghi chú, lịch sử mục tiêu. Dữ liệu lấy qua `lib/queries/coach-nutrition.ts`; số theo tuần do API tính. Form dùng `NutritionSheet`, gắn vào `body` vì trang nằm trong `@container`. Nhận xét và ghi chú tuần không bao giờ hiện cho học viên.
 
