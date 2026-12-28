@@ -29,7 +29,11 @@ export function ProgramViewerDialog({ program, onClose }: ProgramViewerDialogPro
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+      {/* Blur behind the page or on cards is redrawn on every scrolled frame. */}
+      <DialogContent
+        overlayClassName="backdrop-filter-none"
+        className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl [&_*]:backdrop-filter-none!"
+      >
         <DialogHeader className="border-b border-border py-4 pl-4 pr-12 text-left">
           <DialogTitle className="line-clamp-2 [overflow-wrap:anywhere]">{program.name}</DialogTitle>
           <DialogDescription>{coach.weeks(program.duration)} · {coach.daysPerWeek(program.workoutsPerWeek)}</DialogDescription>
