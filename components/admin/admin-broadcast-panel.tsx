@@ -1,6 +1,6 @@
 "use client"
 
-import { Loader2, Megaphone, Send } from "lucide-react"
+import { History, Loader2, Megaphone, Send, Smartphone } from "lucide-react"
 import { useState } from "react"
 
 import { useToast } from "@/components/providers/toast-provider"
@@ -18,7 +18,7 @@ const MESSAGE_MAX = 180
 
 const TARGETS: Array<{ en: string; value: AdminBroadcastTarget | ""; vi: string }> = [
   { en: "Their home screen", value: "", vi: "Trang chính của họ" },
-  { en: "Dashboard", value: "/dashboard", vi: "Dashboard" },
+  { en: "Dashboard", value: "/dashboard", vi: "Tổng quan" },
   { en: "Workouts", value: "/workout", vi: "Buổi tập" },
   { en: "Schedule", value: "/schedule", vi: "Lịch tập" },
   { en: "Nutrition", value: "/meals", vi: "Dinh dưỡng" },
@@ -27,18 +27,18 @@ const TARGETS: Array<{ en: string; value: AdminBroadcastTarget | ""; vi: string 
 ]
 
 /** What the notice looks like on a phone's lock screen. */
-function LockScreenPreview({ message, title }: { message: string; title: string }) {
+function LockScreenPreview({ message, title, en }: { message: string; title: string; en: boolean }) {
   return (
     <div className="rounded-2xl bg-muted p-3">
       <div className="grid grid-cols-[1.75rem_1fr] gap-2 rounded-xl border border-border bg-card p-2.5 shadow-sm">
         <div className="grid size-7 place-items-center rounded-md bg-primary text-xs font-extrabold text-primary-foreground">Y</div>
-        <div className="min-w-0">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
           <div className="flex justify-between text-micro text-muted-foreground">
             <span>YEAHBUDDY</span>
-            <span>now</span>
+            <span>{en ? "now" : "bây giờ"}</span>
           </div>
-          <p className="text-xs font-semibold text-foreground">{title || "…"}</p>
-          <p className="text-xs text-muted-foreground">{message || "…"}</p>
+          <p className="mt-1 text-sm font-semibold text-foreground">{title || (en ? "Notice title" : "Tiêu đề thông báo")}</p>
+          <p className="text-sm text-muted-foreground">{message || (en ? "Your message will appear here." : "Nội dung sẽ xuất hiện ở đây.")}</p>
         </div>
       </div>
     </div>
@@ -66,7 +66,7 @@ function BroadcastRow({ broadcast, locale }: { broadcast: AdminBroadcast; locale
     month: "2-digit",
   })
   return (
-    <div className="space-y-3 border-b border-border/60 px-4 py-4 last:border-b-0">
+    <div className="space-y-3 border-b border-border/60 px-4 py-4 [overflow-wrap:anywhere] last:border-b-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p className="font-medium text-foreground">{broadcast.title}</p>
         <p className="font-mono text-xs text-muted-foreground tnum">
@@ -127,8 +127,8 @@ export function AdminBroadcastPanel({ locale }: { locale: "en" | "vi" }) {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <Card className="space-y-4 p-4 sm:p-5">
+    <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+      <Card className="min-w-0 space-y-4 p-4 sm:p-5">
         <div className="flex items-center gap-2">
           <Megaphone className="size-4 text-primary" aria-hidden="true" />
           <h2 className="text-base font-semibold">{en ? "New notice" : "Thông báo mới"}</h2>
@@ -166,29 +166,48 @@ export function AdminBroadcastPanel({ locale }: { locale: "en" | "vi" }) {
           </select>
         </div>
 
-        <div className="rounded-lg bg-surface-subtle px-3 py-2.5">
-          <p className="text-xs font-medium text-muted-foreground">{en ? "Recipients: all active trainees and coaches" : "Người nhận: mọi trainee và coach đang hoạt động"}</p>
-          <p className="mt-1 font-mono text-xs text-foreground tnum">
-            {reach
-              ? en
-                ? `${reach.accounts} accounts · ${reach.usersWithPush} with push · ${reach.devices} devices`
-                : `${reach.accounts} tài khoản · ${reach.usersWithPush} người có push · ${reach.devices} thiết bị`
-              : "…"}
-          </p>
+      </Card>
+      <Card className="flex min-w-0 flex-col gap-4 p-4 sm:p-5">
+        <div className="flex items-center gap-2">
+          <Smartphone className="size-4 text-primary" aria-hidden="true" />
+          <h2 className="text-base font-semibold">{en ? "Notification preview" : "Xem trước thông báo"}</h2>
+        </div>
+        <LockScreenPreview en={en} message={message.trim()} title={title.trim()} />
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">{en ? "All active trainees and coaches" : "Tất cả học viên và huấn luyện viên đang hoạt động"}</p>
+          {audience.isError ? (
+            <p className="text-sm text-destructive-text" role="alert">{en ? "Could not load recipient counts." : "Không tải được số người nhận."}</p>
+          ) : (
+            <dl className="grid grid-cols-3 gap-2">
+              {[
+                [en ? "Accounts" : "Tài khoản", reach?.accounts],
+                [en ? "Push enabled" : "Bật push", reach?.usersWithPush],
+                [en ? "Devices" : "Thiết bị", reach?.devices],
+              ].map(([label, count]) => (
+                <div key={label} className="rounded-lg bg-surface-subtle px-2 py-2.5 text-center">
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="text-lg font-semibold tabular-nums">{count ?? "…"}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
         </div>
 
-        <Button type="button" className="w-full" disabled={!canPreview} onClick={() => setConfirming(true)}>
-          {en ? "Preview and send" : "Xem trước và gửi"}
+        <Button type="button" className="mt-auto w-full" disabled={!canPreview} onClick={() => setConfirming(true)}>
+          <Send className="size-4" aria-hidden="true" />
+          {en ? "Review before sending" : "Kiểm tra trước khi gửi"}
         </Button>
       </Card>
 
-      <Card className="overflow-hidden">
+      <Card className="overflow-hidden lg:col-span-2">
         <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
-          <h2 className="text-base font-semibold">{en ? "Sent" : "Đã gửi"}</h2>
+          <h2 className="flex items-center gap-2 text-base font-semibold"><History aria-hidden="true" className="size-4 text-primary" />{en ? "Sent notices" : "Lịch sử gửi"}</h2>
           {history.isFetching ? <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden="true" /> : null}
         </div>
         {history.isPending ? (
           <p className="px-4 py-10 text-center text-sm text-muted-foreground">{en ? "Loading…" : "Đang tải…"}</p>
+        ) : history.isError ? (
+          <p role="alert" className="p-4 text-sm text-destructive-text">{en ? "Could not load sent notices." : "Không tải được lịch sử gửi."}</p>
         ) : (history.data ?? []).length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-muted-foreground">
             {en ? "No notices sent yet." : "Chưa gửi thông báo nào."}
@@ -213,7 +232,7 @@ export function AdminBroadcastPanel({ locale }: { locale: "en" | "vi" }) {
                 : ""}
             </DialogDescription>
           </DialogHeader>
-          <LockScreenPreview message={message.trim()} title={title.trim()} />
+          <LockScreenPreview en={en} message={message.trim()} title={title.trim()} />
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" disabled={send.isPending} onClick={() => setConfirming(false)}>
               {en ? "Edit" : "Sửa lại"}

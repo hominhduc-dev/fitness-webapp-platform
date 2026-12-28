@@ -39,6 +39,7 @@ import { AdminFoodsPanel } from "@/components/admin/admin-foods-panel"
 import { CoachSignupsPanel } from "@/components/admin/coach-signups-panel"
 import { ExerciseSyncReviewModal } from "@/components/admin/exercise-sync-review-modal"
 import { useLocale } from "@/components/providers/locale-provider"
+import { programTemplatesMessages } from "@/lib/i18n/messages/program-templates"
 import { useToast } from "@/components/providers/toast-provider"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -306,6 +307,15 @@ function AdminUserSelectLabel({ meta, name }: { meta?: string; name: string }) {
   )
 }
 
+// Admin chart buckets arrive as "Dec 28" (day) or "Dec" (month).
+function adminChartLabel(label: string, locale: "en" | "vi") {
+  if (locale !== "vi") return label
+  const [month, day] = label.split(" ")
+  const index = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].indexOf(month)
+  if (index < 0) return label
+  return day ? `${day}/${index + 1}` : `T${index + 1}`
+}
+
 function ChartPanel({
   points,
   subtitle,
@@ -315,60 +325,80 @@ function ChartPanel({
   subtitle: string
   title: string
 }) {
+  const { locale } = useLocale()
+  const data = points.map((point) => ({ ...point, label: adminChartLabel(point.label, locale) }))
+
   return (
-    <Card className="p-5 transition-colors duration-150 hover:border-primary/30">
-      <p className="text-base font-semibold text-foreground">{title}</p>
+    <Card className="min-w-0 p-4">
+      <h3 className="font-semibold">{title}</h3>
       <p className="mb-3 mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
+      <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        {data.slice(-2).reverse().map((bucket, i) => (
+          <span key={bucket.label} className="flex items-center gap-1.5 border-border not-first:border-l not-first:pl-3">
+            {bucket.label}
+            <strong className={cn("font-mono tabular-nums", i === 0 && "text-xl text-foreground")}>
+              {formatNumber(bucket.value, locale)}
+            </strong>
+          </span>
+        ))}
+      </div>
 
       {/* The bars were hand-drawn divs: no axis, no hover value, and nothing
           at all for a screen reader. Recharts is the project's chart stack;
           the table below is the text alternative, since a chart carries no
           accessible content of its own. */}
-      <div aria-hidden className="h-[132px] w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={points} margin={{ bottom: 0, left: -24, right: 4, top: 4 }}>
-            <CartesianGrid strokeDasharray="2 4" vertical={false} stroke="var(--border)" />
-            <XAxis
-              axisLine={false}
-              dataKey="label"
-              dy={6}
-              minTickGap={8}
-              tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-              tickLine={false}
-            />
-            <YAxis
-              allowDecimals={false}
-              axisLine={false}
-              tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-              tickLine={false}
-              width={44}
-            />
-            <Tooltip
-              cursor={{ fill: "var(--muted)" }}
-              contentStyle={{
-                background: "var(--card)",
-                border: "1px solid var(--border)",
-                borderRadius: "8px",
-                color: "var(--foreground)",
-                fontSize: 12,
-              }}
-            />
-            <Bar dataKey="value" fill="var(--primary)" maxBarSize={22} radius={[4, 4, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
+      {data.some((point) => point.value > 0) ? (
+        <div aria-hidden className="h-28 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={data} margin={{ bottom: 0, left: -12, right: 4, top: 4 }}>
+              <CartesianGrid strokeDasharray="2 4" vertical={false} stroke="var(--border)" />
+              <XAxis
+                axisLine={false}
+                dataKey="label"
+                dy={6}
+                minTickGap={8}
+                tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                tickLine={false}
+              />
+              <YAxis
+                allowDecimals={false}
+                axisLine={false}
+                tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                tickLine={false}
+                width={44}
+              />
+              <Tooltip
+                cursor={{ fill: "var(--muted)" }}
+                contentStyle={{
+                  background: "var(--card)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "8px",
+                  color: "var(--foreground)",
+                  fontSize: 12,
+                }}
+              />
+              <Bar name={title} dataKey="value" fill="var(--primary)" maxBarSize={22} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      ) : (
+        <p className="flex h-28 items-center justify-center rounded-lg border border-dashed border-border bg-muted/20 p-3 text-center text-sm text-muted-foreground">
+          {locale === "en" ? "No activity in this period." : "Chưa có hoạt động trong kỳ này."}
+        </p>
+      )}
+      <div className="sr-only">
+        <table>
+          <caption>{`${title} — ${subtitle}`}</caption>
+          <tbody>
+            {data.map((point) => (
+              <tr key={point.label}>
+                <th scope="row">{point.label}</th>
+                <td>{point.value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
-
-      <table className="sr-only">
-        <caption>{`${title} — ${subtitle}`}</caption>
-        <tbody>
-          {points.map((point) => (
-            <tr key={point.label}>
-              <th scope="row">{point.label}</th>
-              <td>{point.value}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </Card>
   )
 }
@@ -397,13 +427,13 @@ function EmptyState({ action, copy, icon: Icon }: { action?: ReactNode; copy: st
  */
 function UserDetailFacts({ locale, userDetail }: { locale: "en" | "vi"; userDetail: AdminUserDetail }) {
   const rows: Array<{ key: string; mono?: boolean; value: string }> = [
-    { key: locale === "en" ? "Username" : "Username", value: userDetail.user.username ?? "—" },
+    { key: locale === "en" ? "Username" : "Tên đăng nhập", value: userDetail.user.username ?? "—" },
     { key: locale === "en" ? "Phone" : "Số điện thoại", mono: true, value: userDetail.user.phone ?? "—" },
-    { key: locale === "en" ? "Coach" : "Coach", value: userDetail.assignedCoach?.name ?? "—" },
+    { key: locale === "en" ? "Coach" : "Huấn luyện viên", value: userDetail.assignedCoach?.name ?? "—" },
     { key: locale === "en" ? "Joined" : "Ngày tạo", mono: true, value: formatDateTime(userDetail.user.createdAt, locale) },
-    { key: locale === "en" ? "Workouts" : "Workouts", mono: true, value: String(userDetail.user.stats.workoutLogs) },
+    { key: locale === "en" ? "Workouts" : "Buổi tập", mono: true, value: String(userDetail.user.stats.workoutLogs) },
     ...(userDetail.user.role === "coach"
-      ? [{ key: locale === "en" ? "Clients" : "Clients", mono: true, value: String(userDetail.user.stats.trainees) }]
+      ? [{ key: locale === "en" ? "Clients" : "Học viên", mono: true, value: String(userDetail.user.stats.trainees) }]
       : []),
   ]
 
@@ -412,7 +442,7 @@ function UserDetailFacts({ locale, userDetail }: { locale: "en" | "vi"; userDeta
       {rows.map((row) => (
         <div key={row.key} className="grid grid-cols-[112px_minmax(0,1fr)] gap-3 px-3 py-2.5 text-sm">
           <p className="label-micro text-muted-foreground">{row.key}</p>
-          <p className={cn("min-w-0 truncate text-right text-foreground", row.mono && "font-mono")}>{row.value}</p>
+          <p className={cn("min-w-0 text-right text-foreground [overflow-wrap:anywhere]", row.mono && "font-mono")}>{row.value}</p>
         </div>
       ))}
     </div>
@@ -434,7 +464,10 @@ function UserDetailRolePicker({
 }) {
   return (
     <div>
-      <p className="label-micro mb-2 text-muted-foreground">{locale === "en" ? "Role" : "Vai trò"}</p>
+      <p className="label-micro mb-2 flex items-center gap-2 text-muted-foreground">
+        <ShieldCheck aria-hidden className="size-4" />
+        {locale === "en" ? "Role" : "Vai trò"}
+      </p>
       <div className="grid grid-cols-3 gap-1.5">
         {(["trainee", "coach", "admin"] as const).map((role) => (
           <button
@@ -445,13 +478,13 @@ function UserDetailRolePicker({
             aria-pressed={selectedRole === role}
             onClick={() => onSelect(role)}
             className={cn(
-              "rounded-md px-3 py-2 font-mono text-xs transition-colors pointer-coarse:min-h-11",
+              "rounded-md px-1 py-2 text-xs font-medium transition-colors pointer-coarse:min-h-11",
               selectedRole === role
                 ? "bg-foreground text-background"
                 : "bg-muted text-muted-foreground hover:text-foreground",
             )}
           >
-            {role}
+            {filterLabel(role, locale)}
           </button>
         ))}
       </div>
@@ -476,11 +509,13 @@ function UserDetailPasswordReset({
   return (
     <div className="rounded-lg border border-border bg-muted/20 p-4">
       <p className="label-micro mb-2 text-muted-foreground">
-        {locale === "en" ? "Manual password reset" : "Reset mật khẩu thủ công"}
+        {locale === "en" ? "Manual password reset" : "Đặt lại mật khẩu"}
       </p>
       <div className="flex flex-col gap-2 sm:flex-row">
         <Input
           type="password"
+          autoComplete="new-password"
+          aria-label={locale === "en" ? "New password" : "Mật khẩu mới"}
           value={password}
           onChange={(event) => onPasswordChange(event.target.value)}
           placeholder={locale === "en" ? "New password" : "Mật khẩu mới"}
@@ -488,7 +523,7 @@ function UserDetailPasswordReset({
         />
         <Button variant="outline" onClick={onReset} disabled={!password || isPending}>
           {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
-          {locale === "en" ? "Reset" : "Reset"}
+          {locale === "en" ? "Reset" : "Đặt lại"}
         </Button>
       </div>
     </div>
@@ -518,7 +553,8 @@ function UserDetailActions({
         {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
         {locale === "en" ? "Save role" : "Lưu vai trò"}
       </Button>
-      <Button variant={isActive ? "destructive" : "outline"} onClick={onToggleActive} disabled={isPending}>
+      <Button variant="outline" className={isActive ? "text-destructive-text hover:bg-destructive-soft hover:text-destructive-text" : undefined} onClick={onToggleActive} disabled={isPending}>
+        {isActive && <Lock aria-hidden />}
         {isActive
           ? locale === "en"
             ? "Lock account"
@@ -544,7 +580,7 @@ function UserDetailHistory({ locale, userDetail }: { locale: "en" | "vi"; userDe
     <>
       {userDetail.connectedTrainees.length > 0 ? (
         <div className="rounded-lg border border-border bg-muted/20 p-4">
-          <h4 className="mb-3 text-sm font-medium">{locale === "en" ? "Connected trainees" : "Trainee đang kết nối"}</h4>
+          <h4 className="mb-3 text-sm font-medium">{locale === "en" ? "Connected trainees" : "Học viên đang kết nối"}</h4>
           <div className="space-y-2">
             {userDetail.connectedTrainees.map((trainee) => (
               <div key={trainee.id} className="flex items-center justify-between gap-3 border-t border-border/50 py-2 text-sm first:border-t-0">
@@ -558,12 +594,12 @@ function UserDetailHistory({ locale, userDetail }: { locale: "en" | "vi"; userDe
 
       {userDetail.recentWorkoutLogs.length > 0 ? (
         <div className="rounded-lg border border-border bg-muted/20 p-4">
-          <h4 className="mb-3 text-sm font-medium">{locale === "en" ? "Recent workout logs" : "Workout logs gần đây"}</h4>
+          <h4 className="mb-3 text-sm font-medium">{locale === "en" ? "Recent workout logs" : "Buổi tập gần đây"}</h4>
           <div className="space-y-0">
             {userDetail.recentWorkoutLogs.map((log) => (
               <div key={log.id} className="flex items-center justify-between gap-3 border-t border-border/50 py-2 text-sm first:border-t-0">
                 <span className="min-w-0 truncate font-medium text-foreground">
-                  {log.workout?.name ?? (locale === "en" ? "Workout snapshot" : "Snapshot")}
+                  {log.workout?.name ?? (locale === "en" ? "Workout snapshot" : "Bản ghi buổi tập")}
                 </span>
                 <span className="shrink-0 font-mono text-micro text-muted-foreground">{formatDateTime(log.startedAt, locale)}</span>
               </div>
@@ -595,8 +631,8 @@ const SECTION_DATA = {
   audit: ["auditLogs"],
   // The signup review panel loads its own list.
   "coach-signups": [],
-  connections: ["connections", "coachRequests"],
-  dashboard: ["dashboard", "coachRequests"],
+  connections: ["connections"],
+  dashboard: ["dashboard"],
   exercises: ["exercises"],
   foods: [],
   // The notices panel loads its own audience and history.
@@ -606,7 +642,7 @@ const SECTION_DATA = {
   feedback: [],
   programs: ["programs"],
   requests: ["coachRequests"],
-  users: ["users", "dashboard"],
+  users: ["users"],
 } as const satisfies Record<string, readonly string[]>
 
 type AdminDataKey = (typeof SECTION_DATA)[keyof typeof SECTION_DATA][number]
@@ -634,10 +670,10 @@ const AUDIT_ENTITY_ICON: Record<string, LucideIcon> = {
  * lowercase English, the same in both locales.
  */
 const FILTER_LABELS: Record<string, { en: string; vi: string }> = {
-  admin: { en: "Admin", vi: "Admin" },
+  admin: { en: "Admin", vi: "Quản trị" },
   all: { en: "All", vi: "Tất cả" },
   approved: { en: "Approved", vi: "Đã duyệt" },
-  coach: { en: "Coach", vi: "Coach" },
+  coach: { en: "Coach", vi: "HLV" },
   connection: { en: "Connection", vi: "Kết nối" },
   exercise: { en: "Exercise", vi: "Bài tập" },
   food: { en: "Food", vi: "Món ăn" },
@@ -647,8 +683,8 @@ const FILTER_LABELS: Record<string, { en: string; vi: string }> = {
   refused: { en: "Refused", vi: "Từ chối" },
   rejected: { en: "Rejected", vi: "Từ chối" },
   request: { en: "Request", vi: "Yêu cầu" },
-  trainee: { en: "Trainee", vi: "Trainee" },
-  user: { en: "User", vi: "User" },
+  trainee: { en: "Trainee", vi: "Học viên" },
+  user: { en: "User", vi: "Người dùng" },
   weekly: { en: "Weekly", vi: "Theo tuần" },
 }
 
@@ -700,43 +736,24 @@ type AdminSectionId =
   | "audit"
   | "feedback"
 
-function AdminConsoleLoadingState({ locale }: { locale: "en" | "vi" }) {
+function AdminConsoleLoadingState({ locale, section }: { locale: "en" | "vi"; section: AdminSectionId }) {
   return (
-    <div className="space-y-6">
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-        {Array.from({ length: 5 }, (_, index) => (
-          <SkeletonCard key={index} className="p-5">
-            <Skeleton className="h-4 w-24" />
-            <Skeleton className="mt-3 h-9 w-28" />
-            <Skeleton className="mt-2 h-4 w-36" />
-          </SkeletonCard>
-        ))}
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-3">
-        {Array.from({ length: 3 }, (_, index) => (
-          <SkeletonCard key={index} className="p-4">
-            <Skeleton className="h-6 w-32" />
-            <Skeleton className="mt-2 h-4 w-48 max-w-full" />
-            <div className="mt-6 flex h-44 items-end gap-2">
-              {Array.from({ length: 6 }, (_, barIndex) => (
-                <div key={barIndex} className="flex flex-1 flex-col items-center gap-2">
-                  <Skeleton className="h-3 w-8" />
-                  <Skeleton className="w-full rounded" style={{ height: `${35 + barIndex * 8}%` }} />
-                  <Skeleton className="h-3 w-6" />
-                </div>
-              ))}
-            </div>
-          </SkeletonCard>
-        ))}
-      </div>
-
-      <div className="min-h-[40px] text-sm text-muted-foreground">
-        <div className="flex items-center gap-2">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          <span>{locale === "en" ? "Loading admin console..." : "Đang tải bảng điều khiển admin..."}</span>
+    <div role="status" className="@container space-y-4">
+      <span className="sr-only">{locale === "en" ? "Loading…" : "Đang tải…"}</span>
+      {section === "dashboard" ? (
+        <div className="grid grid-cols-2 gap-2 @lg:grid-cols-3 @5xl:grid-cols-6 @5xl:gap-3">
+          {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-24 rounded-2xl" />)}
         </div>
-      </div>
+      ) : <Skeleton className="h-11 w-full max-w-md rounded-xl" />}
+      <SkeletonCard className="space-y-4 p-4">
+        {Array.from({ length: 5 }, (_, index) => (
+          <div key={index} className="flex items-center gap-3">
+            <Skeleton className="size-9 shrink-0 rounded-full" />
+            <Skeleton className="h-4 w-1/3" />
+            <Skeleton className="ml-auto h-6 w-16 rounded-full" />
+          </div>
+        ))}
+      </SkeletonCard>
     </div>
   )
 }
@@ -754,11 +771,12 @@ export function AdminConsole() {
   const sectionNeeds: readonly AdminDataKey[] = SECTION_DATA[activeSection]
   const needs = (key: AdminDataKey) => sectionNeeds.includes(key)
 
+  const [userDetailDialogOpen, setUserDetailDialogOpen] = useState(false)
+  const [isWideUserDetail, setIsWideUserDetail] = useState(false)
   const [requestedUserId, setSelectedUserId] = useState<string | null>(null)
   const dashboardQuery = queries.useAdminDashboard(undefined, needs("dashboard"))
   const usersQuery = queries.useAdminUsers(undefined, undefined, needs("users"))
   const coachRequestsQuery = queries.useAdminCoachRequests(undefined, undefined, needs("coachRequests"))
-  // Only for the header count; the queue itself lives in <CoachSignupsPanel>.
   const connectionsQuery = queries.useAdminConnections(undefined, undefined, needs("connections"))
   const programsQuery = queries.useAdminPrograms(undefined, undefined, needs("programs"))
   const exercisesQuery = queries.useAdminExercises(undefined, undefined, needs("exercises"))
@@ -766,18 +784,30 @@ export function AdminConsole() {
   const auditLogsQuery = queries.useAdminAuditLogs(undefined, undefined, needs("auditLogs"))
   const dashboard = dashboardQuery.data
   const users = usersQuery.data ?? []
-  const selectedUserId = users.some((user) => user.id === requestedUserId) ? requestedUserId : users[0]?.id ?? null
-  const userDetailQuery = queries.useAdminUserDetail(selectedUserId ?? "")
-  const userDetail = userDetailQuery.data
+  // A recent account can be newer than the cached list. Never substitute another profile.
+  const selectedUserId = requestedUserId ?? users[0]?.id ?? null
+  const showDetail = needs("users") && (isWideUserDetail || userDetailDialogOpen)
+  const userDetailQuery = queries.useAdminUserDetail(showDetail ? selectedUserId ?? "" : "")
+  const userDetail = userDetailQuery.data?.user.id === selectedUserId ? userDetailQuery.data : undefined
   const coachRequests = coachRequestsQuery.data ?? []
   const connections = connectionsQuery.data
   const programs = programsQuery.data ?? []
   const exercises = exercisesQuery.data ?? []
   const exerciseImportRequests = importRequestsQuery.data ?? []
   const auditLogs = auditLogsQuery.data ?? []
-  const readQueries = [dashboardQuery, usersQuery, coachRequestsQuery, connectionsQuery, programsQuery, exercisesQuery, importRequestsQuery, auditLogsQuery, userDetailQuery]
+  // Ignore errors and in-flight requests from sections left in the query cache.
+  const sectionQueries: Record<AdminDataKey, { isLoading: boolean; error: Error | null }[]> = {
+    dashboard: [dashboardQuery],
+    users: [usersQuery],
+    coachRequests: [coachRequestsQuery],
+    connections: [connectionsQuery],
+    programs: [programsQuery],
+    exercises: [exercisesQuery, importRequestsQuery],
+    auditLogs: [auditLogsQuery],
+  }
+  const readQueries = sectionNeeds.flatMap(key => sectionQueries[key])
   const isLoading = readQueries.some((query) => query.isLoading)
-  const queryError = readQueries.find((query) => query.error)?.error
+  const queryError = readQueries.find((query) => query.error)?.error ?? userDetailQuery.error
   const { mutateAsync: assignAdminCoachConnection } = queries.useAssignAdminCoachConnection()
   const { mutateAsync: bulkApproveAdminMuscleProfilesRequest } = queries.useBulkApproveAdminMuscleProfilesRequest()
   const { mutateAsync: bulkDeleteAdminExercisesRequest } = queries.useBulkDeleteAdminExercisesRequest()
@@ -814,8 +844,7 @@ export function AdminConsole() {
   })
   const [userSearch, setUserSearch] = useState("")
   const [userRoleFilter, setUserRoleFilter] = useState<UserRole | "all">("all")
-  const [userDetailDialogOpen, setUserDetailDialogOpen] = useState(false)
-  const [isWideUserDetail, setIsWideUserDetail] = useState(false)
+  const [userStatusFilter, setUserStatusFilter] = useState("all")
   const [requestSearch, setRequestSearch] = useState("")
   const [requestStatusFilter, setRequestStatusFilter] = useState<AdminCoachRequest["status"] | "all">("all")
   const [connectionSearch, setConnectionSearch] = useState("")
@@ -830,6 +859,7 @@ export function AdminConsole() {
   useEffect(() => {
     const next = VALID_SECTIONS.includes(sectionFromUrl) ? sectionFromUrl : "dashboard"
     if (next !== activeSection) setActiveSectionState(next)
+    if (next !== "users") setUserDetailDialogOpen(false)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sectionFromUrl])
 
@@ -892,6 +922,7 @@ export function AdminConsole() {
 
   function loadUserDetail(userId: string) {
     setError(null)
+    setResetPassword("")
     setSelectedUserId(userId)
     // From `xl` up the inline panel is already on screen showing this user, so
     // only the narrow layout — where that panel is hidden — needs the dialog.
@@ -1941,9 +1972,11 @@ export function AdminConsole() {
 
   const filteredUsers = users.filter((user) => {
     const matchesRole = userRoleFilter === "all" ? true : user.role === userRoleFilter
+    const matchesStatus = userStatusFilter === "all" || user.isActive === (userStatusFilter === "active")
 
     return (
       matchesRole &&
+      matchesStatus &&
       matchesSearch([user.name, user.email, user.username, user.phone, user.coach?.name, user.coach?.email], userSearch)
     )
   })
@@ -2017,8 +2050,7 @@ export function AdminConsole() {
       : locale === "en"
         ? "Confirm"
         : "Xác nhận"
-  const isConsolePending = isLoading
-  const pendingRequestCount = coachRequests.filter((request) => request.status === "pending").length
+  const pendingRequestCount = dashboard?.stats.pendingCoachRequests ?? 0
   return (
     <>
       {/* The console scrolls as an ordinary page. The two things that stay
@@ -2029,48 +2061,46 @@ export function AdminConsole() {
           A plain div, not <main>: the shell already owns the document's one
           <main>, and nesting a second is invalid. */}
       <div className="mx-auto w-full max-w-7xl space-y-5 px-4 pb-4 pt-page md:px-6 md:pb-6">
-          <div className="space-y-3">
-
-            {error ? (
-              <Alert variant="destructive">
-                <AlertCircle />
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            ) : null}
-          </div>
+          {error ? (
+            <Alert variant="destructive">
+              <AlertCircle />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          ) : null}
 
           <div>
-
-            {isConsolePending ? (
-              <AdminConsoleLoadingState locale={locale} />
+            {isLoading ? (
+              <AdminConsoleLoadingState locale={locale} section={activeSection} />
             ) : (
               <Tabs value={activeSection} onValueChange={(value) => setActiveSection(value as AdminSectionId)}>
 
-          <TabsContent value="dashboard" className="space-y-5">
+          <TabsContent value="dashboard" className="@container space-y-4">
             {/* Stat cards */}
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2 @lg:grid-cols-3 @5xl:grid-cols-6 @5xl:gap-3">
               {([
-                { icon: Users, label: locale === "en" ? "Total users" : "Tổng user", sub: locale === "en" ? "all roles" : "mọi vai trò", tone: "neutral", value: dashboard?.stats.totalUsers ?? 0 },
-                { icon: ShieldCheck, label: locale === "en" ? "Coaches" : "Coaches", sub: locale === "en" ? "coach accounts" : "tài khoản coach", tone: "neutral", value: dashboard?.stats.totalCoaches ?? 0 },
-                { icon: Dumbbell, label: locale === "en" ? "Trainees" : "Trainees", sub: locale === "en" ? "fitness users" : "người dùng fitness", tone: "neutral", value: dashboard?.stats.totalTrainees ?? 0 },
-                { icon: Flame, label: locale === "en" ? "Active 7d" : "Active 7d", sub: locale === "en" ? "activity in 7 days" : "hoạt động 7 ngày", tone: "success", value: dashboard?.stats.activeUsersLast7Days ?? 0 },
-                { icon: Activity, label: locale === "en" ? "Active 30d" : "Active 30d", sub: locale === "en" ? "activity in 30 days" : "hoạt động 30 ngày", tone: "primary", value: dashboard?.stats.activeUsersLast30Days ?? 0 },
+                { label: locale === "en" ? "Total users" : "Người dùng", tone: "primary", value: dashboard?.stats.totalUsers },
+                { label: locale === "en" ? "Coaches" : "Huấn luyện viên", tone: "neutral", value: dashboard?.stats.totalCoaches },
+                { label: locale === "en" ? "Trainees" : "Học viên", tone: "neutral", value: dashboard?.stats.totalTrainees },
+                { label: locale === "en" ? "Programs" : "Giáo án", tone: "neutral", value: dashboard?.stats.totalPrograms },
+                { label: locale === "en" ? "Active · 7 days" : "Hoạt động · 7 ngày", tone: "success", value: dashboard?.stats.activeUsersLast7Days },
+                { label: locale === "en" ? "Active · 30 days" : "Hoạt động · 30 ngày", tone: "success", value: dashboard?.stats.activeUsersLast30Days },
               ] as const).map((card) => (
                 <MetricCard
                   key={card.label}
-                  icon={card.icon}
-                  subtitle={card.sub}
+                  className="min-w-0 justify-between p-3 [overflow-wrap:anywhere] @5xl:p-4"
                   title={card.label}
                   tone={card.tone}
-                  value={card.value.toLocaleString()}
-                  variant="featured"
+                  value={card.value == null ? "—" : formatNumber(card.value, locale)}
                 />
               ))}
             </div>
 
             {/* Chart toggle + label */}
-            <div className="flex items-center justify-between">
-              <p className="label-micro text-muted-foreground">{locale === "en" ? "Platform charts" : "Biểu đồ nền tảng"}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 font-semibold">
+                <Flame aria-hidden className="size-4 text-primary" />
+                {locale === "en" ? "Activity" : "Hoạt động"}
+              </h2>
               <div className="flex flex-wrap gap-1.5">
                 {(["weekly", "monthly"] as const).map((view) => (
                   <FilterChip
@@ -2079,36 +2109,46 @@ export function AdminConsole() {
                     aria-pressed={chartView === view}
                     onClick={() => setChartView(view)}
                   >
-                    {filterLabel(view, locale)}
+                    {view === "weekly" ? (locale === "en" ? "7 days" : "7 ngày") : (locale === "en" ? "6 months" : "6 tháng")}
                   </FilterChip>
                 ))}
               </div>
             </div>
 
             {/* 3 bar charts */}
-            <div className="grid gap-3 xl:grid-cols-3">
-              <ChartPanel title={locale === "en" ? "User growth" : "Tăng trưởng user"} subtitle={locale === "en" ? "New accounts" : "Tài khoản mới"} points={dashboard?.charts.userGrowth[chartView] ?? []} />
-              <ChartPanel title={locale === "en" ? "Active users" : "Người dùng hoạt động"} subtitle={locale === "en" ? "With workout/meal activity" : "Có workout/meal activity"} points={dashboard?.charts.activeUsers[chartView] ?? []} />
-              <ChartPanel title={locale === "en" ? "Workout logs" : "Workout logs"} subtitle={locale === "en" ? "Sessions started" : "Số phiên tập bắt đầu"} points={dashboard?.charts.workoutLogs[chartView] ?? []} />
+            <div className="grid gap-3 @2xl:grid-cols-3">
+              <ChartPanel title={locale === "en" ? "New users" : "Người dùng mới"} subtitle={locale === "en" ? "Accounts created" : "Số tài khoản đăng ký"} points={dashboard?.charts.userGrowth[chartView] ?? []} />
+              <ChartPanel title={locale === "en" ? "Active users" : "Người dùng hoạt động"} subtitle={locale === "en" ? "Logged a workout or meal" : "Có ghi buổi tập hoặc bữa ăn"} points={dashboard?.charts.activeUsers[chartView] ?? []} />
+              <ChartPanel title={locale === "en" ? "Workouts" : "Buổi tập"} subtitle={locale === "en" ? "Sessions started" : "Số buổi tập đã bắt đầu"} points={dashboard?.charts.workoutLogs[chartView] ?? []} />
             </div>
 
             {/* Bottom 2-col: recent users + pending requests */}
-            <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+            <div className="grid items-start gap-3 @2xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
               {/* min-w-0: a grid item refuses to shrink under its content's
                   min-content width, and an email has no spaces to break on, so
                   without this the track grows past the viewport and the
                   truncate below never gets a chance. */}
-              <Card className="min-w-0 p-5">
-                <div className="mb-3 flex items-center justify-between">
-                  <p className="text-base font-semibold text-foreground">{locale === "en" ? "Recent users" : "Người dùng mới nhất"}</p>
-                  <p className="label-micro text-muted-foreground">{locale === "en" ? "Newest accounts" : "Tài khoản mới nhất"}</p>
+              <Card className="min-w-0 p-4">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-semibold">{locale === "en" ? "Recent users" : "Tài khoản mới nhất"}</h2>
+                  <Button size="sm" variant="ghost" onClick={() => setActiveSection("users")}>
+                    <Users aria-hidden />
+                    {locale === "en" ? "Manage" : "Quản lý"}
+                  </Button>
                 </div>
                 <div className="flex flex-col">
                   {dashboard?.recentUsers.length ? dashboard.recentUsers.map((user) => (
                     <button
                       key={user.id}
                       type="button"
-                      onClick={() => { loadUserDetail(user.id); setActiveSection("users") }}
+                      onClick={() => {
+                        setUserRoleFilter("all")
+                        setUserStatusFilter("all")
+                        setUserSearch(user.email)
+                        usersPage.setPage(1)
+                        loadUserDetail(user.id)
+                        setActiveSection("users")
+                      }}
                       className="flex min-w-0 items-start gap-3 border-t border-border/50 py-2.5 text-left transition-colors first:border-t-0 hover:bg-muted/30 sm:items-center"
                     >
                       <Avatar className="size-8 shrink-0">
@@ -2119,27 +2159,27 @@ export function AdminConsole() {
                       <div className="min-w-0 flex-1">
                         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                           <span className="truncate text-sm font-medium text-foreground">{user.name}</span>
-                          <Badge variant={roleBadgeVariant(user.role)} className="shrink-0 text-micro">{user.role}</Badge>
+                          <Badge variant={roleBadgeVariant(user.role)} className="shrink-0 text-micro">{filterLabel(user.role, locale)}</Badge>
                           {!user.isActive ? <Badge variant="destructive" className="shrink-0 text-micro">{locale === "en" ? "Locked" : "Khoá"}</Badge> : null}
                         </div>
                         <p className="truncate text-xs text-muted-foreground">{user.email}</p>
                       </div>
-                      <span className="hidden shrink-0 whitespace-nowrap font-mono text-micro text-muted-foreground sm:inline">{formatDateTime(user.createdAt, locale)}</span>
+                      <span className="hidden shrink-0 whitespace-nowrap font-mono text-micro text-muted-foreground @5xl:inline">{formatDateTime(user.createdAt, locale)}</span>
                     </button>
-                  )) : <EmptyState copy={locale === "en" ? "No recent users." : "Chưa có user mới."} />}
+                  )) : <EmptyState copy={locale === "en" ? "No recent users." : "Chưa có người dùng mới."} />}
                 </div>
               </Card>
 
-              <Card className="min-w-0 p-5">
+              <Card className="min-w-0 p-4">
                 <div className="mb-3 flex items-center justify-between">
-                  <p className="text-base font-semibold text-foreground">{locale === "en" ? "Pending requests" : "Yêu cầu chờ duyệt"}</p>
+                  <h2 className="font-semibold">{locale === "en" ? "Pending requests" : "Yêu cầu chờ duyệt"}</h2>
                   <Badge variant={pendingRequestCount > 0 ? "default" : "outline"} className="font-mono text-micro">
-                    {pendingRequestCount} {locale === "en" ? "pending" : "chờ"}
+                    {formatNumber(pendingRequestCount, locale)}
                   </Badge>
                 </div>
                 <div className="flex flex-col">
                   {dashboard?.pendingCoachRequests.length ? dashboard.pendingCoachRequests.map((request) => (
-                    <div key={request.id} className="flex min-w-0 flex-col gap-1 border-t border-border/50 py-2.5 first:border-t-0 sm:flex-row sm:items-center sm:justify-between">
+                    <div key={request.id} className="flex min-w-0 flex-col gap-1 border-t border-border/50 py-2.5 first:border-t-0 @5xl:flex-row @5xl:items-center @5xl:justify-between">
                       <div className="min-w-0">
                         <div className="flex min-w-0 items-center gap-1.5 text-sm">
                           <span className="truncate font-medium text-foreground">{request.trainee.name}</span>
@@ -2151,85 +2191,129 @@ export function AdminConsole() {
                       <span className="shrink-0 whitespace-nowrap font-mono text-micro text-muted-foreground sm:ml-3">{formatDateTime(request.createdAt, locale)}</span>
                     </div>
                   )) : <EmptyState copy={locale === "en" ? "No pending coach requests." : "Không có yêu cầu chờ duyệt."} />}
+                  {pendingRequestCount > 0 && (
+                    <Button
+                      variant="soft"
+                      className="mt-2"
+                      onClick={() => {
+                        setRequestSearch("")
+                        setRequestStatusFilter("pending")
+                        requestsPage.setPage(1)
+                        setActiveSection("requests")
+                      }}
+                    >
+                      <UserRoundCheck aria-hidden />
+                      {locale === "en" ? "Review requests" : "Xem yêu cầu chờ duyệt"}
+                    </Button>
+                  )}
                 </div>
               </Card>
             </div>
           </TabsContent>
 
           <TabsContent value="users" className="space-y-4">
-            {/* Search + role filter chips */}
-            <div className="flex flex-wrap gap-2">
-              <div className="relative flex-1 basis-[220px]">
-                <InputWithIcon icon={<Search />} value={userSearch} onChange={(event) => setUserSearch(event.target.value)} placeholder={locale === "en" ? "Search name, email, phone…" : "Tìm tên, email, số điện thoại…"} />
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
+              <div className="col-span-2 min-w-0 lg:col-span-1">
+                <InputWithIcon
+                  type="search"
+                  aria-label={locale === "en" ? "Find users" : "Tìm người dùng"}
+                  icon={<Search />}
+                  value={userSearch}
+                  onChange={(event) => { setUserSearch(event.target.value); usersPage.setPage(1) }}
+                  placeholder={locale === "en" ? "Search name, email, phone…" : "Tìm tên, email, số điện thoại…"}
+                />
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {(["all", "trainee", "coach", "admin"] as const).map((r) => (
-                  <FilterChip
-                    key={r}
-                    active={userRoleFilter === r}
-                    aria-pressed={userRoleFilter === r}
-                    onClick={() => setUserRoleFilter(r)}
-                  >
-                    {filterLabel(r, locale)}
-                  </FilterChip>
-                ))}
-              </div>
+              <Select value={userRoleFilter} onValueChange={(role) => { setUserRoleFilter(role as UserRole | "all"); usersPage.setPage(1) }}>
+                <SelectTrigger className="w-full min-w-0" aria-label={locale === "en" ? "Role" : "Vai trò"}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{locale === "en" ? "All roles" : "Mọi vai trò"}</SelectItem>
+                  {(["trainee", "coach", "admin"] as const).map((role) => (
+                    <SelectItem key={role} value={role}>{filterLabel(role, locale)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={userStatusFilter} onValueChange={(status) => { setUserStatusFilter(status); usersPage.setPage(1) }}>
+                <SelectTrigger className="w-full min-w-0" aria-label={locale === "en" ? "Account status" : "Trạng thái tài khoản"}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{locale === "en" ? "All statuses" : "Mọi trạng thái"}</SelectItem>
+                  <SelectItem value="active">{locale === "en" ? "Active" : "Đang mở"}</SelectItem>
+                  <SelectItem value="locked">{locale === "en" ? "Locked" : "Đã khóa"}</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             {/* Master-detail */}
             <div className="grid items-start gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
-              {/* User list — rows with left border indicator */}
-              <Card className="overflow-hidden">
-                {usersPage.total ? usersPage.pageItems.map((user) => (
-                  <button
-                    key={user.id}
-                    type="button"
-                    onClick={() => void loadUserDetail(user.id)}
-                    className={`flex w-full items-center gap-3 border-b border-border/50 px-4 py-[11px] text-left transition-colors last:border-b-0 ${
-                      selectedUserId === user.id
-                        ? "border-l-[3px] border-l-primary bg-muted/50"
-                        : "border-l-[3px] border-l-transparent hover:bg-muted/30"
-                    }`}
-                  >
-                    <Avatar className="size-9 shrink-0">
-                        <AvatarFallback className="font-mono text-xs font-semibold uppercase text-muted-foreground">
-                          {initials(user.name)}
-                        </AvatarFallback>
-                      </Avatar>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate text-sm font-medium text-foreground">{user.name}</span>
-                        {/* An emoji here took no colour or size token, drew
-                            differently on every platform and carried no
-                            accessible name. */}
-                        {!user.isActive ? (
-                          <Lock
-                            aria-label={locale === "en" ? "Locked" : "Đã khoá"}
-                            className="size-3.5 shrink-0 text-destructive-text"
-                          />
-                        ) : null}
+              <div className="min-w-0 space-y-3">
+                <Card className="overflow-hidden xl:max-h-[max(22rem,calc(100dvh-16rem))] xl:overflow-y-auto">
+                  {usersPage.total ? usersPage.pageItems.map((user) => (
+                    <button
+                      key={user.id}
+                      type="button"
+                      aria-current={showDetail && selectedUserId === user.id}
+                      onClick={() => void loadUserDetail(user.id)}
+                      className={`flex w-full items-center gap-3 border-b border-border/50 px-3 py-3 text-left transition-colors last:border-b-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${
+                        showDetail && selectedUserId === user.id
+                          ? "border-l-[3px] border-l-primary bg-primary-soft"
+                          : "border-l-[3px] border-l-transparent hover:bg-muted/30"
+                      }`}
+                    >
+                      <Avatar className="size-9 shrink-0">
+                          <AvatarFallback className="font-mono text-xs font-semibold uppercase text-muted-foreground">
+                            {initials(user.name)}
+                          </AvatarFallback>
+                        </Avatar>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate text-sm font-medium text-foreground">{user.name}</span>
+                          {/* An emoji here took no colour or size token, drew
+                              differently on every platform and carried no
+                              accessible name. */}
+                          {!user.isActive ? (
+                            <Lock
+                              aria-label={locale === "en" ? "Locked" : "Đã khoá"}
+                              className="size-3.5 shrink-0 text-destructive-text"
+                            />
+                          ) : null}
+                        </div>
+                        <p className="truncate text-xs text-muted-foreground">{user.email}</p>
                       </div>
-                      <p className="truncate text-xs text-muted-foreground">{user.email}</p>
-                    </div>
-                    <Badge variant={roleBadgeVariant(user.role)} className="shrink-0 text-micro">{user.role}</Badge>
-                  </button>
-                )) : (
-                  <EmptyState
-                    copy={locale === "en" ? "No users match." : "Không có user nào khớp."}
-                    icon={Users}
-                  />
-                )}
-              </Card>
-              <Pagination
-                labels={paginationLabels(locale, usersPage)}
-                onPageChange={usersPage.setPage}
-                page={usersPage.page}
-                pageCount={usersPage.pageCount}
-              />
+                      <Badge variant={roleBadgeVariant(user.role)} className="shrink-0 text-micro">{filterLabel(user.role, locale)}</Badge>
+                    </button>
+                  )) : (
+                    <EmptyState
+                      copy={locale === "en" ? "No matching users." : "Không tìm thấy người dùng phù hợp."}
+                      icon={Users}
+                      action={(userSearch || userRoleFilter !== "all" || userStatusFilter !== "all") && (
+                        <Button variant="outline" size="sm" onClick={() => {
+                          setUserSearch("")
+                          setUserRoleFilter("all")
+                          setUserStatusFilter("all")
+                          usersPage.setPage(1)
+                        }}>
+                          {locale === "en" ? "Clear filters" : "Xóa bộ lọc"}
+                        </Button>
+                      )}
+                    />
+                  )}
+                </Card>
+                <Pagination
+                  labels={paginationLabels(locale, usersPage)}
+                  onPageChange={usersPage.setPage}
+                  page={usersPage.page}
+                  pageCount={usersPage.pageCount}
+                />
+              </div>
 
               {/* User detail panel */}
-              <Card className="hidden p-5 xl:block">
-                {userDetail ? (
+              <Card className="hidden min-w-0 p-5 xl:block">
+                {userDetailQuery.isLoading ? (
+                  <Skeleton className="h-64 w-full" />
+                ) : userDetail && usersPage.pageItems.some((item) => item.id === userDetail.user.id) ? (
                   <div className="space-y-5">
                     {/* Header */}
                     <div className="flex items-center gap-4">
@@ -2240,25 +2324,17 @@ export function AdminConsole() {
                       </Avatar>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-xl font-semibold tracking-[-0.01em] text-foreground">{userDetail.user.name}</h3>
-                          <Badge variant={roleBadgeVariant(userDetail.user.role)}>{userDetail.user.role}</Badge>
+                          <h3 className="text-xl font-semibold tracking-[-0.01em] text-foreground [overflow-wrap:anywhere]">{userDetail.user.name}</h3>
+                          <Badge variant={roleBadgeVariant(userDetail.user.role)}>{filterLabel(userDetail.user.role, locale)}</Badge>
                           {!userDetail.user.isActive ? <Badge variant="destructive">{locale === "en" ? "Locked" : "Đã khoá"}</Badge> : null}
                         </div>
-                        <p className="text-sm text-muted-foreground">{userDetail.user.email}</p>
+                        <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{userDetail.user.email}</p>
                       </div>
                     </div>
 
                     <UserDetailFacts locale={locale} userDetail={userDetail} />
 
                     <UserDetailRolePicker locale={locale} onSelect={setSelectedRole} selectedRole={selectedRole} />
-
-                    <UserDetailPasswordReset
-                      isPending={actionKey === `password-${userDetail.user.id}`}
-                      locale={locale}
-                      onPasswordChange={setResetPassword}
-                      onReset={() => void handleResetPassword()}
-                      password={resetPassword}
-                    />
 
                     <div className="flex flex-wrap gap-2">
                       <UserDetailActions
@@ -2270,10 +2346,18 @@ export function AdminConsole() {
                       />
                     </div>
 
+                    <UserDetailPasswordReset
+                      isPending={actionKey === `password-${userDetail.user.id}`}
+                      locale={locale}
+                      onPasswordChange={setResetPassword}
+                      onReset={() => void handleResetPassword()}
+                      password={resetPassword}
+                    />
+
                     <UserDetailHistory locale={locale} userDetail={userDetail} />
                   </div>
                 ) : (
-                  <EmptyState copy={locale === "en" ? "Select a user to view details." : "Chọn một user để xem chi tiết."} />
+                  <EmptyState copy={locale === "en" ? "Select a user to view details." : "Chọn người dùng để xem chi tiết."} icon={Users} />
                 )}
               </Card>
             </div>
@@ -2281,20 +2365,21 @@ export function AdminConsole() {
 
 
           <TabsContent value="coach-signups" className="space-y-4">
-            <CoachSignupsPanel locale={locale} />
+            <CoachSignupsPanel locale={locale} statusLabel={(value) => filterLabel(value, locale)} />
           </TabsContent>
 
           <TabsContent value="requests" className="space-y-4">
             {/* Search + status filter chips */}
             <div className="flex flex-wrap gap-2">
               <div className="relative flex-1 basis-[220px]">
-                <InputWithIcon icon={<Search />} value={requestSearch} onChange={(event) => setRequestSearch(event.target.value)} placeholder={locale === "en" ? "Search requests…" : "Tìm yêu cầu…"} />
+                <InputWithIcon icon={<Search />} aria-label={locale === "en" ? "Search requests" : "Tìm yêu cầu"} value={requestSearch} onChange={(event) => setRequestSearch(event.target.value)} placeholder={locale === "en" ? "Search requests…" : "Tìm yêu cầu…"} />
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {(["all", "pending", "approved", "rejected"] as const).map((s) => (
                   <FilterChip
                     key={s}
                     active={requestStatusFilter === s}
+                    className="max-sm:px-2"
                     aria-pressed={requestStatusFilter === s}
                     onClick={() => setRequestStatusFilter(s)}
                   >
@@ -2307,15 +2392,20 @@ export function AdminConsole() {
             {/* Request list */}
             <div className="flex flex-col gap-2.5">
               {requestsPage.total ? requestsPage.pageItems.map((request) => (
-                <Card key={request.id} className="p-4">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <span className="text-sm font-semibold text-foreground">{request.trainee.name}</span>
-                    <span className="text-muted-foreground">→</span>
-                    <span className="text-sm font-medium text-muted-foreground">{request.coach.name}</span>
-                    <Badge variant={requestBadgeVariant(request.status)} className="text-micro">{request.status}</Badge>
+                <Card key={request.id} className="flex flex-wrap items-center gap-3 p-4">
+                  <div className="min-w-0 flex-1 basis-80 [overflow-wrap:anywhere]">
+                    <div className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className="font-semibold">{request.trainee.name}</span>
+                      <span className="text-muted-foreground">→</span>
+                      <span className="font-medium">{request.coach.name}</span>
+                      <Badge variant={requestBadgeVariant(request.status)} className="text-micro">{filterLabel(request.status, locale)}</Badge>
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      <span>{request.trainee.email}</span>
+                      <span>{formatDateTime(request.createdAt, locale)}</span>
+                    </div>
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">{request.trainee.email} · {formatDateTime(request.createdAt, locale)}</p>
-                  <div className="mt-3 flex flex-wrap gap-2">
+                  <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
                     {request.status === "pending" ? (
                       <>
                         <Button size="sm" onClick={() => void handleCoachRequestAction(request.id, "approved")} disabled={actionKey === `request-${request.id}-approved`}>
@@ -2327,7 +2417,7 @@ export function AdminConsole() {
                         </Button>
                       </>
                     ) : null}
-                    <Button size="sm" variant="destructive" onClick={() => setConfirmState({ id: request.id, kind: "request", label: `${request.trainee.name} → ${request.coach.name}` })}>
+                    <Button size="sm" variant="ghost" className="ml-auto text-muted-foreground hover:text-destructive-text" onClick={() => setConfirmState({ id: request.id, kind: "request", label: `${request.trainee.name} → ${request.coach.name}` })}>
                       <Trash2 className="h-4 w-4" />
                       {locale === "en" ? "Delete" : "Xoá"}
                     </Button>
@@ -2345,68 +2435,74 @@ export function AdminConsole() {
 
           <TabsContent value="connections" className="space-y-4">
             {/* Assign panel */}
-            <Card className="p-5">
-              <p className="label-micro mb-3 text-muted-foreground">{locale === "en" ? "Assign coach to trainee" : "Gán coach cho trainee"}</p>
-              <div className="flex flex-wrap gap-2">
-                <Select value={assignTraineeId} onValueChange={setAssignTraineeId}>
-                  <SelectTrigger className="flex-1 basis-[180px]">
-                    <SelectValue placeholder={locale === "en" ? "Unassigned trainee" : "Trainee chưa có coach"} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {connections?.unassignedTrainees.length
-                      ? connections.unassignedTrainees.map((t) => (
-                        <SelectItem key={t.id} value={t.id}>
-                          <AdminUserSelectLabel name={t.name} meta={t.email} />
+            <Card className="p-4 sm:p-5">
+              <h2 className="mb-3 text-base font-semibold">{locale === "en" ? "Assign a coach" : "Phân công huấn luyện viên"}</h2>
+              <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                <div className="min-w-0 space-y-1.5">
+                  <label htmlFor="assign-trainee" className="block text-xs font-medium text-muted-foreground">{locale === "en" ? "Trainee" : "Học viên"}</label>
+                  <Select value={assignTraineeId} onValueChange={setAssignTraineeId}>
+                    <SelectTrigger id="assign-trainee" className="min-h-14 w-full text-left *:data-[slot=select-value]:min-w-0">
+                      <SelectValue placeholder={locale === "en" ? "Unassigned trainee" : "Học viên chưa có HLV"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {connections?.unassignedTrainees.length
+                        ? connections.unassignedTrainees.map((t) => (
+                          <SelectItem key={t.id} value={t.id}>
+                            <AdminUserSelectLabel name={t.name} meta={t.email} />
+                          </SelectItem>
+                        ))
+                        : <SelectItem value="__none__" disabled>{locale === "en" ? "— none —" : "— trống —"}</SelectItem>}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="min-w-0 space-y-1.5">
+                  <label htmlFor="assign-coach" className="block text-xs font-medium text-muted-foreground">{locale === "en" ? "Coach" : "Huấn luyện viên"}</label>
+                  <Select value={assignCoachId} onValueChange={setAssignCoachId}>
+                    <SelectTrigger id="assign-coach" className="min-h-14 w-full text-left *:data-[slot=select-value]:min-w-0">
+                      <SelectValue placeholder={locale === "en" ? "Choose coach" : "Chọn huấn luyện viên"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {connections?.coaches.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          <AdminUserSelectLabel name={c.name} meta={c.phone ? `${c.email} · ${c.phone}` : c.email} />
                         </SelectItem>
-                      ))
-                      : <SelectItem value="__none__" disabled>{locale === "en" ? "— none —" : "— trống —"}</SelectItem>}
-                  </SelectContent>
-                </Select>
-                <Select value={assignCoachId} onValueChange={setAssignCoachId}>
-                  <SelectTrigger className="flex-1 basis-[180px]">
-                    <SelectValue placeholder={locale === "en" ? "Choose coach" : "Chọn coach"} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {connections?.coaches.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        <AdminUserSelectLabel name={c.name} meta={c.phone ? `${c.email} · ${c.phone}` : c.email} />
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Button onClick={() => void handleAssignConnection()} disabled={actionKey === "connection-assign" || !assignCoachId || !assignTraineeId}>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button className="sm:col-span-2 sm:justify-self-end xl:col-span-1 xl:mb-1.5 xl:h-11" onClick={() => void handleAssignConnection()} disabled={actionKey === "connection-assign" || !assignCoachId || !assignTraineeId}>
                   {actionKey === "connection-assign" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />}
-                  {locale === "en" ? "Assign coach" : "Gán coach"}
+                  {locale === "en" ? "Assign coach" : "Phân công"}
                 </Button>
               </div>
             </Card>
 
             {/* Search + connection table */}
             <div className="flex gap-2">
-              <div className="relative flex-1 max-w-xs">
-                <InputWithIcon icon={<Search />} value={connectionSearch} onChange={(event) => setConnectionSearch(event.target.value)} placeholder={locale === "en" ? "Search connections…" : "Tìm connection…"} />
+              <div className="min-w-0 flex-1 sm:max-w-md">
+                <InputWithIcon icon={<Search />} aria-label={locale === "en" ? "Search connections" : "Tìm kết nối"} value={connectionSearch} onChange={(event) => setConnectionSearch(event.target.value)} placeholder={locale === "en" ? "Search connections…" : "Tìm kết nối…"} />
               </div>
             </div>
 
             <Card className="overflow-hidden">
               {connectionsPage.total ? connectionsPage.pageItems.map((connection) => (
                 <div key={connection.trainee.id} className="flex items-center gap-3 border-t border-border/50 px-4 py-3 first:border-t-0">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-sm">
+                  <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
                       <span className="font-medium text-foreground">{connection.trainee.name}</span>
                       <Link2 className="h-3 w-3 shrink-0 text-muted-foreground" />
                       <span className="text-muted-foreground">{connection.coach.name}</span>
                     </div>
                     <p className="text-xs text-muted-foreground">{connection.trainee.email}</p>
                   </div>
-                  <Button size="sm" variant="destructive" onClick={() => setConfirmState({ id: connection.trainee.id, kind: "connection", label: `${connection.trainee.name} – ${connection.coach.name}` })}>
+                  <Button size="sm" variant="ghost" className="text-muted-foreground hover:text-destructive-text" onClick={() => setConfirmState({ id: connection.trainee.id, kind: "connection", label: `${connection.trainee.name} – ${connection.coach.name}` })}>
                     <Trash2 className="h-4 w-4" />
                     {locale === "en" ? "Unlink" : "Gỡ"}
                   </Button>
                 </div>
               )) : (
                 <EmptyState
-                    copy={locale === "en" ? "No connections found." : "Chưa có connection nào."}
+                    copy={locale === "en" ? "No connections found." : "Không tìm thấy kết nối nào."}
                     icon={Link2}
                   />
               )}
@@ -2420,25 +2516,25 @@ export function AdminConsole() {
           </TabsContent>
 
           <TabsContent value="programs" className="space-y-4">
-            {/* Search */}
-            <div className="relative max-w-sm">
-              <InputWithIcon icon={<Search />} value={programSearch} onChange={(event) => setProgramSearch(event.target.value)} placeholder={locale === "en" ? "Search programs or coach…" : "Tìm giáo án hoặc coach…"} />
-            </div>
             <div className="flex flex-wrap items-center gap-2">
-              <FilterChip active={!templatesOnly} onClick={() => setTemplatesOnly(false)}>
+              <div className="min-w-0 flex-1 basis-full lg:basis-[240px]">
+                <InputWithIcon icon={<Search />} aria-label={locale === "en" ? "Search programs" : "Tìm giáo án"} value={programSearch} onChange={(event) => setProgramSearch(event.target.value)} placeholder={locale === "en" ? "Search programs or coach…" : "Tìm giáo án hoặc huấn luyện viên…"} />
+              </div>
+              <FilterChip active={!templatesOnly} aria-pressed={!templatesOnly} onClick={() => setTemplatesOnly(false)}>
                 {locale === "en" ? "All programs" : "Tất cả giáo án"}
               </FilterChip>
               <FilterChip
                 active={templatesOnly}
+                aria-pressed={templatesOnly}
                 count={programs.filter((program) => program.isTemplate).length}
                 onClick={() => setTemplatesOnly(true)}
               >
                 {locale === "en" ? "Starter templates" : "Giáo án mẫu"}
               </FilterChip>
-              <p className="w-full text-xs text-muted-foreground sm:w-auto">
+              <p className="w-full text-xs leading-5 text-muted-foreground">
                 {locale === "en"
-                  ? "Templates show to trainees under their difficulty; each trainee gets their own copy."
-                  : "Giáo án mẫu hiện cho trainee theo độ khó; mỗi trainee nhận một bản sao riêng."}
+                  ? "Trainees can browse templates by difficulty and save a personal copy."
+                  : "Học viên có thể chọn giáo án mẫu theo độ khó và lưu bản sao riêng."}
               </p>
             </div>
 
@@ -2447,43 +2543,46 @@ export function AdminConsole() {
               {programsPage.total ? programsPage.pageItems.map((program) => (
                 <div
                   key={program.id}
-                  className="grid items-center gap-2 border-t border-border/50 px-4 py-3 first:border-t-0 grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_90px_80px_80px_auto]"
+                  className="grid items-center gap-3 border-t border-border/50 px-4 py-4 first:border-t-0 lg:grid-cols-[minmax(0,1fr)_auto]"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-semibold text-foreground">{program.name}</span>
-                      <Badge variant="outline" className="shrink-0 text-micro">{program.difficulty}</Badge>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-foreground [overflow-wrap:anywhere]">{program.name}</span>
+                      <Badge variant="outline" className="text-micro">{programTemplatesMessages[locale].programTemplates.levels[program.difficulty]}</Badge>
                       {program.isTemplate ? (
                         <Badge className="shrink-0 text-micro">{locale === "en" ? "Template" : "Mẫu"}</Badge>
                       ) : null}
                     </div>
-                    <p className="text-xs text-muted-foreground">{locale === "en" ? "by" : "bởi"} {program.createdBy.name}</p>
+                    <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      <span className="[overflow-wrap:anywhere]">{program.createdBy.name}</span>
+                      <span>{programTemplatesMessages[locale].programTemplates.weeks(program.duration)}</span>
+                      <span>{program.assignmentCount} {locale === "en" ? "clients" : "học viên"}</span>
+                    </div>
                   </div>
-                  <span className="hidden font-mono text-xs text-muted-foreground sm:block">{program.duration} {locale === "en" ? "wks" : "tuần"}</span>
-                  <span className="hidden font-mono text-xs text-muted-foreground sm:block">{program.assignmentCount} {locale === "en" ? "clients" : "người"}</span>
-                  <span className="hidden font-mono text-micro text-muted-foreground sm:block">{formatDateTime(program.createdAt, locale)}</span>
-                  <div className="flex items-center justify-end gap-2">
-                    {/* A trainee's clone of a template is theirs, never a template itself. */}
-                    {program.isTemplateCopy ? null : (
-                      <Button
-                        size="sm"
-                        variant={program.isTemplate ? "secondary" : "outline"}
-                        disabled={actionKey === `program-template-${program.id}` || (!program.isTemplate && Boolean(program.archivedAt))}
-                        aria-pressed={Boolean(program.isTemplate)}
-                        onClick={() => void handleProgramTemplateToggle(program.id, !program.isTemplate)}
-                      >
-                        {actionKey === `program-template-${program.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <LayoutTemplate className="h-4 w-4" />}
-                        <span className="hidden sm:inline">
-                          {program.isTemplate
-                            ? locale === "en" ? "Unpublish" : "Gỡ mẫu"
-                            : locale === "en" ? "Make template" : "Đăng làm mẫu"}
-                        </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="mr-auto whitespace-nowrap text-xs text-muted-foreground tnum max-[360px]:basis-full">{formatDateTime(program.createdAt, locale)}</span>
+                    <div className="ml-auto flex items-center gap-2">
+                      {/* A trainee's clone of a template is theirs, never a template itself. */}
+                      {program.isTemplateCopy ? null : (
+                        <Button
+                          size="sm"
+                          variant={program.isTemplate ? "secondary" : "outline"}
+                          disabled={actionKey === `program-template-${program.id}` || (!program.isTemplate && Boolean(program.archivedAt))}
+                          aria-pressed={Boolean(program.isTemplate)}
+                          onClick={() => void handleProgramTemplateToggle(program.id, !program.isTemplate)}
+                        >
+                          {actionKey === `program-template-${program.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <LayoutTemplate className="h-4 w-4" />}
+                          <span>
+                            {program.isTemplate
+                              ? locale === "en" ? "Unpublish" : "Gỡ mẫu"
+                              : locale === "en" ? "Make template" : "Đăng làm mẫu"}
+                          </span>
+                        </Button>
+                      )}
+                      <Button size="icon" variant="ghost" className="text-muted-foreground hover:text-destructive-text" aria-label={locale === "en" ? `Delete ${program.name}` : `Xóa ${program.name}`} onClick={() => setConfirmState({ id: program.id, kind: "program", label: program.name })}>
+                        <Trash2 className="h-4 w-4" />
                       </Button>
-                    )}
-                    <Button size="sm" variant="destructive" onClick={() => setConfirmState({ id: program.id, kind: "program", label: program.name })}>
-                      <Trash2 className="h-4 w-4" />
-                      <span className="hidden sm:inline">{locale === "en" ? "Delete" : "Xoá"}</span>
-                    </Button>
+                    </div>
                   </div>
                 </div>
               )) : (
@@ -2511,6 +2610,8 @@ export function AdminConsole() {
               savingExerciseId={actionKey?.startsWith("exercise-update-") ? actionKey.slice("exercise-update-".length) : null}
             />
             <AdminExercisesPanel
+              compactToolbar
+              hideLibraryHeading
               exercises={exercises}
               actionKey={actionKey}
               importRequests={exerciseImportRequests}
@@ -2544,7 +2645,7 @@ export function AdminConsole() {
           </TabsContent>
 
           <TabsContent value="foods">
-            <AdminFoodsPanel locale={locale} />
+            <AdminFoodsPanel locale={locale} statusLabel={(value) => filterLabel(value, locale)} />
           </TabsContent>
 
           <TabsContent value="notifications">
@@ -2557,29 +2658,30 @@ export function AdminConsole() {
 
           <TabsContent value="feedback"><FeedbackPanel admin /></TabsContent>
           <TabsContent value="audit" className="space-y-4">
-            {/* Search + type filter chips */}
-            <div className="flex flex-wrap gap-2">
-              <div className="relative flex-1 basis-[220px] max-w-xs">
-                <InputWithIcon icon={<Search />} value={auditSearch} onChange={(event) => setAuditSearch(event.target.value)} placeholder={locale === "en" ? "Search actions…" : "Tìm hành động…"} />
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {(["all", "user", "request", "exercise", "program", "connection"] as const).map((t) => (
-                  <FilterChip
-                    key={t}
-                    active={auditEntityType === t}
-                    aria-pressed={auditEntityType === t}
-                    onClick={() => setAuditEntityType(t)}
-                  >
-                    {filterLabel(t, locale)}
-                  </FilterChip>
-                ))}
-              </div>
+            <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
+              <InputWithIcon
+                icon={<Search />}
+                value={auditSearch}
+                onChange={(event) => setAuditSearch(event.target.value)}
+                aria-label={locale === "en" ? "Search actions" : "Tìm hành động"}
+                placeholder={locale === "en" ? "Search actions…" : "Tìm hành động…"}
+              />
+              <Select value={auditEntityType} onValueChange={setAuditEntityType}>
+                <SelectTrigger aria-label={locale === "en" ? "Filter by entity" : "Lọc theo đối tượng"} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(["all", "user", "request", "exercise", "program", "connection"] as const).map((type) => (
+                    <SelectItem key={type} value={type}>{filterLabel(type, locale)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             {/* Audit rows */}
             <Card className="overflow-hidden">
               {auditPage.total ? auditPage.pageItems.map((log) => (
-                <div key={log.id} className="flex items-center gap-3 border-t border-border/50 px-4 py-3 first:border-t-0">
+                <div key={log.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 border-t border-border/50 px-4 py-3 [overflow-wrap:anywhere] first:border-t-0 md:grid-cols-[auto_minmax(0,1fr)_minmax(8rem,30%)] md:items-center">
                   <IconTile size="sm">
                     {(() => {
                       const EntityIcon = AUDIT_ENTITY_ICON[log.entityType] ?? Activity
@@ -2587,60 +2689,66 @@ export function AdminConsole() {
                     })()}
                   </IconTile>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs text-muted-foreground">{log.action}</span>
-                      <Badge variant="outline" className="text-micro">{log.entityType}</Badge>
+                      <Badge variant="outline" className="text-micro">{filterLabel(log.entityType, locale)}</Badge>
                     </div>
-                    <p className="text-sm text-foreground">{log.entityLabel ?? (locale === "en" ? "—" : "—")}</p>
+                    <p className="text-sm font-medium text-foreground">{log.entityLabel ?? "—"}</p>
                   </div>
-                  <div className="shrink-0 text-right">
+                  <div className="col-start-2 flex flex-wrap items-baseline gap-x-2 md:col-start-auto md:block md:text-right">
                     <p className="text-xs text-muted-foreground">{log.admin.name}</p>
                     <p className="font-mono text-micro text-muted-foreground">{formatDateTime(log.createdAt, locale)}</p>
                   </div>
                 </div>
               )) : (
                 <EmptyState
-                    copy={locale === "en" ? "No audit logs match the current filters." : "Không có audit log nào khớp bộ lọc."}
+                    copy={locale === "en" ? "No audit entries match the current filters." : "Không có hoạt động nào khớp bộ lọc."}
                     icon={ScrollText}
                   />
               )}
             </Card>
-            <Pagination
+            {auditPage.total > 0 && <Pagination
               labels={paginationLabels(locale, auditPage)}
               onPageChange={auditPage.setPage}
               page={auditPage.page}
               pageCount={auditPage.pageCount}
-            />
+            />}
           </TabsContent>
               </Tabs>
             )}
           </div>
       </div>
 
-      <Dialog open={userDetailDialogOpen && Boolean(userDetail)} onOpenChange={setUserDetailDialogOpen}>
-        <DialogContent className="max-h-[85dvh] max-w-[min(92vw,520px)] overflow-y-auto">
-          {userDetail ? (
+      <Dialog open={showDetail && userDetailDialogOpen && (userDetailQuery.isLoading || Boolean(userDetail))} onOpenChange={setUserDetailDialogOpen}>
+        <DialogContent overlayClassName="backdrop-filter-none" className="max-h-[85dvh] max-w-[min(92vw,520px)] grid-cols-1 overflow-y-auto p-4 sm:p-6">
+          {userDetailQuery.isLoading ? (
+            <DialogHeader>
+              <DialogTitle>{locale === "en" ? "Loading profile…" : "Đang tải hồ sơ…"}</DialogTitle>
+              <DialogDescription className="sr-only">{locale === "en" ? "User details" : "Thông tin người dùng"}</DialogDescription>
+              <Skeleton className="h-52 w-full" />
+            </DialogHeader>
+          ) : userDetail ? (
             <>
               <DialogHeader>
-                <DialogTitle className="flex min-w-0 items-center gap-3 text-left">
+                <DialogTitle className="flex min-w-0 items-center gap-3 pr-8 text-left">
                   <Avatar className="size-10 shrink-0">
-                        <AvatarFallback className="font-mono text-xs font-semibold uppercase text-muted-foreground">
-                          {initials(userDetail.user.name)}
-                        </AvatarFallback>
-                      </Avatar>
+                    <AvatarFallback className="font-mono text-xs font-semibold uppercase text-muted-foreground">
+                      {initials(userDetail.user.name)}
+                    </AvatarFallback>
+                  </Avatar>
                   <span className="min-w-0">
                     <span className="block truncate">{userDetail.user.name}</span>
-                    <span className="mt-0.5 block truncate text-sm font-normal text-muted-foreground">{userDetail.user.email}</span>
+                    <span className="mt-0.5 block text-sm font-normal text-muted-foreground [overflow-wrap:anywhere]">{userDetail.user.email}</span>
                   </span>
                 </DialogTitle>
                 <DialogDescription>
-                  {locale === "en" ? "Account detail and quick admin actions." : "Chi tiết tài khoản và thao tác nhanh của admin."}
+                  {locale === "en" ? "Account details and permissions" : "Thông tin tài khoản và phân quyền"}
                 </DialogDescription>
               </DialogHeader>
 
               <div className="space-y-4">
                 <div className="flex flex-wrap gap-2">
-                  <Badge variant={roleBadgeVariant(userDetail.user.role)}>{userDetail.user.role}</Badge>
+                  <Badge variant={roleBadgeVariant(userDetail.user.role)}>{filterLabel(userDetail.user.role, locale)}</Badge>
                   {!userDetail.user.isActive ? <Badge variant="destructive">{locale === "en" ? "Locked" : "Đã khoá"}</Badge> : null}
                 </div>
 

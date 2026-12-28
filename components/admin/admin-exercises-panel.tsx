@@ -1207,6 +1207,7 @@ export type ExerciseSaveData = {
 }
 
 type ExerciseLibraryPanelProps = {
+  compactToolbar?: boolean
   hideLibraryHeading?: boolean
   /** Browse/search/preview only; never expose exercise management controls. */
   readOnly?: boolean
@@ -1235,6 +1236,7 @@ type ExerciseLibraryPanelProps = {
 }
 
 export function ExerciseLibraryPanel({
+  compactToolbar = false,
   hideLibraryHeading = false,
   exercises,
   actionKey,
@@ -1594,7 +1596,10 @@ export function ExerciseLibraryPanel({
         </Card>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-4">
+      <div className={cn(
+        "flex flex-wrap items-center gap-2",
+        (!compactToolbar || activeGroupInfo || !hideLibraryHeading) && "border-t border-border/70 pt-4",
+      )}>
         <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}>
         <div className="contents">
           <div className="relative min-w-0 flex-1 basis-full sm:basis-[280px] sm:max-w-[560px]">
@@ -1603,6 +1608,7 @@ export function ExerciseLibraryPanel({
               value={rawQ}
               onChange={(e) => handleSearchChange(e.target.value)}
               aria-busy={isSearchPending}
+              aria-label={locale === "en" ? "Search exercises" : "Tìm bài tập"}
               placeholder={locale === "en" ? "Search exercises, equipment, or muscle..." : "Tìm bài tập, dụng cụ hoặc nhóm cơ..."}
               className="h-11 min-w-0 bg-background pl-9 text-sm"
             />
@@ -1613,8 +1619,8 @@ export function ExerciseLibraryPanel({
               <span>{locale === "en" ? "Filters" : "Bộ lọc"}</span>
             </Button>
           </DialogTrigger>
-          {!readOnly ? <Button className="h-11 shrink-0 whitespace-nowrap px-3 sm:min-w-[152px] sm:px-4" onClick={() => setModal("new")}>
-            <Plus className="h-4 w-4 mr-1.5" />
+          {!readOnly ? <Button className={cn("h-11 shrink-0 whitespace-nowrap px-3 sm:min-w-[152px] sm:px-4", compactToolbar && "max-sm:flex-1 max-sm:px-2")} onClick={() => setModal("new")}>
+            <Plus className={cn("h-4 w-4", !compactToolbar && "mr-1.5")} />
             <span>{copy.newExercise}</span>
           </Button> : null}
         </div>
@@ -1650,7 +1656,8 @@ export function ExerciseLibraryPanel({
             <Button
               type="button"
               variant="outline"
-              className="h-11 shrink-0 whitespace-nowrap bg-card px-3 font-medium"
+              className={cn("h-11 shrink-0 whitespace-nowrap bg-card px-3 font-medium", compactToolbar && "max-sm:w-11")}
+              title={copy.importExcel}
               onPointerEnter={(event) => {
                 if (event.pointerType !== "mouse") return
                 keepExcelToolsOpen()
@@ -1660,8 +1667,8 @@ export function ExerciseLibraryPanel({
                 if (event.pointerType === "mouse") scheduleExcelToolsClose()
               }}
             >
-              <FileSpreadsheet className="mr-1.5 size-4 text-primary" />
-              {copy.importExcel}
+              <FileSpreadsheet className={cn("size-4 text-primary", compactToolbar ? "sm:mr-1.5" : "mr-1.5")} />
+              <span className={compactToolbar ? "max-sm:sr-only" : undefined}>{copy.importExcel}</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent

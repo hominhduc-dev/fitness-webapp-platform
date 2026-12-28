@@ -45,6 +45,18 @@ async function startUpdate() {
   await waitFor(() => expect(api.update).toHaveBeenCalled())
 }
 describe("admin feedback decisions", () => {
+  it("returns to the first page when filtering and hides the pager for an empty list", async () => {
+    api.list.mockImplementation(async (_token, filters) => ({
+      items: filters.category ? [] : items, total: filters.category ? 0 : 12, page: filters.page, limit: 10,
+    }))
+    setup()
+    fireEvent.click(await screen.findByRole("button", { name: "Next" }))
+    await screen.findByText("Page 2/2 · 12 reports")
+    fireEvent.change(screen.getAllByRole("combobox")[1], { target: { value: "suggestion" } })
+    await screen.findByText("No feedback yet.")
+    expect(api.list).toHaveBeenLastCalledWith("test-token", expect.objectContaining({ category: "suggestion", page: 1 }))
+    expect(screen.queryByRole("navigation")).toBeNull()
+  })
   it("shows a concurrency conflict and keeps the detail available for another review", async () => {
     api.update.mockRejectedValue(new ApiError("stale", 409))
     setup(); await startUpdate()

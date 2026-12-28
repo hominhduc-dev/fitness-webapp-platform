@@ -1,7 +1,19 @@
-import { act, renderHook } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { act, fireEvent, render, renderHook } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
 
-import { usePaginatedList } from "./pagination"
+import { Pagination, usePaginatedList } from "./pagination"
+
+it("hides single-page navigation and enables only available directions", () => {
+  const onPageChange = vi.fn()
+  const props = { labels: { previous: "Previous", next: "Next", status: "Page 1" }, page: 1, onPageChange }
+  const view = render(<Pagination {...props} pageCount={1} />)
+  expect(view.queryByRole("navigation")).toBeNull()
+  view.rerender(<Pagination {...props} pageCount={2} />)
+  expect(view.getByRole("button", { name: "Previous" })).toBeDisabled()
+  fireEvent.click(view.getByRole("button", { name: "Next" }))
+  expect(onPageChange).toHaveBeenCalledWith(2)
+  view.unmount()
+})
 
 const rows = (count: number) => Array.from({ length: count }, (_, index) => index + 1)
 

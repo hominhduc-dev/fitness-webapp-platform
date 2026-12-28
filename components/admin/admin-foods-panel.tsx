@@ -151,7 +151,10 @@ function statusVariant(status: AdminCustomFoodItem["reviewStatus"]) {
   return status === "approved" ? ("default" as const) : status === "rejected" ? ("destructive" as const) : ("secondary" as const)
 }
 
-export function AdminFoodsPanel({ locale }: { locale: "en" | "vi" }) {
+export function AdminFoodsPanel({ locale, statusLabel }: {
+  locale: "en" | "vi"
+  statusLabel: (status: StatusFilter) => string
+}) {
   const { toast } = useToast()
   const [status, setStatus] = useState<StatusFilter>("pending")
   const [search, setSearch] = useState("")
@@ -161,17 +164,6 @@ export function AdminFoodsPanel({ locale }: { locale: "en" | "vi" }) {
   const foodsQuery = useAdminCustomFoods({ search, status })
   const reviewFood = useReviewAdminCustomFoodRequest()
   const foods = foodsQuery.data ?? []
-
-  const statusLabel = (value: StatusFilter) =>
-    locale === "en"
-      ? value
-      : value === "pending"
-        ? "chờ duyệt"
-        : value === "approved"
-          ? "đã duyệt"
-          : value === "rejected"
-            ? "từ chối"
-            : "tất cả"
 
   async function decide(food: AdminCustomFoodItem, decision: "approved" | "rejected") {
     setReviewingId(food.id)
@@ -198,10 +190,11 @@ export function AdminFoodsPanel({ locale }: { locale: "en" | "vi" }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
-        <div className="relative min-w-[220px] flex-1">
+        <div className="min-w-0 flex-1 basis-[220px]">
           <InputWithIcon
             icon={<Search />}
-                        placeholder={locale === "en" ? "Search food or creator…" : "Tìm món hoặc người tạo…"}
+            aria-label={locale === "en" ? "Search food or creator" : "Tìm món hoặc người tạo"}
+            placeholder={locale === "en" ? "Search food or creator…" : "Tìm món hoặc người tạo…"}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -211,6 +204,7 @@ export function AdminFoodsPanel({ locale }: { locale: "en" | "vi" }) {
             <FilterChip
               key={value}
               active={status === value}
+              className="max-sm:px-2"
               aria-pressed={status === value}
               onClick={() => setStatus(value)}
             >
@@ -228,11 +222,18 @@ export function AdminFoodsPanel({ locale }: { locale: "en" | "vi" }) {
           <AlertDescription>{foodsQuery.error.message}</AlertDescription>
         </Alert>
       ) : foods.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border p-8 text-center">
-          <Utensils aria-hidden className="size-8 text-muted-foreground/60" />
-          <p className="text-sm text-muted-foreground">
-            {locale === "en" ? "No custom foods match this filter." : "Không có món tuỳ chỉnh phù hợp bộ lọc."}
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-card px-4 py-10 text-center">
+          <Utensils aria-hidden className="size-8 text-muted-foreground" />
+          <p className="text-sm font-medium">
+            {status === "pending" && !search.trim()
+              ? locale === "en" ? "No foods waiting for review." : "Không có món ăn nào chờ duyệt."
+              : locale === "en" ? "No matching foods." : "Không tìm thấy món ăn phù hợp."}
           </p>
+          {search.trim() || status !== "all" ? (
+            <Button size="sm" variant="outline" onClick={() => { setSearch(""); setStatus("all") }}>
+              {locale === "en" ? "View all foods" : "Xem tất cả món ăn"}
+            </Button>
+          ) : null}
         </div>
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
@@ -240,10 +241,10 @@ export function AdminFoodsPanel({ locale }: { locale: "en" | "vi" }) {
               queue, and Card is a plain div with no asChild slot to lend its
               styling to a semantic element. */}
           {foods.map((food) => (
-            <article key={food.id} className="rounded-xl border border-border bg-card p-4 shadow-sm">
+            <article key={food.id} className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm [overflow-wrap:anywhere]">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h3 className="truncate text-sm font-semibold text-foreground">{food.name}</h3>
+                  <h3 className="text-sm font-semibold text-foreground">{food.name}</h3>
                   <p className="mt-1 text-xs text-muted-foreground">{food.createdBy?.name ?? "—"} · {food.createdBy?.email ?? "—"}</p>
                 </div>
                 <Badge variant={statusVariant(food.reviewStatus)}>{statusLabel(food.reviewStatus)}</Badge>
@@ -265,6 +266,7 @@ export function AdminFoodsPanel({ locale }: { locale: "en" | "vi" }) {
                 <FoodEditor food={food} locale={locale} onCancel={() => setEditingId(null)} onSaved={() => setEditingId(null)} />
               ) : null}
               <Textarea
+                aria-label={locale === "en" ? `Review note for ${food.name}` : `Ghi chú duyệt ${food.name}`}
                 className="mt-3 min-h-20"
                 placeholder={locale === "en" ? "Review note (optional)" : "Ghi chú duyệt (không bắt buộc)"}
                 value={notes[food.id] ?? food.reviewNote ?? ""}

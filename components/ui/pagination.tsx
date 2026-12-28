@@ -54,6 +54,8 @@ export function Pagination({
   page: number
   pageCount: number
 }) {
+  if (pageCount <= 1) return null
+
   const atStart = page <= 1
   const atEnd = page >= pageCount
 
@@ -61,7 +63,7 @@ export function Pagination({
     <nav aria-label={labels.status} className={cn("flex items-center justify-between gap-3", className)}>
       {/* Page changes are a live region: without it the only feedback is rows
           swapping, which a screen reader never announces. */}
-      <p aria-live="polite" className="min-w-0 truncate font-mono text-micro text-muted-foreground tnum">
+      <p aria-live="polite" className="min-w-0 truncate font-mono text-xs text-muted-foreground tnum">
         {labels.status}
       </p>
 
@@ -70,6 +72,7 @@ export function Pagination({
           aria-label={labels.previous}
           disabled={atStart}
           onClick={() => onPageChange(page - 1)}
+          className="size-11 sm:size-9"
           size="icon-sm"
           variant="outline"
         >
@@ -79,6 +82,7 @@ export function Pagination({
           aria-label={labels.next}
           disabled={atEnd}
           onClick={() => onPageChange(page + 1)}
+          className="size-11 sm:size-9"
           size="icon-sm"
           variant="outline"
         >

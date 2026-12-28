@@ -6,7 +6,7 @@ import { UserPlus } from "lucide-react"
 
 import { BaseSidebar } from "@/components/layout/base-sidebar"
 import { NotificationBell } from "@/components/layout/notification-bell"
-import { getAdminNavItems, getCoachNavItems, getTraineeNavItems, isNavItemActive } from "@/components/layout/shell-nav"
+import { getAdminNavSections, getCoachNavItems, getTraineeNavItems, isNavItemActive } from "@/components/layout/shell-nav"
 import { SidebarAccountMenu } from "@/components/layout/sidebar-account-menu"
 import { usePersistedCollapse } from "@/components/layout/use-persisted-collapse"
 import { useLocale } from "@/components/providers/locale-provider"
@@ -66,8 +66,6 @@ function AdminSidebar({ pathname }: { pathname: string }) {
   const [collapsed, toggleCollapsed] = usePersistedCollapse("yeahbuddy-admin-sidebar-collapsed")
   const searchParams = useSearchParams()
   const currentSection = searchParams.get("s")
-  // Exclude /profile: Settings already lives in SidebarAccountMenu directly below.
-  const sectionItems = getAdminNavItems(messages).filter((item) => !item.href.startsWith("/profile"))
 
   return (
     <BaseSidebar
@@ -75,14 +73,14 @@ function AdminSidebar({ pathname }: { pathname: string }) {
       collapsed={collapsed}
       onToggleCollapse={toggleCollapsed}
       compactBrand={<BrandLogo markClassName="size-6" textClassName="hidden" />}
-      sections={[{ title: messages.shell.controlCenter, items: sectionItems }]}
+      sections={getAdminNavSections(messages)}
       isActiveItem={(item) => isNavItemActive(pathname, item, currentSection)}
       activeStyle="primary"
       accessibilityLabels={{ expand: messages.common.expandSidebar, collapse: messages.common.collapseSidebar }}
       headerAction={<NotificationBell align="start" side="right" />}
       brand={
         <Link href={getRoleLandingPath("admin")} className="flex min-w-0 items-center">
-          <BrandLogo />
+          <BrandLogo className="gap-1" markClassName="size-6" textClassName="text-sm" />
         </Link>
       }
       footer={<SidebarAccountMenu collapsed={collapsed} />}

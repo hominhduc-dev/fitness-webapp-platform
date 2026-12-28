@@ -23,7 +23,7 @@ export function isNavItemActive(pathname: string, item: Pick<ShellNavItem, "exac
   // string is what tells the items apart.
   if (item.href.startsWith("/admin")) {
     const itemSection = new URLSearchParams(item.href.split("?")[1] ?? "").get("s")
-    return pathname === "/admin" && itemSection === (section ?? null)
+    return pathname === "/admin" && itemSection === (section === "dashboard" ? null : section ?? null)
   }
 
   if (pathname === item.href) {
@@ -63,21 +63,33 @@ export function getCoachNavItems(messages: AppMessages, counts?: CoachCounts): S
   ]
 }
 
-export function getAdminNavItems(messages: AppMessages, options?: { compactLabels?: boolean }): ShellNavItem[] {
+export function getAdminNavSections(messages: AppMessages, options?: { compactLabels?: boolean }) {
   const sub = messages.shell.subtitles
   return [
-    { exact: true, href: "/admin", icon: LayoutDashboard, label: messages.shell.overview, subtitle: sub.adminOverview },
-    { href: "/admin?s=users", icon: Users, label: messages.shell.users, subtitle: sub.adminUsers },
-    { href: "/admin?s=coach-signups", icon: ShieldCheck, label: options?.compactLabels ? messages.shell.signups : messages.shell.coachSignups, subtitle: sub.adminCoachSignups },
-    { href: "/admin?s=requests", icon: UserRoundCheck, label: options?.compactLabels ? messages.shell.requests : messages.shell.coachRequests, subtitle: sub.adminCoachRequests },
-    { href: "/admin?s=connections", icon: Link2, label: messages.shell.connections, subtitle: sub.adminConnections },
-    { href: "/admin?s=programs", icon: ClipboardList, label: messages.shell.programs, subtitle: sub.adminPrograms },
-    { href: "/admin?s=exercises", icon: Dumbbell, label: messages.shell.exercises, subtitle: sub.adminExercises },
-    { href: "/admin?s=foods", icon: Utensils, label: options?.compactLabels ? messages.shell.nutrition : messages.shell.mealTracking, subtitle: sub.adminFoods },
-    { href: "/admin?s=notifications", icon: Megaphone, label: messages.shell.broadcasts, subtitle: sub.adminBroadcasts },
-    { href: "/admin?s=integrations", icon: KeyRound, label: messages.shell.integrations, subtitle: sub.adminIntegrations },
-    { href: "/admin?s=audit", icon: ScrollText, label: messages.shell.audit, subtitle: sub.adminAudit },
-    { href: "/admin?s=feedback", icon: MessageSquare, label: messages.feedback.adminTitle, subtitle: sub.adminFeedback },
-    { href: "/profile", icon: Settings, label: messages.common.settings, subtitle: sub.profile },
+    { title: messages.shell.controlCenter, items: [
+      { exact: true, href: "/admin", icon: LayoutDashboard, label: messages.shell.overview, subtitle: sub.adminOverview },
+      { href: "/admin?s=users", icon: Users, label: messages.shell.users, subtitle: sub.adminUsers },
+      { href: "/admin?s=coach-signups", icon: ShieldCheck, label: options?.compactLabels ? messages.shell.signups : messages.shell.coachSignups, subtitle: sub.adminCoachSignups },
+      { href: "/admin?s=requests", icon: UserRoundCheck, label: options?.compactLabels ? messages.shell.requests : messages.shell.coachRequests, subtitle: sub.adminCoachRequests },
+      { href: "/admin?s=connections", icon: Link2, label: messages.shell.connections, subtitle: sub.adminConnections },
+    ] },
+    { title: messages.shell.adminLibrary, items: [
+      { href: "/admin?s=programs", icon: ClipboardList, label: messages.shell.programs, subtitle: sub.adminPrograms },
+      { href: "/admin?s=exercises", icon: Dumbbell, label: messages.shell.exercises, subtitle: sub.adminExercises },
+      { href: "/admin?s=foods", icon: Utensils, label: options?.compactLabels ? messages.shell.nutrition : messages.shell.foodDatabase, subtitle: sub.adminFoods },
+    ] },
+    { title: messages.shell.adminSystem, items: [
+      { href: "/admin?s=notifications", icon: Megaphone, label: messages.shell.broadcasts, subtitle: sub.adminBroadcasts },
+      { href: "/admin?s=integrations", icon: KeyRound, label: messages.shell.integrations, subtitle: sub.adminIntegrations },
+      { href: "/admin?s=audit", icon: ScrollText, label: messages.shell.audit, subtitle: sub.adminAudit },
+      { href: "/admin?s=feedback", icon: MessageSquare, label: messages.feedback.adminTitle, subtitle: sub.adminFeedback },
+    ] },
+  ]
+}
+
+export function getAdminNavItems(messages: AppMessages, options?: { compactLabels?: boolean }): ShellNavItem[] {
+  return [
+    ...getAdminNavSections(messages, options).flatMap(section => section.items),
+    { href: "/profile", icon: Settings, label: messages.common.settings, subtitle: messages.shell.subtitles.profile },
   ]
 }

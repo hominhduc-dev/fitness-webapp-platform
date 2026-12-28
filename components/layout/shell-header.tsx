@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { Dumbbell, LogOut, Plus, Scale, Settings, Sparkles, User, Utensils, X } from "lucide-react"
+import { Dumbbell, LogOut, Menu, Plus, Scale, Settings, Sparkles, User, Utensils, X } from "lucide-react"
 import dynamic from "next/dynamic"
 import { Fragment, Suspense, useEffect, useRef, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -19,6 +19,7 @@ import { useAuth } from "@/components/providers/auth-provider"
 import { useLocale } from "@/components/providers/locale-provider"
 import {
   getAdminNavItems,
+  getAdminNavSections,
   getCoachNavItems,
   getTraineeNavItems,
   isNavItemActive,
@@ -82,10 +83,12 @@ function NavItems({
         <Link
           key={item.href}
           href={item.href}
+          aria-current={isActive(item) ? "page" : undefined}
           prefetch
           onClick={onSelect}
           className={cn(
             "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors",
+            item.href.startsWith("/admin") && "min-h-11 gap-2 rounded-xl border border-border px-2",
             isActive(item)
               ? "bg-muted font-medium text-foreground"
               : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
@@ -186,12 +189,30 @@ export function ShellHeader({ role = "trainee" }: { role?: AppRole }) {
   const router = useRouter()
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
+  const menuTrigger = useRef<HTMLButtonElement>(null)
   const [quickActionsOpen, setQuickActionsOpen] = useState(false)
   const [exerciseSearchOpen, setExerciseSearchOpen] = useState(false)
   const [foodDatabaseOpen, setFoodDatabaseOpen] = useState(false)
   const quickActionsArea = useRef<HTMLDivElement>(null)
   const quickActionsTrigger = useRef<HTMLButtonElement>(null)
   const [isSigningOut, setIsSigningOut] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    const desktop = window.matchMedia("(min-width: 768px)")
+    function closeMenu() { setOpen(false) }
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return
+      closeMenu()
+      menuTrigger.current?.focus()
+    }
+    desktop.addEventListener("change", closeMenu)
+    window.addEventListener("keydown", escape)
+    return () => {
+      desktop.removeEventListener("change", closeMenu)
+      window.removeEventListener("keydown", escape)
+    }
+  }, [open])
 
   // Auto-close when the route changes (e.g. after clicking a nav link)
   useEffect(() => {
@@ -327,16 +348,21 @@ export function ShellHeader({ role = "trainee" }: { role?: AppRole }) {
               type="button"
               aria-label={open ? messages.common.closeNavigation : messages.common.openNavigation}
               aria-controls="mobile-more-navigation"
+              ref={menuTrigger}
               aria-expanded={open}
               onClick={() => setOpen((value) => !value)}
               className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Avatar className="size-11 border border-border bg-muted">
+              {role === "admin" ? (
+                <span className="grid size-11 place-items-center rounded-xl border border-border bg-card">
+                  <Menu aria-hidden className="size-5" />
+                </span>
+              ) : <Avatar className="size-11 border border-border bg-muted">
                 {profile?.avatar ? <AvatarImage src={profile.avatar} alt={profileName} className="object-cover" /> : null}
                 <AvatarFallback className="bg-muted text-sm font-semibold text-foreground">
                   {initials(profileName) || <User className="size-5" strokeWidth={1.7} aria-hidden="true" />}
                 </AvatarFallback>
-              </Avatar>
+              </Avatar>}
             </button>
             <Suspense fallback={<ShellPageTitle as={pageOwnsH1 ? "p" : "h1"} className="pt-1" title="YeahBuddy" />}>
               <ActiveShellPageTitle
@@ -462,16 +488,23 @@ export function ShellHeader({ role = "trainee" }: { role?: AppRole }) {
             type="button"
             aria-label={messages.common.closeNavigation}
             onClick={() => setOpen(false)}
-            className="fixed inset-0 z-40 bg-background/45 backdrop-blur-[2px]"
+            className={cn("fixed inset-0 z-40", role === "admin" ? "bg-overlay" : "bg-background/45 backdrop-blur-[2px]")}
           />
-          <nav id="mobile-more-navigation" className="glass-surface fixed bottom-[calc(var(--mobile-nav-offset)+5.25rem)] left-3 right-3 z-50 max-h-[calc(100dvh-var(--mobile-nav-offset)-8.25rem)] overflow-y-auto rounded-3xl border border-border bg-background p-2.5 shadow-2xl">
+          <nav id="mobile-more-navigation" className={cn("fixed bottom-[calc(var(--mobile-nav-offset)+5.25rem)] left-3 right-3 z-50 max-h-[calc(100dvh-var(--mobile-nav-offset)-8.25rem)] overflow-y-auto rounded-3xl border border-border bg-background p-2.5 shadow-2xl", role === "admin" ? "bg-card" : "glass-surface")}>
             <div className="mb-2 flex items-center justify-between px-2 py-1.5">
               <div className="flex min-w-0 items-center gap-2"><BrandLogo markClassName="size-7 rounded-none" textClassName="text-base" />{badge ? <span className="label-micro">{badge}</span> : null}</div>
-              <button type="button" onClick={() => setOpen(false)} className="rounded-full p-2 text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
+              <button type="button" aria-label={messages.common.closeNavigation} onClick={() => setOpen(false)} className="grid size-11 place-items-center rounded-full text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
             </div>
             {/* Role nav items */}
             <Suspense fallback={null}>
-              <NavItems items={moreItems} onSelect={() => setOpen(false)} />
+              {role === "admin" ? getAdminNavSections(messages).map(({ title, items }) => (
+                <div key={title} className="mb-3 px-1">
+                  <p className="label-micro mb-1.5 text-muted-foreground">{title}</p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <NavItems items={items.filter(item => !primaryHrefs.has(item.href))} onSelect={() => setOpen(false)} />
+                  </div>
+                </div>
+              )) : <NavItems items={moreItems} onSelect={() => setOpen(false)} />}
             </Suspense>
 
             {/* ── Footer section: settings + logout ── */}

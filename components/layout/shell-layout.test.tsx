@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 
-import { getAdminNavItems, getCoachNavItems, getTraineeNavItems, isNavItemActive } from "@/components/layout/shell-nav"
+import { getAdminNavItems, getAdminNavSections, getCoachNavItems, getTraineeNavItems, isNavItemActive } from "@/components/layout/shell-nav"
 import { getShellHeaderContainerClass, resolveShellContainerSize } from "@/components/layout/shell-container"
 import { ShellPageTitle } from "@/components/layout/shell-page-title"
 import { getMessages } from "@/lib/i18n/messages"
@@ -43,9 +43,20 @@ describe("shared shell layout contracts", () => {
     const overview = items.find((item) => item.href === "/admin")!
 
     expect(isNavItemActive("/admin", overview, null)).toBe(true)
+    expect(isNavItemActive("/admin", overview, "dashboard")).toBe(true)
     expect(isNavItemActive("/admin", users, null)).toBe(false)
     expect(isNavItemActive("/admin", overview, "users")).toBe(false)
     expect(isNavItemActive("/admin", users, "users")).toBe(true)
+  })
+
+  it.each(["vi", "en"] as const)("groups all admin links once, keeping settings separate (%s)", (locale) => {
+    const messages = getMessages(locale)
+    const sections = getAdminNavSections(messages)
+    expect(sections.map(section => section.items.length)).toEqual([5, 3, 4])
+    const links = sections.flatMap(section => section.items.map(item => item.href))
+    expect(new Set(links).size).toBe(12)
+    expect([...links, "/profile"]).toEqual(getAdminNavItems(messages).map(item => item.href))
+    expect(getAdminNavItems(messages).find(item => item.href === "/admin?s=foods")?.label).toBe(messages.shell.foodDatabase)
   })
 
   it("lets nested detail pages demote the shell title from h1 to p to preserve one h1 per page", () => {

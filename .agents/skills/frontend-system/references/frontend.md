@@ -437,7 +437,7 @@ Token của thẻ nằm trong `exercise-group-grid.module.css`. Nền thẻ lấ
 
 ### Mobile shell
 
-- Mobile top header dùng chung cho mọi route trong authenticated shell: logo dẫn về role home, avatar mở More sheet chứa các destination chưa có trên bottom nav cùng settings. Lọc theo href của `primaryItems` cho cả trainee/coach/admin, giữ toàn bộ nav items cho title lookup.
+- Mobile top header dùng chung cho mọi route trong authenticated shell: logo dẫn về role home, avatar (nút Menu với Admin) mở More sheet chứa các destination chưa có trên bottom nav cùng settings. Lọc theo href của `primaryItems` cho cả trainee/coach/admin, giữ toàn bộ nav items cho title lookup.
 - Bottom nav: fixed, centered, `max-w-[390px]`, safe-area bottom; mỗi item có icon + nhãn ngắn bên dưới. Trainee dùng Home, Routine (`/schedule`), Progress và Nutrition trong một thanh bo tròn. Panel + có bốn ô: ghi cân nặng (`/trackweight?log=1`), Food database, Exercise search và AI Coach (`/chat`). Food database mở trên tab hiện tại. Thư viện bài tập bắt đầu tải ngay khi mở menu và hiển thị theo từng nhóm kết quả. Cả hai mở sheet sát đáy với hiệu ứng `mobile-sheet-rise` có hỗ trợ reduced motion. Workouts nằm trong More.
 - Nội dung shell phải có padding bottom để không bị nav che.
 - `ResumeWorkoutCard` nằm phía trên bottom nav; AI bubble có rule tránh đè workout chip.
@@ -474,8 +474,9 @@ Nguồn duy nhất: `components/layout/shell-nav.ts`.
 |---|---|
 | Trainee | Dashboard, Workout, Meals, Progress, Schedule, Exercises, Add Coach; mobile giữ Home / Workouts / Routine / Nutrition / Progress, Exercises nằm trong account/More và desktop sidebar |
 | Coach | Home, Clients, Programs, Exercises, Stats |
-| Admin | Overview, Users, Coach Requests, Connections, Programs, Exercises, Audit, Settings |
+| Admin | Overview, Users, Coach Signups, Coach Requests, Connections, Programs, Exercises, Food Database, Broadcasts, Integrations, Audit, Feedback, Settings |
 
+- Admin dùng `getAdminNavSections` cho sidebar và menu mobile với 3 nhóm quản lý, thư viện, hệ thống. `getAdminNavItems` thêm Settings cho danh sách phẳng. Cả `/admin` và `/admin?s=dashboard` đều mở Tổng quan. Ở Người dùng, danh sách và phân trang nằm trong cùng một cột, chi tiết hiển thị cạnh danh sách từ `xl` hoặc mở trong dialog theo yêu cầu ở màn hình nhỏ.
 - Active matching dùng `isNavItemActive()`; Dashboard/Coach/Admin root cần exact behavior.
 - Desktop variants nằm trong `components/layout/sidebar.tsx`.
 - Mobile nav/More sheet nằm trong `components/layout/shell-header.tsx`.

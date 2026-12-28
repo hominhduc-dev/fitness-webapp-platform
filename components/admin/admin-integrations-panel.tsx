@@ -83,11 +83,11 @@ function AIIntegrationForm({ ai, encryptionReady, en }: { ai: AdminAIIntegration
   }
 
   return (
-    <div className="space-y-4">
-      <Card className="space-y-5 p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="grid items-start gap-4 [overflow-wrap:anywhere] xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <Card className="min-w-0 space-y-5 p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
           <div className="space-y-1">
-            <h2 className="flex items-center gap-2 text-lg font-semibold"><KeyRound className="size-5" />{en ? "AI provider" : "Nhà cung cấp AI"}</h2>
+            <h2 className="flex items-center gap-2 text-base font-semibold"><KeyRound aria-hidden="true" className="size-4 text-primary" />{en ? "AI provider" : "Nhà cung cấp AI"}</h2>
             <p className="text-sm text-muted-foreground">{en ? "Used by AI Coach, the agent, meal and program generators." : "Dùng cho AI Coach, Agent, tạo thực đơn và giáo án."}</p>
           </div>
           <Badge variant={ai.source === "database" ? "default" : "secondary"}>
@@ -102,22 +102,22 @@ function AIIntegrationForm({ ai, encryptionReady, en }: { ai: AdminAIIntegration
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="ai-preset">{en ? "Service" : "Dịch vụ"}</Label>
-            <select id="ai-preset" value={preset} disabled={busy} onChange={event => pickPreset(event.target.value)} className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm">
+            <select id="ai-preset" value={preset} disabled={busy} onChange={event => pickPreset(event.target.value)} className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm pointer-coarse:h-11">
               {PRESETS.map(item => <option key={item.label} value={item.label}>{item.label}</option>)}
               {preset === "custom" && <option value="custom">{en ? "Custom (OpenAI-compatible)" : "Tuỳ chỉnh (tương thích OpenAI)"}</option>}
             </select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="ai-model">Model</Label>
+            <Label htmlFor="ai-model">{en ? "Model" : "Mô hình"}</Label>
             <Input id="ai-model" list="ai-model-options" value={model} disabled={busy} onChange={event => { setModel(event.target.value); setResult(null) }} />
             <datalist id="ai-model-options">{models.map(item => <option key={item} value={item} />)}</datalist>
           </div>
           {provider === "openai" && <div className="space-y-2 md:col-span-2">
-            <Label htmlFor="ai-base-url">Base URL</Label>
+            <Label htmlFor="ai-base-url">{en ? "Base URL" : "URL dịch vụ"}</Label>
             <Input id="ai-base-url" placeholder="https://api.openai.com/v1" value={baseUrl} disabled={busy} onChange={event => { setBaseUrl(event.target.value); setResult(null) }} />
           </div>}
           <div className="space-y-2 md:col-span-2">
-            <Label htmlFor="ai-key">API key</Label>
+            <Label htmlFor="ai-key">{en ? "API key" : "Khóa API"}</Label>
             <Input id="ai-key" type="password" autoComplete="off" spellCheck={false} value={apiKey} disabled={busy}
               placeholder={ai.hasApiKey && !providerChanged ? (en ? `Saved ${ai.apiKeyHint ?? ""} — leave blank to keep` : `Đã lưu ${ai.apiKeyHint ?? ""} — để trống để giữ nguyên`) : (en ? "Paste the API key" : "Dán API key")}
               onChange={event => { setApiKey(event.target.value); setResult(null) }} />
@@ -134,23 +134,35 @@ function AIIntegrationForm({ ai, encryptionReady, en }: { ai: AdminAIIntegration
           <span>{result.ok ? (en ? `Connected in ${result.latencyMs} ms.` : `Kết nối thành công (${result.latencyMs} ms).`) : `${result.message}${result.status ? ` (HTTP ${result.status})` : ""}`}</span>
         </div>}
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
           <Button variant="outline" disabled={busy || !draft.model || needsKey} onClick={onTest}>
             {test.isPending ? <Loader2 className="size-4 animate-spin" /> : <PlugZap className="size-4" />}{en ? "Test connection" : "Kiểm tra kết nối"}
           </Button>
           <Button disabled={busy || !draft.model || needsKey || !encryptionReady} onClick={onSave}>
             {save.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{en ? "Save" : "Lưu"}
           </Button>
-          {ai.source === "database" && <Button variant="ghost" disabled={busy} onClick={() => setConfirmReset(true)}>
-            <RotateCcw className="size-4" />{en ? "Use .env values" : "Quay về .env"}
-          </Button>}
         </div>
         {needsKey && <p className="text-xs text-muted-foreground">{en ? "Enter an API key for this provider." : "Cần nhập API key cho nhà cung cấp này."}</p>}
       </Card>
 
-      <Card className="space-y-1 p-4 text-xs text-muted-foreground">
-        <p className="font-medium text-foreground">{en ? ".env fallback" : "Cấu hình dự phòng trong .env"}</p>
-        <p>{ai.env.provider} · {ai.env.model}{ai.env.baseUrl ? ` · ${ai.env.baseUrl}` : ""} · {ai.env.hasApiKey ? (en ? "key set" : "có key") : (en ? "no key" : "chưa có key")}</p>
+      <Card className="min-w-0 space-y-4 p-4 sm:p-5">
+        <h2 className="text-base font-semibold">{en ? "Server defaults (.env)" : "Cấu hình máy chủ (.env)"}</h2>
+        <dl className="divide-y divide-border border-y border-border text-sm">
+          {[
+            [en ? "Provider" : "Nhà cung cấp", ai.env.provider],
+            [en ? "Model" : "Mô hình", ai.env.model],
+            [en ? "Base URL" : "URL dịch vụ", ai.env.baseUrl],
+            [en ? "API key" : "Khóa API", ai.env.hasApiKey ? (en ? "Configured" : "Đã thiết lập") : (en ? "Not set" : "Chưa có")],
+          ].map(([label, value]) => value ? (
+            <div key={label} className="space-y-1 py-3">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="font-medium">{value}</dd>
+            </div>
+          ) : null)}
+        </dl>
+        {ai.source === "database" && <Button className="w-full" variant="outline" disabled={busy} onClick={() => setConfirmReset(true)}>
+          <RotateCcw className="size-4" />{en ? "Use .env values" : "Quay về .env"}
+        </Button>}
       </Card>
 
       <Dialog open={confirmReset} onOpenChange={setConfirmReset}>

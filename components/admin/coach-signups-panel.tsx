@@ -32,7 +32,10 @@ function statusBadgeVariant(status?: CoachApprovalStatus | null) {
  * The queue behind /coach-signup. A coach who signs up is created locked, so
  * approving here is what lets them sign in for the first time.
  */
-export function CoachSignupsPanel({ locale }: { locale: "en" | "vi" }) {
+export function CoachSignupsPanel({ locale, statusLabel }: {
+  locale: "en" | "vi"
+  statusLabel: (status: StatusFilter) => string
+}) {
   const { toast } = useToast()
   const [status, setStatus] = useState<StatusFilter>("pending")
   const [search, setSearch] = useState("")
@@ -55,20 +58,6 @@ export function CoachSignupsPanel({ locale }: { locale: "en" | "vi" }) {
           .some((value) => String(value).toLowerCase().includes(normalizedSearch)),
       )
     : signups
-
-  const statusLabel = (value: StatusFilter) => {
-    if (locale === "en") {
-      return value
-    }
-
-    return value === "pending"
-      ? "chờ duyệt"
-      : value === "approved"
-        ? "đã duyệt"
-        : value === "rejected"
-          ? "từ chối"
-          : "tất cả"
-  }
 
   const handleDecision = async (signup: AdminUserListItem, decision: "approved" | "rejected") => {
     setDecidingUserId(signup.id)
@@ -121,7 +110,8 @@ export function CoachSignupsPanel({ locale }: { locale: "en" | "vi" }) {
         <div className="relative flex-1 basis-[220px]">
           <InputWithIcon
             icon={<Search />}
-                        onChange={(event) => setSearch(event.target.value)}
+            aria-label={locale === "en" ? "Search coach signups" : "Tìm hồ sơ đăng ký"}
+            onChange={(event) => setSearch(event.target.value)}
             placeholder={locale === "en" ? "Search coach signups…" : "Tìm hồ sơ coach…"}
             value={search}
           />
@@ -131,6 +121,7 @@ export function CoachSignupsPanel({ locale }: { locale: "en" | "vi" }) {
             <FilterChip
               key={value}
               active={status === value}
+              className="max-sm:px-2"
               aria-pressed={status === value}
               onClick={() => setStatus(value)}
             >
@@ -146,18 +137,27 @@ export function CoachSignupsPanel({ locale }: { locale: "en" | "vi" }) {
             <Loader2 className="h-4 w-4 animate-spin" />
             {locale === "en" ? "Loading coach signups…" : "Đang tải hồ sơ coach…"}
           </div>
+        ) : signupsQuery.error ? (
+          <p role="alert" className="px-4 py-8 text-center text-sm text-destructive-text">
+            {locale === "en" ? "Unable to load coach applications." : "Không thể tải hồ sơ đăng ký."}
+          </p>
         ) : visibleSignups.length === 0 ? (
           <div className="px-4 py-10 text-center">
-            <ShieldCheck aria-hidden="true" className="mx-auto mb-2 size-6 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">
-              {status === "pending"
+            <ShieldCheck aria-hidden="true" className="mx-auto mb-3 size-8 text-muted-foreground" />
+            <p className="text-sm font-medium">
+              {status === "pending" && !normalizedSearch
                 ? locale === "en"
                   ? "No coach signups waiting for review."
-                  : "Không có hồ sơ coach nào chờ duyệt."
+                  : "Không có hồ sơ nào chờ duyệt."
                 : locale === "en"
                   ? "No coach signups match."
-                  : "Không có hồ sơ coach nào khớp."}
+                  : "Không tìm thấy hồ sơ phù hợp."}
             </p>
+            {normalizedSearch || status !== "all" ? (
+              <Button className="mt-3" size="sm" variant="outline" onClick={() => { setSearch(""); setStatus("all") }}>
+                {locale === "en" ? "View all applications" : "Xem tất cả hồ sơ"}
+              </Button>
+            ) : null}
           </div>
         ) : (
           visibleSignups.map((signup) => {
@@ -202,7 +202,7 @@ export function CoachSignupsPanel({ locale }: { locale: "en" | "vi" }) {
                 </p>
 
                 {signup.coachApprovalStatus === "pending" ? (
-                  <div className="flex shrink-0 gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button
                       disabled={isDeciding}
                       onClick={() => void handleDecision(signup, "approved")}
