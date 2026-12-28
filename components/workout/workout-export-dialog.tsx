@@ -316,11 +316,11 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
         showCloseButton={!isExporting && !isExportingToSheets}
         overlayClassName={cn(config.previewFormat === "workbook" && "backdrop-filter-none", config.dialogOverlayClassName)}
         className={cn("grid-cols-1 gap-4 p-4 sm:p-6", previewLogs ? "sm:max-w-xl" : "sm:max-w-md",
-          workbook && "flex h-[90dvh] max-w-[calc(100%-1rem)] flex-col gap-3 p-3 sm:max-w-7xl sm:p-5",
+          workbook && "flex h-[90dvh] max-w-[calc(100%-1rem)] flex-col gap-3 p-3 sm:max-w-7xl sm:p-5 [@media(max-height:500px)]:gap-1 [@media(max-height:500px)]:py-2",
           config.dialogContentClassName)}
       >
-        <DialogHeader className="min-w-0 pr-6 text-left">
-          <DialogTitle className={cn("[overflow-wrap:anywhere]", workbook && "line-clamp-2")}>{config.title}</DialogTitle>
+        <DialogHeader className={cn("min-w-0 pr-6 text-left", workbook && "shrink-0 [@media(max-height:500px)]:gap-0")}>
+          <DialogTitle className={cn("[overflow-wrap:anywhere]", workbook && "line-clamp-2 [@media(max-height:500px)]:line-clamp-1")}>{config.title}</DialogTitle>
           <DialogDescription className="[overflow-wrap:anywhere]">
             {workbook && !hasRangeError
               ? [selectedSubject?.name, messages.workoutPage.exportFromTo(formatDisplayDate(resolved.from), formatDisplayDate(addDays(resolved.to, -1)))].filter(Boolean).join(" · ")
@@ -328,7 +328,7 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
           </DialogDescription>
         </DialogHeader>
 
-        <div className={cn("flex min-w-0 flex-col gap-4", workbook && "min-h-0 flex-1 gap-3")}>
+        <div className={cn("flex min-w-0 flex-col gap-4", workbook && "min-h-0 flex-1 gap-3 [@media(max-height:500px)]:gap-1")}>
           {workbook ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-1">
@@ -341,7 +341,7 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
                   <span className="hidden sm:inline">{messages.workoutPage.exportReloadPreview}</span>
                 </Button>
               </div>
-              <WorkbookPreview preview={workbook} className="min-h-56" />
+              <WorkbookPreview preview={workbook} className="min-h-56 [@media(max-height:500px)]:min-h-32" />
             </>
           ) : (
           <>
