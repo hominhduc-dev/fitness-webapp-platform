@@ -1,11 +1,13 @@
 "use client"
 
 import { Pencil, Plus } from "lucide-react"
+import { useState, type KeyboardEvent } from "react"
 
 import type { RoutineExercise, ScheduleSlot } from "@/components/coach/program-draft-storage"
 import { Button } from "@/components/ui/button"
 import { programSteps } from "@/lib/i18n/messages/program-steps"
 import { cn } from "@/lib/utils"
+import { parseRepTargetText } from "@/lib/workout-reps"
 
 type SheetCopy = (typeof programSteps)["en"]
 
@@ -26,9 +28,111 @@ function setsLabel(exercise: RoutineExercise) {
   return exercise.backOff && exercise.sets > 1 ? `1 + ${exercise.sets - 1}` : String(exercise.sets)
 }
 
+type MetricField = "sets" | "reps" | "weight" | "rir" | "rest"
+type BackOffField = "reps" | "weight" | "rir"
+
+/** What a typed value means for one field: the value to store, or null when it is not valid. */
+function parseField(field: MetricField, raw: string): string | null {
+  const value = raw.trim().replace(",", ".")
+  if (field === "reps") return parseRepTargetText(value) ? value.replace(/\s*[-–]\s*/, "-") : null
+  if (field === "sets") return /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 99 ? String(Number(value)) : null
+  if (!value) return ""
+  const number = Number(value)
+  if (!Number.isFinite(number) || number < 0) return null
+  if (field === "weight") return String(number)
+  return Number.isInteger(number) && (field !== "rir" || number <= 10) ? String(number) : null
+}
+
+/**
+ * One editable cell, like a spreadsheet's: what is typed is kept while it is
+ * typed and written on Enter or leaving the cell. Escape and an invalid value
+ * put the stored one back. Enter and the up/down arrows move along the column.
+ */
+function SheetInput({
+  column,
+  invalidMessage,
+  label,
+  onCommit,
+  onInvalid,
+  row,
+  value,
+}: {
+  column: string
+  invalidMessage: string
+  label: string
+  onCommit: (value: string) => void
+  onInvalid: (message: string | null) => void
+  row: number
+  value: string
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const shown = draft ?? value
+  const parsed = draft === null ? value : parseField(column.replace(/-backoff$/, "") as MetricField, draft)
+  const invalid = parsed === null
+
+  const commit = () => {
+    if (draft === null) return
+    if (parsed === null) {
+      onInvalid(invalidMessage)
+    } else {
+      onInvalid(null)
+      if (parsed !== value) onCommit(parsed)
+    }
+    setDraft(null)
+  }
+
+  const move = (event: KeyboardEvent<HTMLInputElement>, step: number) => {
+    const table = event.currentTarget.closest("table")
+    const next = table?.querySelector<HTMLInputElement>(`input[data-sheet-column="${column}"][data-sheet-row="${row + step}"]`)
+    if (!next) return
+    event.preventDefault()
+    next.focus()
+    next.select()
+  }
+
+  return (
+    <input
+      type="text"
+      inputMode={column.startsWith("reps") ? "text" : "decimal"}
+      autoComplete="off"
+      aria-label={label}
+      aria-invalid={invalid || undefined}
+      title={invalid ? invalidMessage : undefined}
+      data-sheet-column={column}
+      data-sheet-row={row}
+      value={shown}
+      placeholder="—"
+      onChange={(event) => setDraft(event.target.value)}
+      onFocus={(event) => event.target.select()}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault()
+          setDraft(null)
+          onInvalid(null)
+        } else if (event.key === "Enter") {
+          commit()
+          move(event, event.shiftKey ? -1 : 1)
+        } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          commit()
+          move(event, event.key === "ArrowDown" ? 1 : -1)
+        }
+      }}
+      className={cn(
+        "h-9 w-full min-w-0 rounded-md border border-transparent bg-transparent px-1.5 text-center text-base font-medium tnum text-export-foreground outline-none transition-colors",
+        "placeholder:text-export-muted hover:border-export-border focus:border-primary focus:bg-export-background focus:ring-2 focus:ring-primary/25",
+        "@sm:text-sm @4xl:text-right",
+        invalid && "border-destructive bg-destructive-soft focus:border-destructive focus:ring-destructive/25",
+      )}
+    />
+  )
+}
+
 /**
  * The exercises step of the program editor laid out like the coach's Excel
  * report: one row per exercise, the day cell merged down its session's rows.
+ * Sets, reps, weight, RIR and rest are typed straight into their cells; the
+ * exercise itself is changed in the session dialog, which has the library.
  */
 export function ProgramWeekSheet({
   copy,
@@ -36,6 +140,7 @@ export function ProgramWeekSheet({
   disabled,
   onAdd,
   onEdit,
+  onExerciseChange,
   slots,
 }: {
   copy: SheetCopy
@@ -43,6 +148,7 @@ export function ProgramWeekSheet({
   disabled?: boolean
   onAdd: (dayIndex: number) => void
   onEdit: (dayIndex: number) => void
+  onExerciseChange: (dayIndex: number, exerciseId: string, patch: Partial<RoutineExercise>) => void
   slots: ScheduleSlot[]
 }) {
   const headers = [
@@ -56,6 +162,7 @@ export function ProgramWeekSheet({
     copy.sheet.rir,
     copy.sheet.rest,
   ]
+  const [error, setError] = useState<string | null>(null)
   const days = slots.flatMap((slot, index) => (slot ? [{ index, routine: slot.routine }] : []))
 
   if (days.length === 0) return <p className="text-sm text-muted-foreground">{copy.emptyWeek}</p>
@@ -80,8 +187,10 @@ export function ProgramWeekSheet({
             ))}
           </tr>
         </thead>
-        {days.map(({ index, routine }) => {
+        {days.map(({ index, routine }, dayPosition) => {
           const exercises = routine?.exercises ?? []
+          // Rows are numbered down the whole table so Enter can cross into the next day.
+          const rowOffset = days.slice(0, dayPosition).reduce((total, day) => total + (day.routine?.exercises.length ?? 0), 0)
           const action = routine ? copy.editSession : copy.addSession
           const dayCell = (
             <th scope="rowgroup" rowSpan={Math.max(1, exercises.length)}
@@ -120,6 +229,38 @@ export function ProgramWeekSheet({
                   joinTargets(exercise.rir != null ? String(exercise.rir) : "", exercise.backOff?.rir),
                   exercise.restTime?.trim() || "—",
                 ]
+                const rowNumber = rowOffset + row
+                const update = (patch: Partial<RoutineExercise>) => onExerciseChange(index, exercise.id, patch)
+                const updateBackOff = (field: BackOffField, value: string) =>
+                  exercise.backOff && update({ backOff: { ...exercise.backOff, [field]: value } })
+                const input = (field: MetricField, metric: string, value: string, commit: (value: string) => void, backOff = false) => (
+                  <SheetInput
+                    column={backOff ? `${field}-backoff` : field}
+                    invalidMessage={copy.sheet.invalid[field]}
+                    label={`${metric}${backOff ? ` (${copy.sheet.backOff})` : ""} · ${name}`}
+                    onCommit={commit}
+                    onInvalid={setError}
+                    row={rowNumber}
+                    value={value}
+                  />
+                )
+                const hasBackOff = Boolean(exercise.backOff) && exercise.sets > 1
+                const paired = (field: BackOffField, metric: string, top: string, commitTop: (value: string) => void) => (
+                  hasBackOff ? (
+                    <span className="flex items-center gap-0.5">
+                      {input(field, metric, top, commitTop)}
+                      <span aria-hidden className="text-export-muted">/</span>
+                      {input(field, metric, exercise.backOff?.[field] ?? "", (value) => updateBackOff(field, value), true)}
+                    </span>
+                  ) : input(field, metric, top, commitTop)
+                )
+                const editors = [
+                  input("sets", metrics[0], String(exercise.sets), (value) => update({ sets: Number(value) })),
+                  paired("reps", metrics[1], exercise.reps, (value) => update({ reps: value })),
+                  paired("weight", metrics[2], exercise.weight, (value) => update({ weight: value })),
+                  paired("rir", metrics[3], exercise.rir != null ? String(exercise.rir) : "", (value) => update({ rir: value === "" ? undefined : Number(value) })),
+                  input("rest", metrics[4], exercise.restTime ?? "", (value) => update({ restTime: value || undefined })),
+                ]
                 return (
                   <tr key={exercise.id} className="grid grid-cols-5 border-export-border hover:bg-export-heading/60 @max-4xl:border-b @lg:grid-cols-[minmax(0,2.5fr)_repeat(5,minmax(0,1fr))] @4xl:table-row">
                     {row === 0 ? dayCell : null}
@@ -134,7 +275,7 @@ export function ProgramWeekSheet({
                     {values.map((value, i) => (
                       <td key={metrics[i]} className={cn(cell, "text-center text-xs font-medium tnum @max-4xl:border-r @max-4xl:border-t @max-4xl:border-export-border/60 @max-4xl:px-0.5 @max-4xl:py-1.5 @max-4xl:last:border-r-0 @sm:text-sm @4xl:text-right")}>
                         <span aria-hidden className="mb-0.5 block text-micro font-medium text-export-muted @4xl:hidden">{metrics[i]}</span>
-                        {value}
+                        {disabled ? value : editors[i]}
                       </td>
                     ))}
                   </tr>
@@ -144,6 +285,9 @@ export function ProgramWeekSheet({
           )
         })}
       </table>
+      {error && (
+        <p role="alert" className="border-t border-export-border px-3 py-2 text-sm text-destructive-text">{error}</p>
+      )}
     </div>
   )
 }

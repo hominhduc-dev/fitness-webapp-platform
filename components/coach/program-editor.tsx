@@ -1006,6 +1006,28 @@ export function ProgramEditor({
     setPickerSlot({ dayIndex, weekIndex: activeWeek })
   }
 
+  // A cell typed into the exercises sheet: the same write the session dialog makes, for one field.
+  const updateSlotExercise = (dayIndex: number, exerciseId: string, patch: Partial<RoutineExercise>) => {
+    const routine = schedule[activeWeek]?.[dayIndex]?.routine
+    if (!routine) return
+    const updated: Routine = {
+      ...routine,
+      exercises: routine.exercises.map((exercise) => {
+        if (exercise.id !== exerciseId) return exercise
+        const next = { ...exercise, ...patch }
+        return patch.sets != null
+          ? { ...next, setIntensityTags: normalizeSetIntensityAssignments(next.setIntensityTags, next.sets) }
+          : next
+      }),
+    }
+    setSchedule((current) =>
+      current.map((week, weekIndex) =>
+        weekIndex === activeWeek ? week.map((slot, index) => (index === dayIndex ? { routine: updated } : slot)) : week,
+      ),
+    )
+    setRoutineLibrary((current) => current.map((item) => (item.id === updated.id ? updated : item)))
+  }
+
   const editSlot = (dayIndex: number) =>
     setBuilderMode({ kind: "edit-slot", slot: { dayIndex, weekIndex: activeWeek } })
 
@@ -1651,6 +1673,7 @@ export function ProgramEditor({
                 disabled={isArchived}
                 onAdd={openSlot}
                 onEdit={editSlot}
+                onExerciseChange={updateSlotExercise}
                 slots={activeWeekSlots}
               />
             )}

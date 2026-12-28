@@ -432,12 +432,16 @@ it("reviews exercises and returns to the selected week", () => {
     expect(screen.getByRole("columnheader", { name: "Muscle Group" })).toBeInTheDocument()
     const row = screen.getByRole("cell", { name: "Bench" }).closest("tr")!
     expect(within(row).getByRole("cell", { name: "chest" })).toBeInTheDocument()
-    expect(within(row).getByRole("cell", { name: "10" })).toBeInTheDocument()
+    return within(row).getByRole("textbox", { name: "Reps · Bench" })
   }
-  expectBenchRow()
+  const reps = expectBenchRow()
+  expect(reps).toHaveValue("10")
+  // Typed straight into the cell, it stays in the program.
+  fireEvent.change(reps, { target: { value: "8-12" } })
+  fireEvent.blur(reps)
   goToStep("Review")
   fireEvent.click(screen.getByRole("button", { name: /Week 1.*1 workout/ }))
-  expectBenchRow()
+  expect(expectBenchRow()).toHaveValue("8-12")
 })
 
 it("does not replace several existing clients on save", () => {

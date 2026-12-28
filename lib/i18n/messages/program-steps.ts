@@ -26,6 +26,14 @@ export const programSteps = {
       shortRest: "Rest (s)",
       rir: "RIR",
       rest: "Rest (s)",
+      backOff: "back-off",
+      invalid: {
+        sets: "Sets must be a whole number from 1 to 99.",
+        reps: "Reps must look like 10 or 8-12.",
+        weight: "Weight must be a number of kg, or empty.",
+        rir: "RIR must be a whole number from 0 to 10, or empty.",
+        rest: "Rest must be a whole number of seconds, or empty.",
+      },
     },
   },
   vi: {
@@ -55,6 +63,14 @@ export const programSteps = {
       shortRest: "Nghỉ (s)",
       rir: "RIR",
       rest: "Nghỉ (giây)",
+      backOff: "set giảm tải",
+      invalid: {
+        sets: "Số hiệp phải là số nguyên từ 1 đến 99.",
+        reps: "Lần lặp phải có dạng 10 hoặc 8-12.",
+        weight: "Mức tạ phải là số kg, hoặc để trống.",
+        rir: "RIR phải là số nguyên từ 0 đến 10, hoặc để trống.",
+        rest: "Thời gian nghỉ phải là số giây nguyên, hoặc để trống.",
+      },
     },
   },
 }
