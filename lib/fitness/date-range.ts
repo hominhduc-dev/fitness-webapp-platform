@@ -102,3 +102,19 @@ export function getProgramStartDate(assignedAt: unknown, durationWeeks: number, 
 
   return startOfIsoWeek(new Date(Date.now() - durationWeeks * 7 * 24 * 60 * 60 * 1000))
 }
+
+/**
+ * Dates a program export covers: week 1 up to today or the program's end,
+ * whichever is first. `to` is exclusive. "Today" is the local calendar day; the
+ * UTC day would drop today's sessions before 07:00 in Vietnam. Returns null
+ * while the program has not started.
+ */
+export function getProgramExportRange(start: Date, durationWeeks: number, now = new Date()): { from: string; to: string } | null {
+  const from = formatDateToISO(start)
+  const end = new Date(start)
+  end.setUTCDate(end.getUTCDate() + durationWeeks * 7)
+  const programEnd = formatDateToISO(end)
+  const tomorrow = formatDateToISO(new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12)))
+  const to = programEnd < tomorrow ? programEnd : tomorrow
+  return to > from ? { from, to } : null
+}

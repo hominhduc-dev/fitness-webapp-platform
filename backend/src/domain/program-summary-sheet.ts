@@ -24,7 +24,12 @@ const LIFT_STATUS: Record<ProgramReport["lifts"][number]["status"], string> = {
   stalled: "Plateau",
 }
 
-const NUMBER_FORMAT = { pattern: "#,##0.##", type: "NUMBER" }
+// "0.##" alone would show whole numbers with a dangling separator ("11."), so
+// pick the decimals each value needs. Matches the Excel export.
+function numberFormat(value: number) {
+  const decimals = (String(Math.round(Math.abs(value) * 100) / 100).split(".")[1] ?? "").length
+  return { pattern: decimals ? `#,##0.${"0".repeat(decimals)}` : "#,##0", type: "NUMBER" }
+}
 const PERCENT_FORMAT = { pattern: "+0.0%;-0.0%;0.0%", type: "PERCENT" }
 const HEADER_STYLE = {
   backgroundColor: { blue: 0.1, green: 0.1, red: 0.1 },
@@ -95,7 +100,7 @@ export function buildProgramSummaryRows(report: ProgramReport, traineeName: stri
 function toCellData(value: Cell, kind: Row["kind"]) {
   const userEnteredFormat = kind === "header" ? HEADER_STYLE
     : kind === "title" ? { textFormat: { bold: true } }
-      : typeof value === "number" ? { numberFormat: NUMBER_FORMAT }
+      : typeof value === "number" ? { numberFormat: numberFormat(value) }
         : value && typeof value === "object" ? { numberFormat: PERCENT_FORMAT }
           : undefined
   const userEnteredValue = value == null || value === "" ? undefined

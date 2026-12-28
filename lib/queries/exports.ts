@@ -39,6 +39,11 @@ export function useExportQueries() {
   const read = <T,>(key: QueryKey, queryFn: () => Promise<T>, staleTime = 30_000) =>
     client.fetchQuery({ queryKey: userQueryKey(key, profileId()), queryFn, staleTime })
   return {
+    /** Mark everything an export reads as stale, so an explicit reload reaches the server. */
+    refresh: () => Promise.all([
+      ["coach", "workout-logs"], ["coach", "body-metrics"], ["coach", "program"], ["coach", "program-report"],
+      ["progress", "export-logs"], ["progress", "weight-entries"], ["workouts", "trainee-program"],
+    ].map((queryKey) => client.invalidateQueries({ queryKey, refetchType: "none" }))),
     coachLogs: (traineeId: string, filters: Omit<CoachLogFilters, "cursor">) => loadAllCoachLogs(client, profileId(), traineeId, filters),
     coachBodyMetrics: (traineeId: string, filters: Parameters<typeof coachBodyMetricsOptions>[1]) => {
       const options = coachBodyMetricsOptions(traineeId, filters)

@@ -106,6 +106,9 @@ describe("buildWorkoutLogsFile", () => {
     expect(rows).toContainEqual(["Sessions", 1, 2])
     expect(rows).toContainEqual([2, "2026-09-14", 1, 1, 0, 3, 3, 875, 1200, -0.125, 80.5, "Done"])
     expect(rows).toContainEqual(["Chest", 5, 6])
+    // Whole numbers must not show a dangling separator ("875.").
+    const week = workbook.getWorksheet("Program Summary")!.getRows(1, 60)!.find((row) => row.getCell(2).value === "2026-09-14")!
+    expect([week.getCell(8).numFmt, week.getCell(11).numFmt]).toEqual(["#,##0", "#,##0.0"])
     expect(rows).toContainEqual(["Bench Press", "Progressing"])
     expect(rows).toContainEqual(["Unfinished sessions not counted: 2."])
   }, 30_000)

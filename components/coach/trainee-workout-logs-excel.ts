@@ -1,6 +1,7 @@
 import type { Cell, Worksheet } from "exceljs"
 
 import { addWeightTrackingSheet } from "@/components/weight-tracking-export-excel"
+import { createWorkbookPreview, type WorkbookPreviewData } from "@/components/workout/workbook-preview-data"
 import { formatExerciseVariationLabel } from "@/lib/exercise-display"
 import type { BodyMetricEntry } from "@/lib/fitness/types"
 import type { WorkoutLog } from "@/lib/types"
@@ -18,12 +19,7 @@ type CoachWorkoutLogsWorkbookFile = {
   fileName: string
 }
 
-type CoachWorkoutLogsWorkbookPreview = CoachWorkoutLogsWorkbookFile & {
-  sheets: Array<{
-    html: string
-    name: string
-  }>
-}
+type CoachWorkoutLogsWorkbookPreview = WorkbookPreviewData
 
 type RowKind = "logged" | "synthetic" | "rest"
 
@@ -807,21 +803,7 @@ async function createCoachWorkoutLogsWorkbookPreview(
   options: DownloadCoachWorkoutLogsWorkbookOptions,
 ): Promise<CoachWorkoutLogsWorkbookPreview> {
   const workbookFile = await buildCoachWorkoutLogsWorkbookFile(logs, options)
-  const XLSX = await import("xlsx")
-  const workbook = XLSX.read(new Uint8Array(workbookFile.buffer), { type: "array" })
-  const sheets = workbook.SheetNames.map((sheetName) => ({
-    html: XLSX.utils.sheet_to_html(workbook.Sheets[sheetName], {
-      editable: false,
-      footer: "",
-      header: "",
-    }),
-    name: sheetName,
-  }))
-
-  return {
-    ...workbookFile,
-    sheets,
-  }
+  return createWorkbookPreview(workbookFile)
 }
 
 async function downloadCoachWorkoutLogsWorkbook(
