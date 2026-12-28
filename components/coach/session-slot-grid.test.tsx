@@ -51,6 +51,16 @@ describe("SessionSlotGrid", () => {
 
   const handleName = messages.en.coach.moveSessionHint
 
+  it("keeps all seven days in a single scrollable week in calendar order", () => {
+    const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    renderGrid([session, rest, empty, session, rest, empty, rest], { dayLabels: days })
+
+    const week = screen.getByRole("region", { name: messages.en.coach.weeklyStructure })
+    expect(week).toHaveClass("grid-flow-col", "overflow-x-auto")
+    expect(week.children).toHaveLength(7)
+    days.forEach((day, index) => expect(week.children[index]).toHaveTextContent(day))
+  })
+
   it("offers a drag handle only on days that hold a session", () => {
     renderGrid([session, rest, empty])
 
@@ -77,5 +87,7 @@ describe("SessionSlotGrid", () => {
     renderGrid([session, rest, empty], { disabled: true })
 
     expect(screen.queryByTitle(handleName)).not.toBeInTheDocument()
+    expect(screen.queryByTitle(messages.en.coach.markAsRestDay)).not.toBeInTheDocument()
+    expect(screen.queryByTitle(messages.en.coach.editRoutineExercises)).not.toBeInTheDocument()
   })
 })

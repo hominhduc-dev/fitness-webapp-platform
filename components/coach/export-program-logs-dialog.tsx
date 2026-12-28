@@ -9,7 +9,7 @@ import {
   type ResolvedExportRange,
 } from "@/components/workout/workout-export-dialog"
 import { useCoachSheetsExport, useExportQueries } from "@/lib/queries/exports"
-import { formatDateToISO, getProgramStartDate } from "@/lib/fitness/date-range"
+import { formatDateToISO, getProgramExportRange, getProgramStartDate } from "@/lib/fitness/date-range"
 import type { AssignedTrainee } from "@/lib/fitness/types"
 
 type ExportProgramLogsDialogProps = {
@@ -49,16 +49,10 @@ export function ExportProgramLogsDialog({
 
     // Program window opens on week 1: the program's start date when the coach
     // set one, otherwise the selected trainee's assignment date.
-    const startDate = getProgramStartDate(trainee.assignedAt, programDuration, programStartDate)
-    const from = formatDateToISO(startDate)
-    const endDate = new Date(startDate)
-    endDate.setDate(endDate.getDate() + programDuration * 7)
-    // Tomorrow as upper bound so today's logs are included (query uses `lt`).
-    const tomorrow = new Date()
-    tomorrow.setDate(tomorrow.getDate() + 1)
-    const to = formatDateToISO(endDate < tomorrow ? endDate : tomorrow)
+    const range = getProgramExportRange(getProgramStartDate(trainee.assignedAt, programDuration, programStartDate), programDuration)
+    if (!range) return { error: messages.workoutPage.exportProgramNotStarted }
 
-    return { from, label: programName, programStartDate: from, to }
+    return { ...range, label: programName, programStartDate: range.from }
   }
 
   // Program export is scoped by both programId and the assignment date window.
@@ -105,12 +99,14 @@ export function ExportProgramLogsDialog({
 
   return (
     <WorkoutExportDialog
+      previewFormat="workbook"
       defaultMode="program"
       description={messages.workoutPage.exportProgramSummary(programDuration)}
       dialogContentClassName="z-[90]"
       dialogOverlayClassName="z-[85]"
       exportToSheets={exportToSheets}
       loadBodyMetrics={loadBodyMetrics}
+      onReload={queries.refresh}
       loadLogs={loadLogs}
       loadProgramReport={loadProgramReport}
       resolvePlannedSessions={resolvePlannedSessions}

@@ -132,7 +132,7 @@ export const scheduleMessages = {
       allSources: "Tất cả",
       coach: "Coach",
       createCustomExercise: "Tạo bài tập tùy chỉnh",
-      createNewRoutine: "Tạo routine mới",
+      createNewRoutine: "Tạo buổi tập mới",
       activePlan: "Plan đang chạy",
       missedLabel: "Đã lỡ",
       rolledLabel: "Đã dời",

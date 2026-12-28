@@ -36,7 +36,8 @@ export function InstallPrompt() {
   const [copied, setCopied] = useState(false)
 
   const onWorkoutStart = pathname ? WORKOUT_START_PATTERN.test(pathname) : false
-  const eligible = canInstallFrom(platform) && !onWorkoutStart
+  const editingProgram = pathname === "/coach/programs" || pathname?.startsWith("/coach/programs/")
+  const eligible = canInstallFrom(platform) && !onWorkoutStart && !editingProgram
 
   useEffect(() => {
     const capture = (event: Event) => {

@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState, type ChangeEvent } from "react"
-import { Download, Loader2, Upload } from "lucide-react"
+import { Download, Dumbbell, Loader2, Upload, UserRound } from "lucide-react"
 
 import { ExerciseLibraryPanel, type ExerciseSaveData } from "@/components/admin/admin-exercises-panel"
 import { useAuth } from "@/components/providers/auth-provider"
@@ -507,7 +507,7 @@ export function ExerciseLibraryClient({ initialExercises, initialImportRequests 
   const pendingImportRequests = importRequests.filter((request) => request.status === "pending")
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {error ? (
         <div className="rounded-lg border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text">
           {error}
@@ -543,41 +543,50 @@ export function ExerciseLibraryClient({ initialExercises, initialImportRequests 
         </div>
       ) : (
         <>
-        {/* Same look as the Programs page's Library / By client switch. */}
-        <div role="tablist" aria-label={copy.myExercisesTab} className="inline-grid grid-cols-2 rounded-xl border-2 border-primary/40 bg-muted/40 p-1 shadow-sm">
-          {(["all", "mine"] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              role="tab"
-              aria-selected={scope === value}
-              onClick={() => setScope(value)}
-              className={cn(
-                "h-9 pointer-coarse:h-10 rounded-lg px-4 text-sm transition-colors",
-                scope === value
-                  ? "bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
-                  : "font-medium text-muted-foreground hover:bg-background/60 hover:text-foreground",
-              )}
-            >
-              {value === "all" ? copy.allExercisesTab : `${copy.myExercisesTab} (${ownExerciseCount})`}
-            </button>
-          ))}
-        </div>
-        {scope === "mine" && ownExerciseCount === 0 ? (
-          <p className="rounded-lg border border-dashed border-border bg-card px-4 py-3 text-sm text-muted-foreground">{copy.noMyExercises}</p>
-        ) : null}
-        <ExerciseLibraryPanel
-          actionKey={actionKey}
-          exercises={panelExercises}
-          locale={locale}
-          onDelete={handleDeleteExercise}
-          onBulkDelete={handleBulkDeleteExercises}
-          onDownloadTemplate={() => void handleDownloadExerciseTemplate()}
-          onImport={() => setIsImportDialogOpen(true)}
-          onRequestShare={handleRequestShare}
-          onAiDraft={aiDraft.mutateAsync}
-          onSave={handleSaveExercise}
-        />
+          <div className="grid grid-cols-2 gap-3 sm:gap-4" role="group" aria-label={messages.coach.exerciseLibraryTitle}>
+            {(["all", "mine"] as const).map((value) => {
+              const Icon = value === "all" ? Dumbbell : UserRound
+              const count = value === "all" ? exercisesQuery.data?.length ?? 0 : ownExerciseCount
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={scope === value}
+                  onClick={() => setScope(value)}
+                  className={cn(
+                    "flex min-w-0 items-center gap-2 rounded-2xl border bg-card p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring sm:gap-3 sm:p-4",
+                    scope === value ? "border-primary/50 ring-1 ring-primary/20" : "border-border hover:border-primary/30",
+                  )}
+                >
+                  <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl sm:size-11", scope === value ? "bg-primary text-primary-foreground" : "bg-primary-soft text-primary")}>
+                    <Icon className="size-5" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-xs font-medium text-muted-foreground sm:text-sm">
+                      {value === "all" ? copy.allExercisesTab : copy.myExercisesTab}
+                    </span>
+                    <span className="block text-xl font-bold tracking-tight tnum sm:text-2xl">{count.toLocaleString(locale)}</span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          {scope === "mine" && ownExerciseCount === 0 ? (
+            <p className="rounded-lg border border-dashed border-border bg-card px-4 py-3 text-sm text-muted-foreground">{copy.noMyExercises}</p>
+          ) : null}
+          <ExerciseLibraryPanel
+            hideLibraryHeading
+            actionKey={actionKey}
+            exercises={panelExercises}
+            locale={locale}
+            onDelete={handleDeleteExercise}
+            onBulkDelete={handleBulkDeleteExercises}
+            onDownloadTemplate={() => void handleDownloadExerciseTemplate()}
+            onImport={() => setIsImportDialogOpen(true)}
+            onRequestShare={handleRequestShare}
+            onAiDraft={aiDraft.mutateAsync}
+            onSave={handleSaveExercise}
+          />
         </>
       )}
 

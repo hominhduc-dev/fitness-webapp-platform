@@ -1207,6 +1207,7 @@ export type ExerciseSaveData = {
 }
 
 type ExerciseLibraryPanelProps = {
+  hideLibraryHeading?: boolean
   /** Browse/search/preview only; never expose exercise management controls. */
   readOnly?: boolean
   exercises: AdminExerciseItem[]
@@ -1234,6 +1235,7 @@ type ExerciseLibraryPanelProps = {
 }
 
 export function ExerciseLibraryPanel({
+  hideLibraryHeading = false,
   exercises,
   actionKey,
   importRequests = [],
@@ -1523,7 +1525,7 @@ export function ExerciseLibraryPanel({
           </div>
           <p className="text-sm text-muted-foreground">{activeGroupInfo.description[locale]}</p>
         </div>
-      ) : (
+      ) : hideLibraryHeading ? null : (
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{copy.libraryTitle}</h2>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{copy.libraryDescription}</p>

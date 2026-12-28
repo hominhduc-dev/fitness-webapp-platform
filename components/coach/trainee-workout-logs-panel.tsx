@@ -21,12 +21,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { FilterChip } from "@/components/ui/filter-chip"
 import { GlassSegmented } from "@/components/ui/glass-segmented"
 import { Input } from "@/components/ui/input"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { WorkbookPreview } from "@/components/workout/workbook-preview"
 import { Textarea } from "@/components/ui/textarea"
 import { formatExerciseVariationLabel } from "@/lib/exercise-display"
 import type { SheetsExportResult } from "@/lib/fitness/api"
+import { traineeActivityMessages } from "@/lib/i18n/messages/trainee-activity"
 import type { WorkoutLog } from "@/lib/types"
 import { formatRepTarget } from "@/lib/workout-reps"
 
@@ -278,46 +281,7 @@ export function TraineeWorkoutLogsPanel({
   const { locale, messages } = useLocale()
   const wl = messages.coach.workoutLogs
   const dateLocale = locale === "en" ? "en-US" : "vi-VN"
-  const copy = {
-    close: locale === "en" ? "Close" : "Đóng",
-    collapseAll: locale === "en" ? "Collapse all" : "Thu gọn tất cả",
-    downloadExcel: locale === "en" ? "Download Excel file" : "Tải file Excel",
-    emptyDay: locale === "en" ? "No workout logs on this day." : "Không có workout log trong ngày này.",
-    emptyWeek: locale === "en" ? "No workout logs in the selected week." : "Chưa có workout log nào trong tuần đã chọn.",
-    expandAll: locale === "en" ? "Expand all" : "Mở rộng tất cả",
-    exportWeeklyReport: locale === "en" ? "Export weekly report" : "Export báo cáo tuần",
-    exportGoogleSheets: locale === "en" ? "Export to Google Sheets" : "Export to Google Sheets",
-    exportingGoogleSheets: locale === "en" ? "Exporting to Google Sheets..." : "Đang export sang Google Sheets...",
-    loadMore: locale === "en" ? "Load more" : "Tải thêm",
-    loadingHistory: locale === "en" ? "Loading workout history..." : "Đang tải workout history...",
-    noFeedback: locale === "en" ? "No feedback for this workout yet." : "Chưa có feedback nào cho buổi tập này.",
-    noPreviewData: locale === "en" ? "No preview data." : "Không có dữ liệu preview.",
-    previewDescription:
-      locale === "en"
-        ? "Preview the Excel file before downloading. The in-app preview may not match the final Excel styling exactly."
-        : "Preview nhanh file Excel trước khi tải. Bản xem trong app có thể không giống Excel 100% về style.",
-    previewReport: locale === "en" ? "Preview report" : "Preview report",
-    previousWeek: locale === "en" ? "Previous week" : "Tuần trước",
-    nextWeek: locale === "en" ? "Next week" : "Tuần sau",
-    noLogsThisWeek: locale === "en" ? "No workout logs this week." : "Tuần này không có workout log nào.",
-    previewWeeklyReport: locale === "en" ? "Preview weekly report" : "Preview báo cáo tuần",
-    sessions: (count: number) => (locale === "en" ? `${count} sessions` : `${count} buổi`),
-    sets: locale === "en" ? "sets" : "set",
-    volume: locale === "en" ? "volume" : "khối lượng",
-    weekStart: locale === "en" ? "Week start" : "Đầu tuần",
-    excelShort: locale === "en" ? "Excel" : "Excel",
-    sheetsShort: locale === "en" ? "Google Sheets" : "Google Sheets",
-    sessionSummary: (count: number, completed: number, total: number, volume: number) => {
-      const base =
-        locale === "en"
-          ? `${count} workout${count === 1 ? "" : "s"} • ${completed}/${total} sets completed`
-          : `${count} buổi tập • ${completed}/${total} sets hoàn thành`
-      return volume > 0
-        ? `${base} • ${Math.round(volume).toLocaleString(locale === "en" ? "en-US" : "vi-VN")} kg volume`
-        : base
-    },
-    workbookPreviewLoading: locale === "en" ? "Generating workbook preview..." : "Đang tạo preview workbook...",
-  }
+  const copy = traineeActivityMessages[locale]
   const defaultWeekStart = formatDateInputValue(startOfLocalWeek(new Date()))
   const initialWeekLogs = initialLogs.filter((log) => isLogInSelectedWeek(log, defaultWeekStart))
   // null = auto-expand the latest day with logs in this week; array = explicit user toggle.
@@ -343,16 +307,22 @@ export function TraineeWorkoutLogsPanel({
   const [editingContent, setEditingContent] = useState("")
   const deletingCommentId = commentMutation.isPending && commentMutation.variables.action === "delete" ? commentMutation.variables.commentId : null
   const daySections = buildWeekDaySections(logs, weekStart, dateLocale)
-  const allDayKeys = daySections.map((section) => section.key)
+  const [loggedDaysOnly, setLoggedDaysOnly] = useState(true)
+  const visibleDays = loggedDaysOnly ? daySections.filter((section) => section.logs.length > 0) : daySections
   const latestLoggedDayKey = [...daySections].reverse().find((section) => section.logs.length > 0)?.key
   const expandedDayKeys = manualExpandedDayKeys ?? (latestLoggedDayKey ? [latestLoggedDayKey] : [])
+  const allExpanded = visibleDays.every((section) => expandedDayKeys.includes(section.key))
   const weekCompletedSets = daySections.reduce((sum, section) => sum + section.completedSets, 0)
   const weekTotalSets = daySections.reduce((sum, section) => sum + section.totalSets, 0)
   const weekTotalVolume = daySections.reduce((sum, section) => sum + section.totalVolume, 0)
 
   const isAtCurrentWeek = weekStart >= defaultWeekStart
   const changeWeek = (nextWeekStart: string) => {
-    setWeekStart(nextWeekStart)
+    const date = parseDateInputAsLocalDate(nextWeekStart)
+    if (!date) return
+    const monday = formatDateInputValue(startOfLocalWeek(date))
+    if (monday > defaultWeekStart || monday === weekStart) return
+    setWeekStart(monday)
     setManualExpandedDayKeys(null)
     setError(null)
     setSheetsResult(null)
@@ -363,14 +333,6 @@ export function TraineeWorkoutLogsPanel({
       const base = current ?? (latestLoggedDayKey ? [latestLoggedDayKey] : [])
       return base.includes(dayKey) ? base.filter((key) => key !== dayKey) : [...base, dayKey]
     })
-  }
-
-  const expandAllDays = () => {
-    setManualExpandedDayKeys(allDayKeys)
-  }
-
-  const collapseAllDays = () => {
-    setManualExpandedDayKeys([])
   }
 
   const handleLoadMore = () => {
@@ -457,6 +419,7 @@ export function TraineeWorkoutLogsPanel({
     },
   })
   const isPreviewLoading = previewMutation.isPending
+  const reportBusy = isPreviewLoading || isExporting || isExportingToSheets
   const handlePreviewExcel = () => previewMutation.mutate(weekStart)
   const isPreviewAtCurrentWeek = previewWeekStart >= defaultWeekStart
   const showPreviewWeek = (weeks: number) => {
@@ -501,8 +464,8 @@ export function TraineeWorkoutLogsPanel({
     const hasComments = log.comments.length > 0
 
     return (
-    <div key={log.id} className="rounded-xl border border-border bg-card p-3 shadow-sm sm:rounded-2xl sm:p-5">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+    <div key={log.id} className="min-w-0 rounded-2xl border border-border bg-card p-2.5 shadow-sm [overflow-wrap:anywhere] @md:p-5">
+      <div className="flex flex-col gap-3 @2xl:flex-row @2xl:items-start @2xl:justify-between">
         <div>
           <p className="text-lg font-semibold text-foreground">{log.workout.name}</p>
           <p className="mt-1 font-mono text-xs text-muted-foreground tnum">
@@ -510,7 +473,7 @@ export function TraineeWorkoutLogsPanel({
             {log.totalVolume ? ` · ${Math.round(log.totalVolume).toLocaleString(dateLocale)} kg` : ""}
           </p>
         </div>
-        <div className="flex flex-wrap gap-1.5 lg:justify-end">
+        <div className="flex flex-wrap gap-1.5 @2xl:justify-end">
           <span
             className={`rounded-full px-2.5 py-1 text-xs font-medium ${
               log.completedAt ? "bg-success-soft text-success-text" : "bg-warning-soft text-warning-text"
@@ -543,8 +506,8 @@ export function TraineeWorkoutLogsPanel({
           const exerciseVolume = calculateExerciseVolume(exercise)
 
           return (
-            <div key={exercise.id} className="rounded-xl border border-border bg-surface-subtle/50 px-3 py-3 sm:px-4 sm:py-3.5">
-              <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
+            <div key={exercise.id} className="rounded-xl border border-border bg-surface-subtle/50 px-3 py-3 @md:px-4 @md:py-3.5">
+              <div className="flex flex-col gap-2 @2xl:flex-row @2xl:items-start @2xl:justify-between">
                 <div>
                   <p className="font-medium text-foreground">
                     {formatExerciseVariationLabel({
@@ -559,7 +522,7 @@ export function TraineeWorkoutLogsPanel({
                     {exercise.restTime ? ` · ${wl.restSeconds(exercise.restTime)}` : ""}
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-1.5 lg:justify-end">
+                <div className="flex flex-wrap gap-1.5 @2xl:justify-end">
                   <span className="rounded-full bg-card px-2.5 py-0.5 font-mono text-xs font-medium tnum text-muted-foreground ring-1 ring-border">
                     {wl.setsDone(countCompletedExerciseSets(exercise), exercise.sets.length)}
                   </span>
@@ -584,7 +547,7 @@ export function TraineeWorkoutLogsPanel({
                 </div>
               ) : null}
 
-              <div className="mt-3 space-y-2 sm:hidden">
+              <div className="mt-3 space-y-2 @3xl:hidden">
                 {exercise.sets.map((set) => {
                   const previousPerformance = formatPreviousPerformance(set, wl)
                   const progressionBadge = resolveSetProgressionBadge(set)
@@ -592,7 +555,7 @@ export function TraineeWorkoutLogsPanel({
 
                   return (
                     <div key={set.id} className="rounded-lg border border-border bg-card px-3 py-2.5">
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <p className="font-mono text-xs font-semibold text-foreground">
                             {wl.setCol} {set.setNumber}
@@ -620,7 +583,7 @@ export function TraineeWorkoutLogsPanel({
                           {set.completed ? wl.done : wl.pending}
                         </span>
                       </div>
-                      <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
+                      <div className="mt-2 grid grid-cols-2 gap-2 text-xs @md:grid-cols-4">
                         <div className="rounded-md bg-surface-subtle px-2 py-1.5">
                           <p className="font-mono text-micro uppercase text-muted-foreground">{wl.actualCol}</p>
                           <p className="font-mono font-medium tnum text-foreground">{formatMetricValue(set.actualReps, { zeroAsValid: true })}</p>
@@ -628,6 +591,10 @@ export function TraineeWorkoutLogsPanel({
                         <div className="rounded-md bg-surface-subtle px-2 py-1.5">
                           <p className="font-mono text-micro uppercase text-muted-foreground">{wl.weightCol}</p>
                           <p className="font-mono font-medium tnum text-foreground">{formatMetricValue(set.weight, { suffix: " kg", zeroAsValid: true })}</p>
+                        </div>
+                        <div className="rounded-md bg-surface-subtle px-2 py-1.5">
+                          <p className="font-mono text-micro uppercase text-muted-foreground">{wl.rirCol}</p>
+                          <p className="font-mono font-medium tnum text-foreground">{formatMetricValue(set.rir, { zeroAsValid: true })}</p>
                         </div>
                         <div className="rounded-md bg-surface-subtle px-2 py-1.5">
                           <p className="font-mono text-micro uppercase text-muted-foreground">{wl.volumeCol}</p>
@@ -646,7 +613,7 @@ export function TraineeWorkoutLogsPanel({
                 })}
               </div>
 
-              <div className="mt-3 hidden overflow-x-auto sm:block">
+              <div className="mt-3 hidden overflow-x-auto @3xl:block">
                 <table className="min-w-full border-separate border-spacing-0 text-sm">
                   <thead>
                     <tr className="text-left font-mono text-micro uppercase tracking-[0.08em] text-muted-foreground">
@@ -728,7 +695,7 @@ export function TraineeWorkoutLogsPanel({
       </div>
 
       <div className="mt-4 rounded-xl border border-border bg-surface-subtle/50 p-3.5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <MessageSquare className="size-4 text-primary" aria-hidden="true" />
             <h3 className="text-sm font-semibold text-foreground">{wl.coachFeedback}</h3>
@@ -757,7 +724,7 @@ export function TraineeWorkoutLogsPanel({
 
               return (
                 <div key={comment.id} className="rounded-xl border border-border bg-card px-3.5 py-2.5">
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-foreground">{comment.authorName}</p>
                       <p className="mt-0.5 text-xs text-muted-foreground">{comment.createdAt.toLocaleString(dateLocale)}</p>
@@ -769,7 +736,8 @@ export function TraineeWorkoutLogsPanel({
                           type="button"
                           variant="ghost"
                           size="icon"
-                          className="size-8"
+                          aria-label={copy.editComment}
+                          className="size-8 pointer-coarse:size-11"
                           onClick={() => {
                             setEditingCommentId(comment.id)
                             setEditingContent(comment.content)
@@ -781,7 +749,8 @@ export function TraineeWorkoutLogsPanel({
                           type="button"
                           variant="ghost"
                           size="icon"
-                          className="size-8 text-destructive-text hover:text-destructive-text"
+                          aria-label={copy.deleteComment}
+                          className="size-8 text-destructive-text hover:text-destructive-text pointer-coarse:size-11"
                           onClick={() => void handleDeleteComment(log.id, comment.id)}
                           disabled={deletingCommentId === comment.id}
                         >
@@ -798,11 +767,12 @@ export function TraineeWorkoutLogsPanel({
                   {isEditing ? (
                     <div className="mt-3 space-y-2.5">
                       <Textarea
+                        aria-label={copy.editComment}
                         value={editingContent}
                         onChange={(event) => setEditingContent(event.target.value)}
                         className="min-h-[84px]"
                       />
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <Button
                           type="button"
                           size="sm"
@@ -844,6 +814,7 @@ export function TraineeWorkoutLogsPanel({
           <div className="mt-3 space-y-2.5">
             <Textarea
               autoFocus
+              aria-label={wl.writeFeedbackPlaceholder}
               value={draftByLogId[log.id] ?? ""}
               onChange={(event) => setDraftByLogId((current) => ({ ...current, [log.id]: event.target.value }))}
               placeholder={wl.writeFeedbackPlaceholder}
@@ -854,7 +825,7 @@ export function TraineeWorkoutLogsPanel({
                 <Clock3 className="size-3.5 shrink-0" aria-hidden="true" />
                 {wl.feedbackVisibleHint}
               </p>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   variant="ghost"
@@ -927,106 +898,78 @@ export function TraineeWorkoutLogsPanel({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="@container min-w-0 space-y-4">
       {viewSwitch}
       {error || logsQuery.error ? (
-        <div className="rounded-xl border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text">
           {error ?? logsQuery.error?.message}
+          {logsQuery.error ? (
+            <Button type="button" size="sm" variant="outline" disabled={logsQuery.isFetching} onClick={() => void logsQuery.refetch()}>
+              {copy.retry}
+            </Button>
+          ) : null}
         </div>
       ) : null}
       {sheetsResult ? <SheetsExportNotice result={sheetsResult} /> : null}
 
-      {/* One toolbar across the panel: the week, its totals and the exports sit
-          above the days instead of in a side column, which stacked on top of
-          the logs below xl and pushed them out of view. */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-border bg-muted/10 px-3 py-2.5">
-        <div className="flex items-center gap-1">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            className="bg-transparent"
-            aria-label={copy.previousWeek}
-            title={copy.previousWeek}
-            onClick={() => changeWeek(shiftWeekStart(weekStart, -1))}
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <Input
-            type="date"
-            aria-label={copy.weekStart}
-            value={weekStart}
-            onChange={(event) => changeWeek(event.target.value)}
-            className="h-8 w-[9.5rem] bg-background pointer-coarse:h-11"
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            className="bg-transparent"
-            aria-label={copy.nextWeek}
-            title={copy.nextWeek}
-            disabled={isAtCurrentWeek}
-            onClick={() => changeWeek(shiftWeekStart(weekStart, 1))}
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
+      <div className="min-w-0 rounded-2xl border border-border bg-card p-3 shadow-sm @lg:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex w-full min-w-0 items-center gap-1.5 @md:w-auto">
+            <Button type="button" variant="outline" size="icon" aria-label={copy.previousWeek} onClick={() => changeWeek(shiftWeekStart(weekStart, -1))}>
+              <ChevronLeft />
+            </Button>
+            <Input
+              type="date"
+              aria-label={copy.weekStart}
+              value={weekStart}
+              max={formatDateInputValue(new Date())}
+              onChange={(event) => changeWeek(event.target.value)}
+              className="min-w-0 flex-1 bg-background @md:w-40 @md:flex-none"
+            />
+            <Button type="button" variant="outline" size="icon" aria-label={copy.nextWeek} disabled={isAtCurrentWeek} onClick={() => changeWeek(shiftWeekStart(weekStart, 1))}>
+              <ChevronRight />
+            </Button>
+          </div>
+          <div className="flex flex-1 items-center justify-between gap-2">
+            <Button type="button" variant="ghost" size="sm" disabled={isAtCurrentWeek} onClick={() => changeWeek(defaultWeekStart)}>
+              {copy.thisWeek}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="outline" size="sm" disabled={reportBusy || isLoading || !logs.length}>
+                  {reportBusy ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />}
+                  {copy.report}
+                  <ChevronDown />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={handlePreviewExcel}><FileSpreadsheet />{copy.previewReport}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={handleExportExcel}><Download />{copy.downloadExcel}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={handleExportGoogleSheets}><Download />{copy.exportGoogleSheets}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs tabular-nums">
-          <span className="rounded-full bg-card px-2.5 py-1 font-semibold text-foreground ring-1 ring-border">
-            {copy.sessions(logs.length)}
-          </span>
-          <span className="rounded-full bg-card px-2.5 py-1 ring-1 ring-border">
-            <span className="font-semibold text-foreground">{weekCompletedSets}/{weekTotalSets}</span>{" "}
-            <span className="text-muted-foreground">{copy.sets}</span>
-          </span>
-          <span className="rounded-full bg-card px-2.5 py-1 ring-1 ring-border">
-            <span className="font-semibold text-foreground">
-              {Math.round(weekTotalVolume).toLocaleString(locale === "en" ? "en-US" : "vi-VN")} kg
-            </span>{" "}
-            <span className="text-muted-foreground">{copy.volume}</span>
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="gap-1.5 bg-transparent"
-            title={copy.previewReport}
-            onClick={() => void handlePreviewExcel()}
-            disabled={isPreviewLoading || isLoading || logs.length === 0}
-          >
-            {isPreviewLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />}
-            {copy.previewReport}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="gap-1.5 bg-transparent"
-            title={copy.exportWeeklyReport}
-            onClick={() => void handleExportExcel()}
-            disabled={isExporting || isExportingToSheets || isLoading || logs.length === 0}
-          >
-            {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-            {copy.excelShort}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="gap-1.5 bg-transparent"
-            title={copy.exportGoogleSheets}
-            onClick={() => void handleExportGoogleSheets()}
-            disabled={isExporting || isExportingToSheets || isLoading || logs.length === 0}
-          >
-            {isExportingToSheets ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-            {isExportingToSheets ? copy.exportingGoogleSheets : copy.sheetsShort}
-          </Button>
-        </div>
+        <p className="mt-3 text-sm font-medium tabular-nums text-foreground" aria-live="polite">
+          {formatWeekRangeLabel(weekStart)}
+        </p>
+        {logs.length > 0 ? (
+          <dl className="mt-2 grid grid-cols-3 gap-1.5 @md:gap-3">
+            {[
+              [copy.sessions, logs.length],
+              [copy.sets, `${weekCompletedSets}/${weekTotalSets}`],
+              [copy.volume, Math.round(weekTotalVolume).toLocaleString(dateLocale)],
+            ].map(([label, value]) => (
+              <div key={label} className="flex min-w-0 flex-col justify-between rounded-xl bg-surface-subtle px-2 py-2 @md:px-3">
+                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dd className="mt-1 text-base font-semibold tabular-nums [overflow-wrap:anywhere] @md:text-xl">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        {nextCursor || (!logsQuery.data && seedLogs.length > 0) ? (
+          <p className="mt-2 text-xs text-muted-foreground">{copy.partial}</p>
+        ) : null}
       </div>
 
       <section className="min-w-0">
@@ -1035,49 +978,49 @@ export function TraineeWorkoutLogsPanel({
               <Loader2 className="h-4 w-4 animate-spin" />
               {copy.loadingHistory}
             </div>
-          ) : logs.length === 0 ? (
+          ) : logsQuery.error && !logs.length ? null : logs.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">
               {copy.emptyWeek}
             </div>
           ) : (
             <>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <p className="font-mono text-micro uppercase tracking-[0.08em] text-muted-foreground">
-                  {formatWeekRangeLabel(weekStart)}
-                </p>
-                <div className="flex items-center gap-1">
-                  <Button type="button" variant="ghost" size="sm" onClick={expandAllDays}>
-                    {copy.expandAll}
+                <FilterChip active={loggedDaysOnly} aria-pressed={loggedDaysOnly} onClick={() => setLoggedDaysOnly(!loggedDaysOnly)}>
+                  {copy.loggedDays}
+                </FilterChip>
+                {visibleDays.length > 1 ? (
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setManualExpandedDayKeys(allExpanded ? [] : visibleDays.map((section) => section.key))}>
+                    {allExpanded ? copy.collapseAll : copy.expandAll}
                   </Button>
-                  <Button type="button" variant="ghost" size="sm" onClick={collapseAllDays}>
-                    {copy.collapseAll}
-                  </Button>
-                </div>
+                ) : null}
               </div>
 
-              <div className="max-h-[min(70dvh,760px)] space-y-2 overflow-y-auto pr-1">
-                {daySections.map((section) => {
+              <div className="space-y-2">
+                {visibleDays.map((section) => {
                   const isExpanded = expandedDayKeys.includes(section.key)
 
                   return (
-                    <div key={section.key} className="overflow-hidden rounded-xl border border-border bg-card">
+                    <div key={section.key} className="overflow-hidden rounded-2xl border border-border bg-card">
                       <button
                         type="button"
+                        aria-expanded={isExpanded}
                         onClick={() => toggleDaySection(section.key)}
-                        className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left transition hover:bg-muted/20"
+                        className="flex w-full items-center justify-between gap-2 px-3 py-3 text-left transition hover:bg-muted/20 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @md:px-4"
                       >
                         <div className="min-w-0">
                           <p className="text-sm font-semibold">{section.label}</p>
                           <p className="mt-1 text-sm text-muted-foreground">
                             {section.logs.length > 0
-                              ? copy.sessionSummary(section.logs.length, section.completedSets, section.totalSets, section.totalVolume)
+                              ? copy.sessionSummary(section.logs.length, section.completedSets, section.totalSets)
                               : copy.emptyDay}
                           </p>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
-                            {copy.sessions(section.logs.length)}
-                          </span>
+                          {section.totalVolume > 0 ? (
+                            <span className="whitespace-nowrap rounded-full bg-primary-soft px-2 py-1 text-xs font-medium tabular-nums text-primary">
+                              {Math.round(section.totalVolume).toLocaleString(dateLocale)} kg
+                            </span>
+                          ) : null}
                           <ChevronDown
                             className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
                               isExpanded ? "rotate-180" : ""
@@ -1087,7 +1030,7 @@ export function TraineeWorkoutLogsPanel({
                       </button>
 
                       {isExpanded ? (
-                        <div className="border-t border-border bg-muted/10 px-3 py-3">
+                        <div className="border-t border-border bg-muted/10 p-1.5 @md:p-3">
                           {section.logs.length === 0 ? (
                             <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
                               {copy.emptyDay}
@@ -1167,28 +1110,7 @@ export function TraineeWorkoutLogsPanel({
                 {copy.workbookPreviewLoading}
               </div>
             ) : previewWorkbook ? (
-              // Keyed by week: each week's first sheet is named after it, so a kept
-              // selection would point at a sheet the new workbook does not have.
-              <Tabs key={previewWeekStart} defaultValue={previewWorkbook.sheets[0]?.name} className="min-h-0 flex-1">
-                <TabsList className="max-w-full flex-wrap justify-start">
-                  {previewWorkbook.sheets.map((sheet) => (
-                    <TabsTrigger key={sheet.name} value={sheet.name}>
-                      {sheet.name}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-
-                {previewWorkbook.sheets.map((sheet) => (
-                  <TabsContent key={sheet.name} value={sheet.name} className="mt-2 flex min-h-0 flex-1 flex-col">
-                    <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-export-border bg-export-background p-4 text-export-foreground">
-                      <div
-                        className="min-w-max [&_table]:border-collapse [&_table]:text-xs [&_td]:border [&_td]:border-export-border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:border-export-border [&_th]:bg-export-heading [&_th]:px-2 [&_th]:py-1"
-                        dangerouslySetInnerHTML={{ __html: sheet.html }}
-                      />
-                    </div>
-                  </TabsContent>
-                ))}
-              </Tabs>
+              <WorkbookPreview key={previewWeekStart} preview={previewWorkbook} />
             ) : (
               <div className="flex h-[60vh] items-center justify-center text-sm text-muted-foreground">
                 {previewMutation.isSuccess ? copy.noLogsThisWeek : copy.noPreviewData}

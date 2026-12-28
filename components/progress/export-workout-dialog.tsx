@@ -10,7 +10,7 @@ import {
   type ResolvedExportRange,
 } from "@/components/workout/workout-export-dialog"
 import { useExportQueries, useWorkoutSheetsExport } from "@/lib/queries/exports"
-import { formatDateToISO, getProgramStartDate } from "@/lib/fitness/date-range"
+import { formatDateToISO, getProgramExportRange, getProgramStartDate } from "@/lib/fitness/date-range"
 import type { TraineeProgram } from "@/lib/fitness/types"
 
 type ExportWorkoutDialogProps = {
@@ -37,16 +37,10 @@ export function ExportWorkoutDialog({ programs = [] }: ExportWorkoutDialogProps)
       return { error: messages.workoutPage.exportSelectProgramError }
     }
 
-    const startDate = getProgramStartDate(program.assignedAt, program.duration, program.startDate)
-    const from = formatDateToISO(startDate)
-    const endDate = new Date(startDate)
-    endDate.setDate(endDate.getDate() + program.duration * 7)
-    // Tomorrow as upper bound so today's logs are included (query uses `lt`).
-    const tomorrow = new Date()
-    tomorrow.setDate(tomorrow.getDate() + 1)
-    const to = formatDateToISO(endDate < tomorrow ? endDate : tomorrow)
+    const range = getProgramExportRange(getProgramStartDate(program.assignedAt, program.duration, program.startDate), program.duration)
+    if (!range) return { error: messages.workoutPage.exportProgramNotStarted }
 
-    return { from, label: program.name, programStartDate: from, to }
+    return { ...range, label: program.name, programStartDate: range.from }
   }
 
   const loadLogs = async (context: ExportContext) => {
@@ -91,8 +85,10 @@ export function ExportWorkoutDialog({ programs = [] }: ExportWorkoutDialogProps)
   return (
     <WorkoutExportDialog
       defaultMode="week"
+      description={messages.workoutPage.exportDescription}
       exportToSheets={exportToSheets}
       loadBodyMetrics={loadBodyMetrics}
+      onReload={queries.refresh}
       loadLogs={loadLogs}
       programs={programs.map((program) => ({
         id: program.id,

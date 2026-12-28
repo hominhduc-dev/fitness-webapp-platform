@@ -1,0 +1,28 @@
+export const programSaveScopeMessages = {
+  en: {
+    title: "Save schedule changes",
+    review: "Review the changes before saving.",
+    emptied: (weeks: string) => `No workouts left in week(s) ${weeks}. The client will follow the nearest earlier schedule, or the first available one. This does not create a rest week.`,
+    description: (week: number, total: number) => `Where should the schedule for week ${week} of ${total} apply?`,
+    forward: (week: number) => `Week ${week} and all following weeks`,
+    single: (week: number) => `Week ${week} only`,
+    custom: "Choose additional weeks",
+    week: (week: number) => `Week ${week}`,
+    edited: (weeks: string) => `Your separate edits to ${weeks.includes(",") ? "weeks" : "week"} ${weeks} will also be saved.`,
+    warning: (source: number, weeks: string) => `The schedule from week ${source} will replace all exercises and rest days in ${weeks.includes(",") ? "weeks" : "week"} ${weeks}. Workout logs will be kept.`,
+    count: (n: number) => n === 1 ? "1 week to save" : `${n} weeks to save`,
+  },
+  vi: {
+    title: "Lưu thay đổi lịch tập",
+    review: "Kiểm tra lại thay đổi trước khi lưu.",
+    emptied: (weeks: string) => `Tuần ${weeks} đã hết buổi tập. Học viên sẽ tập theo lịch gần nhất trước đó hoặc lịch đầu tiên nếu chưa có tuần trước. Xóa hết buổi không tạo tuần nghỉ.`,
+    description: (week: number, total: number) => `Giáo án có ${total} tuần. Bạn muốn áp dụng lịch tuần ${week} cho những tuần nào?`,
+    forward: (week: number) => `Từ tuần ${week} trở đi`,
+    single: (week: number) => `Chỉ tuần ${week}`,
+    custom: "Chọn thêm tuần",
+    week: (week: number) => `Tuần ${week}`,
+    edited: (weeks: string) => `Các tuần bạn đã chỉnh riêng (${weeks}) sẽ được lưu theo lịch bạn đã sửa.`,
+    warning: (source: number, weeks: string) => `Lịch tuần ${source} sẽ thay thế toàn bộ lịch của tuần ${weeks}, gồm cả bài tập và ngày nghỉ. Nhật ký tập luyện vẫn được giữ nguyên.`,
+    count: (n: number) => `Sẽ lưu ${n} tuần`,
+  },
+}

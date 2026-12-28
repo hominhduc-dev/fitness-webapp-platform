@@ -36,6 +36,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { ProgressRing } from "@/components/ui/progress-ring"
 import { Textarea } from "@/components/ui/textarea"
 import { formatReadinessScore } from "@/lib/fitness/readiness"
 import type { CoachNote, CoachTraineeDetail } from "@/lib/fitness/types"
@@ -51,13 +52,13 @@ function subscribeToNothing() {
 }
 
 /**
- * The browser's today and now, read on the client only: a server render has no
+ * The browser's local day, read on the client only: a server render has no
  * user zone, so anything relative to "today" waits for hydration rather than
  * render a day the client would disagree with.
  */
 function useClientNow() {
   const todayKey = useSyncExternalStore(subscribeToNothing, () => formatDateKey(new Date()), () => null)
-  return todayKey ? { now: new Date(), todayKey } : null
+  return todayKey ? { todayKey } : null
 }
 
 /** Day keys (`YYYY-MM-DD`) are calendar days, read in UTC so they never shift. */
@@ -79,10 +80,10 @@ function Card({ action, children, className, dataTour, icon, meta, title }: {
       data-tour={dataTour}
       className={cn("flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-sm @lg:p-5", className)}
     >
-      <header className="mb-4 flex items-center justify-between gap-3">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="text-primary [&_svg]:size-5" aria-hidden="true">{icon}</span>
-          <h2 className="truncate text-base font-semibold text-foreground">{title}</h2>
+          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary [&_svg]:size-4" aria-hidden="true">{icon}</span>
+          <h2 className="text-base font-semibold text-foreground [overflow-wrap:anywhere]">{title}</h2>
         </div>
         {action ?? (meta ? <span className="shrink-0 text-xs text-muted-foreground">{meta}</span> : null)}
       </header>
@@ -99,34 +100,17 @@ const KPI_CARD = "flex min-w-0 flex-col items-start gap-2 rounded-2xl border bor
 function Kpi({ children, icon }: { children: ReactNode; icon: ReactNode }) {
   return (
     <div className={KPI_CARD}>
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary @2xl:size-11 [&_svg]:size-4 @2xl:[&_svg]:size-5">{icon}</span>
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary @2xl:size-11 [&_svg]:size-4 @2xl:[&_svg]:size-5">{icon}</span>
       <div className="min-w-0 text-xs @2xl:text-sm">{children}</div>
     </div>
   )
 }
 
 function AdherenceRing({ percent }: { percent: number | null }) {
-  const radius = 20
-  const circumference = 2 * Math.PI * radius
-  const filled = percent === null ? 0 : Math.min(100, percent) / 100
-
   return (
-    <span className="relative flex size-12 shrink-0 items-center justify-center @2xl:size-14">
-      <svg viewBox="0 0 48 48" className="absolute inset-0 -rotate-90" aria-hidden="true">
-        <circle cx="24" cy="24" r={radius} fill="none" stroke="var(--border)" strokeWidth="4" />
-        <circle
-          cx="24"
-          cy="24"
-          r={radius}
-          fill="none"
-          stroke="var(--success)"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeDasharray={`${filled * circumference} ${circumference}`}
-        />
-      </svg>
-      <span className="font-mono text-xs font-semibold tnum text-foreground">{percent === null ? "—" : `${percent}%`}</span>
-    </span>
+    <ProgressRing className="size-12 text-success-text @2xl:size-14" value={(percent ?? 0) / 100}>
+      <span className="text-xs font-bold tnum text-foreground">{percent === null ? "—" : `${percent}%`}</span>
+    </ProgressRing>
   )
 }
 
@@ -150,7 +134,7 @@ function KpiRow({ copy, dateLocale, detail }: { copy: HubCopy; dateLocale: Local
   const level = readinessLevel(readiness)
 
   return (
-    <div className="grid grid-cols-2 gap-3 @5xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 @lg:gap-4 @5xl:grid-cols-4">
       <div className={KPI_CARD}>
         <AdherenceRing percent={percent} />
         <div className="min-w-0 text-xs @2xl:text-sm">
@@ -160,7 +144,7 @@ function KpiRow({ copy, dateLocale, detail }: { copy: HubCopy; dateLocale: Local
         </div>
       </div>
       <Kpi icon={<Dumbbell />}>
-        <p className="font-mono text-lg font-semibold tnum text-foreground">{week.completedSessions}</p>
+        <p className="text-2xl font-bold tracking-tight tnum text-foreground">{week.completedSessions}</p>
         <p className="text-muted-foreground">{copy.sessionsThisWeek}</p>
         {lastWeekCompletedSessions != null ? (
           <p className={cn("flex items-center gap-1 text-xs", trend > 0 ? "text-success-text" : trend < 0 ? "text-warning-text" : "text-muted-foreground")}>
@@ -185,7 +169,7 @@ function KpiRow({ copy, dateLocale, detail }: { copy: HubCopy; dateLocale: Local
         ) : null}
       </Kpi>
       <Kpi icon={<Zap />}>
-        <p className="font-mono text-lg font-semibold tnum text-foreground">
+        <p className="text-2xl font-bold tracking-tight tnum text-foreground">
           {formatReadinessScore(readiness)}
           <span className="text-xs font-normal text-muted-foreground">/100</span>
         </p>
@@ -250,8 +234,6 @@ function TodayStatusCard({ copy, dateLocale, detail }: { copy: HubCopy; dateLoca
 /* ─── Current & assigned programs (unified) ───────────────────────────── */
 
 function CurrentProgramCard({
-  assignError,
-  assignNotice,
   copy,
   dateLocale,
   detail,
@@ -259,8 +241,6 @@ function CurrentProgramCard({
   onRemoveProgram,
   removingProgramId,
 }: {
-  assignError: string | null
-  assignNotice: string | null
   copy: HubCopy
   dateLocale: Locale
   detail: CoachTraineeDetail
@@ -276,7 +256,7 @@ function CurrentProgramCard({
     : []
 
   const headerAction = (
-    <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 rounded-lg" onClick={onOpenAssignProgram}>
+    <Button type="button" variant="outline" size="sm" className="h-9 gap-1.5 rounded-xl pointer-coarse:min-h-11" onClick={onOpenAssignProgram}>
       <CalendarPlus className="size-3.5" aria-hidden="true" />
       {copy.assignProgram}
     </Button>
@@ -284,13 +264,10 @@ function CurrentProgramCard({
 
   if (!primaryProgram) {
     return (
-      <Card icon={<ClipboardList />} title={copy.currentProgram} action={headerAction} dataTour="coach-client-actions">
-        {assignError ? (
-          <p className="mb-3 rounded-lg border border-destructive/30 bg-destructive-soft px-3 py-2 text-xs text-destructive-text">{assignError}</p>
-        ) : null}
+      <Card icon={<ClipboardList />} title={copy.currentProgram} dataTour="coach-client-actions">
         <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border px-4 py-6 text-center">
           <p className="text-sm text-muted-foreground">{copy.noProgramCopy}</p>
-          <Button type="button" variant="outline" size="sm" className="mt-3 gap-1.5 rounded-xl" onClick={onOpenAssignProgram}>
+          <Button type="button" variant="outline" size="sm" className="mt-3 gap-1.5 rounded-xl pointer-coarse:min-h-11" onClick={onOpenAssignProgram}>
             <CalendarPlus className="size-4" aria-hidden="true" />
             {copy.assignProgram}
           </Button>
@@ -301,20 +278,16 @@ function CurrentProgramCard({
 
   // Week 1 starts on the program's start date, else on the day it was assigned.
   const assignedAt = primaryProgram.assignedTrainees.find((trainee) => trainee.id === detail.trainee.id)?.assignedAt
-  const anchor = primaryProgram.startDate ? parseDayKey(primaryProgram.startDate) : assignedAt ?? null
-  const elapsedWeeks = anchor && clientNow ? Math.floor((clientNow.now.getTime() - anchor.getTime()) / (7 * 86_400_000)) : null
-  const currentWeek = elapsedWeeks === null ? null : Math.min(primaryProgram.duration, Math.max(1, elapsedWeeks + 1))
+  const anchorKey = primaryProgram.startDate ?? (assignedAt ? formatDateKey(assignedAt) : null)
+  const anchor = anchorKey ? parseDayKey(anchorKey) : null
+  const elapsedWeeks = anchor && clientNow ? Math.floor((parseDayKey(clientNow.todayKey).getTime() - anchor.getTime()) / (7 * 86_400_000)) : null
+  const currentWeek = elapsedWeeks === null ? null : Math.min(primaryProgram.duration, Math.max(0, elapsedWeeks + 1))
+  const completed = elapsedWeeks !== null && elapsedWeeks >= primaryProgram.duration
   const progress = currentWeek === null ? 0 : Math.round((currentWeek / Math.max(1, primaryProgram.duration)) * 100)
   const { week } = detail.overview
 
   return (
     <Card icon={<ClipboardList />} title={copy.currentProgram} action={headerAction} dataTour="coach-client-actions">
-      {assignError ? (
-        <p className="mb-3 rounded-lg border border-destructive/30 bg-destructive-soft px-3 py-2 text-xs text-destructive-text">{assignError}</p>
-      ) : null}
-      {assignNotice ? (
-        <p className="mb-3 rounded-lg border border-primary/20 bg-primary-soft px-3 py-2 text-xs text-primary">{assignNotice}</p>
-      ) : null}
 
       <div className="flex items-start gap-3">
         <Link
@@ -326,8 +299,8 @@ function CurrentProgramCard({
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-1.5">
-              <span className="text-base font-semibold text-foreground">{primaryProgram.name}</span>
-              {!primaryProgram.archivedAt ? (
+              <span className="text-base font-semibold text-foreground [overflow-wrap:anywhere]">{primaryProgram.name}</span>
+              {!primaryProgram.archivedAt && currentWeek !== 0 && !completed ? (
                 <span className="rounded-full bg-primary-soft px-2 py-0.5 text-micro font-semibold text-primary">{copy.active}</span>
               ) : null}
               {primaryProgram.forkedFromProgramId ? (
@@ -339,11 +312,11 @@ function CurrentProgramCard({
             <span className="mt-0.5 block text-xs text-muted-foreground">
               {copy.programMeta(primaryProgram.duration, primaryProgram.workoutsPerWeek)}
               {anchor
-                ? ` · ${copy.startedOn(anchor.toLocaleDateString(dateLocale.code, { day: "numeric", month: "short", year: "numeric", timeZone: primaryProgram.startDate ? "UTC" : undefined }))}`
+                ? ` · ${copy.startedOn(anchor.toLocaleDateString(dateLocale.code, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }))}`
                 : ""}
             </span>
             {primaryProgram.description ? (
-              <span className="mt-1 line-clamp-2 block text-xs text-muted-foreground">{primaryProgram.description}</span>
+              <span className="mt-1 line-clamp-2 text-xs [overflow-wrap:anywhere] text-muted-foreground">{primaryProgram.description}</span>
             ) : null}
           </span>
         </Link>
@@ -391,13 +364,21 @@ function CurrentProgramCard({
       </div>
 
       <div className="mt-auto pt-4">
-        <div className="flex items-center justify-between gap-3 text-sm">
-          <span className="font-medium text-foreground">{currentWeek === null ? " " : copy.weekOf(currentWeek, primaryProgram.duration)}</span>
-          <span className="font-mono text-xs tnum text-muted-foreground">{progress}%</span>
-        </div>
-        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
-          <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${progress}%` }} />
-        </div>
+        {currentWeek !== null && (
+          <>
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <span className="font-medium text-foreground">
+                {currentWeek === 0 ? messages.coach.currentWeekNotStarted : completed
+                  ? messages.coach.currentWeekCompleted
+                  : copy.weekOf(currentWeek, primaryProgram.duration)}
+              </span>
+              <span className="text-xs tnum text-muted-foreground">{progress}%</span>
+            </div>
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={primaryProgram.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+              <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: progress + "%" }} />
+            </div>
+          </>
+        )}
         <p className="mt-2 text-xs text-muted-foreground">{copy.sessionsCompletedThisWeek(week.completedSessions, week.plannedSessions)}</p>
       </div>
 
@@ -408,7 +389,7 @@ function CurrentProgramCard({
             {otherPrograms.map((program) => (
               <li
                 key={program.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface-subtle px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface-subtle px-3 py-2"
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-foreground">{program.name}</p>
@@ -752,7 +733,7 @@ function CoachNotesCard({ copy, dateLocale, notes, onNotesChange, traineeId }: {
               </span>
               <div className="min-w-0 flex-1 @2xl:flex @2xl:gap-6">
                 <div className="shrink-0 @2xl:w-36">
-                  <p className="text-sm font-semibold text-foreground">{note.coachName}</p>
+                  <p className="text-sm font-semibold text-foreground [overflow-wrap:anywhere]">{note.coachName}</p>
                   <p className="text-xs text-muted-foreground">
                     {new Date(note.createdAt).toLocaleDateString(dateLocale.code, { day: "numeric", month: "short", year: "numeric" })}
                   </p>
@@ -760,7 +741,7 @@ function CoachNotesCard({ copy, dateLocale, notes, onNotesChange, traineeId }: {
                 {editing === note.id ? (
                   <div className="mt-2 min-w-0 flex-1 @2xl:mt-0">{form}</div>
                 ) : (
-                  <p className="mt-1 min-w-0 flex-1 whitespace-pre-line text-sm text-muted-foreground @2xl:mt-0">{note.body}</p>
+                  <p className="mt-1 min-w-0 flex-1 whitespace-pre-line text-sm text-muted-foreground [overflow-wrap:anywhere] @2xl:mt-0">{note.body}</p>
                 )}
               </div>
               {editing === note.id ? null : (
@@ -795,8 +776,6 @@ type Locale = typeof enUS
  * consistency) live in the dedicated Progress tab.
  */
 export function TraineeOverview({
-  assignError,
-  assignNotice,
   detail,
   onNotesChange,
   onOpenAssignProgram,
@@ -805,8 +784,6 @@ export function TraineeOverview({
   onViewProgress,
   removingProgramId,
 }: {
-  assignError: string | null
-  assignNotice: string | null
   detail: CoachTraineeDetail
   onNotesChange: (notes: CoachNote[]) => void
   onOpenAssignProgram: () => void
@@ -826,8 +803,6 @@ export function TraineeOverview({
       <div className="grid gap-4 @4xl:grid-cols-2">
         <TodayStatusCard copy={copy} dateLocale={dateLocale} detail={detail} />
         <CurrentProgramCard
-          assignError={assignError}
-          assignNotice={assignNotice}
           copy={copy}
           dateLocale={dateLocale}
           detail={detail}

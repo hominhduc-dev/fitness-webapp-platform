@@ -5,11 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation"
 import {
   CalendarDays,
   Check,
-  ChevronDown,
+  ChevronLeft,
   ChevronRight,
   ClipboardPaste,
   Copy,
-  Dumbbell,
   FileText,
   Info,
   Loader2,
@@ -18,11 +17,10 @@ import {
   Search,
   Sparkles,
   Target,
-  Trash2,
   UserPlus,
   X,
 } from "lucide-react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import {
   NEW_PROGRAM_SERVER_VERSION,
@@ -42,13 +40,16 @@ import {
   type Schedule,
   type StoredProgramDraft,
 } from "@/components/coach/program-draft-storage"
-import { layoutLoadedSchedule, makeEmptySchedule, resizeScheduleWeeks, resolveWeekPasteBlock } from "@/components/coach/program-schedule"
+import { applyWeekScope, layoutLoadedSchedule, makeEmptySchedule, planWeekSave, resizeScheduleWeeks, resolveWeekPasteBlock } from "@/components/coach/program-schedule"
+import { ProgramSaveScopeDialog } from "@/components/coach/program-save-scope-dialog"
 import { useAuth } from "@/components/providers/auth-provider"
 import { useCoachData, useCoachMutation } from "@/lib/queries/coach-data"
 import { useExercises } from "@/lib/queries/exercises"
 import { queryKeys } from "@/lib/queries/keys"
 import { useLocale } from "@/components/providers/locale-provider"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { TraineeSelectList } from "./trainee-select-list"
+import { programSteps } from "@/lib/i18n/messages/program-steps"
+import { programImportMessages } from "@/lib/i18n/messages/program-import"
 import { Button } from "@/components/ui/button"
 import { ImportProgramMenu, type ProgramImportSource } from "./import-program-menu"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -69,7 +70,6 @@ import {
   clampWeeks,
   resolveCurrentWeekProgress,
   resolveProgramAnchor,
-  type CurrentWeekProgress,
 } from "@/lib/fitness/program-week"
 import { normalizeSetIntensityAssignments, readSetIntensityAssignments } from "@/lib/workout/intensity-tag"
 import { buildBackOffSetTargets, readBackOffTarget } from "@/lib/workout/per-set-target"
@@ -87,6 +87,7 @@ import { cn } from "@/lib/utils"
 import { ExportProgramLogsDialog } from "@/components/coach/export-program-logs-dialog"
 import { RoutineBuilderDialog, type RoutineDraftData, type RoutineExerciseDraft } from "@/components/workout/routine-builder-dialog"
 import { TAG_DOT_COLOR } from "@/lib/fitness/routine-tag"
+import { ProgramWeekSheet } from "@/components/coach/program-week-sheet"
 import { SessionSlotGrid, swapDaySlots, type SessionSlotView } from "@/components/coach/session-slot-grid"
 import { useBodyScrollLock } from "@/components/ui/use-body-scroll-lock"
 import { TRAINING_GOAL_OPTIONS } from "@/lib/training-goals"
@@ -187,16 +188,6 @@ function resolveInitialActiveWeek(assignedAt: unknown, totalWeeks: number) {
   return progress?.kind === "completed" ? Math.max(0, clampWeeks(totalWeeks) - 1) : 0
 }
 
-
-function getInitials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .map((value) => value[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase()
-}
 
 function resolveExerciseOptionForEditor(
   workoutExercise: CoachProgram["workouts"][number]["exercises"][number],
@@ -359,6 +350,12 @@ function RoutineDot({ tag }: { tag: RoutineTag }) {
 
 // ─── Converters: coach Routine ↔ shared RoutineDraftData ────────────────────
 
+const DRAFT_WRITE_DELAY_MS = 400
+
+function getDraftContent(formSnapshot: string, routineDrafts: Record<string, RoutineDraftData>) {
+  return `${formSnapshot}\n${stableStringify(routineDrafts)}`
+}
+
 function routineToDraft(routine: Routine): RoutineDraftData {
   return {
     id: routine.id,
@@ -460,13 +457,13 @@ function RoutinePickerDialog({
     <Dialog open={open} onOpenChange={(nextOpen) => (!nextOpen ? onClose() : undefined)}>
       <DialogContent
         showCloseButton={false}
-        overlayClassName="z-[65] bg-foreground/25 backdrop-blur-[2px]"
+        overlayClassName="z-[85] bg-foreground/25 backdrop-blur-[2px]"
         className="z-[90] flex max-h-[72svh] min-h-0 flex-col overflow-hidden rounded-xl border-border p-0 shadow-[var(--glass-shadow)] sm:max-w-[400px]"
       >
         <DialogHeader className="border-b border-border px-5 pb-3 pt-5 text-left">
           <div className="flex items-center justify-between gap-3">
             <DialogTitle className="text-base font-semibold">{messages.coach.pickRoutine}</DialogTitle>
-            <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} className="-mr-1 -mt-1">
+            <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label={messages.common.cancel} className="-mr-1 -mt-1">
               <X className="h-4 w-4" />
             </Button>
           </div>
@@ -515,7 +512,7 @@ function RoutinePickerDialog({
                   type="button"
                   title={messages.coach.editRoutine}
                   onClick={() => onEditLibraryRoutine(routine)}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                 </button>
@@ -552,7 +549,17 @@ export function ProgramEditor({
 
   const [programName, setProgramName] = useState("")
   const [startDate, setStartDate] = useState("")
-  const [isDetailsExpanded, setIsDetailsExpanded] = useState(!programId)
+  const [step, setStep] = useState(programId ? 1 : 0)
+  const copy = programSteps[locale]
+  const levels = programImportMessages[locale].difficulty
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const navigate = (index: number) => {
+    setStep(index)
+    if (bodyRef.current) {
+      bodyRef.current.scrollTop = 0
+      bodyRef.current.focus()
+    }
+  }
   // As a modal the editor covers the page: the list behind it must stay put,
   // and only the editor's own body scroll.
   useBodyScrollLock(Boolean(onClose))
@@ -579,11 +586,23 @@ export function ProgramEditor({
   const [googleSheetConflict, setGoogleSheetConflict] = useState<CoachProgram["googleSheetConflict"]>(null)
   const [routineLibrary, setRoutineLibrary] = useState<Routine[]>([])
   const [schedule, setSchedule] = useState<Schedule>(() => makeEmptySchedule(8))
+  const [originalSchedule, setOriginalSchedule] = useState<Schedule>([])
+  const [saveScope, setSaveScope] = useState<ReturnType<typeof planWeekSave>>(null)
   const [activeWeek, setActiveWeek] = useState(0)
+  const activeWeekButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const button = activeWeekButton.current
+    const strip = button?.parentElement
+    if (!button || !strip || strip.scrollWidth <= strip.clientWidth) return
+    const { left, right } = button.getBoundingClientRect()
+    const bounds = strip.getBoundingClientRect()
+    if (left < bounds.left || right > bounds.right) {
+      strip.scrollLeft += left - bounds.left - (strip.clientWidth - button.offsetWidth) / 2
+    }
+  }, [activeWeek, step, schedule.length])
   const [copiedWeekIndex, setCopiedWeekIndex] = useState<number | null>(null)
   const [pickerSlot, setPickerSlot] = useState<PickerSlot | null>(null)
   const [builderMode, setBuilderMode] = useState<BuilderMode | null>(null)
-  const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false)
 
   // The saved fields of the session the RoutineBuilderDialog edits (slot or library edit)
   const builderSavedDraft = useMemo((): RoutineDraftData | undefined => {
@@ -598,8 +617,6 @@ export function ProgramEditor({
     }
     return undefined  // "create" mode → empty form
   }, [builderMode, schedule, routineLibrary])
-  const [clientQuery, setClientQuery] = useState("")
-  const isLoadingPage = Boolean(programId && programQuery.isPending)
   const [isSaving, setIsSaving] = useState(false)
   const [isRestoring, setIsRestoring] = useState(false)
   const [isUnlinkingGoogleSheet, setIsUnlinkingGoogleSheet] = useState(false)
@@ -609,7 +626,10 @@ export function ProgramEditor({
   // Initialize the editable draft once per program/adjustment target. Background
   // refetches update the query cache without replacing unsaved form values.
   const draftIdentity = `${programId ?? "new"}:${adjustForTraineeId ?? ""}`
-  if (programQuery.data && initializedProgram !== draftIdentity) {
+  // A prefetched detail can be invalidated by reassignment. Never seed the
+  // editor with the previous assignee while its replacement is loading.
+  const needsDetail = Boolean(programId && initializedProgram !== draftIdentity)
+  if (needsDetail && programQuery.data && !programQuery.isFetching && !programQuery.error) {
     const program = programQuery.data
     const nextExerciseOptions = exercisesQuery.data ?? initialExerciseOptions
     setInitializedProgram(draftIdentity)
@@ -633,6 +653,8 @@ export function ProgramEditor({
           setGoogleSheetConflict(program.googleSheetConflict ?? null)
           setRoutineLibrary(mapped.routines)
           setSchedule(mapped.schedule)
+          setOriginalSchedule(mapped.schedule)
+          setSaveScope(null)
 
           // Default to the trainee's current week of progress so coaches land on the right week.
           const targetTrainee = adjustForTraineeId
@@ -645,13 +667,14 @@ export function ProgramEditor({
   }
 
   // ─── Unsaved draft ───────────────────────────────────────────────────────
-  // Edits live in memory until "Save". A copy goes to localStorage on every
-  // change, so closing the editor, a reload or leaving the page keeps them,
+  // Edits live in memory until "Save". A copy goes to localStorage shortly
+  // after each change, so closing the editor, a reload or leaving the page keeps them,
   // and the next opening of this program restores them.
   const { profile } = useAuth()
   const [draftTracking, setDraftTracking] = useState<DraftTracking | null>(null)
   const [routineDrafts, setRoutineDrafts] = useState<Record<string, RoutineDraftData>>({})
   const lastWrittenDraftRef = useRef<{ content: string; key: string } | null>(null)
+  const scheduledDraftWriteRef = useRef<{ key: string; write: () => void } | null>(null)
   const draftStorageKey = profile?.id ? getProgramDraftStorageKey(profile.id, programId, adjustForTraineeId) : null
   const serverVersion = useMemo(
     () => (programId ? (programQuery.data ? getProgramServerVersion(programQuery.data) : null) : NEW_PROGRAM_SERVER_VERSION),
@@ -671,7 +694,6 @@ export function ProgramEditor({
     }),
     [description, difficulty, duration, programGoal, programName, routineLibrary, schedule, selectedTraineeIds, startDate],
   )
-  const draftFormSnapshot = useMemo(() => stableStringify(draftForm), [draftForm])
 
   const applyDraftForm = (form: ProgramDraftForm) => {
     setProgramName(form.programName)
@@ -691,6 +713,7 @@ export function ProgramEditor({
   // initialization above), so that form is the baseline a draft differs from.
   const isFormInitialized = !programId || initializedProgram === draftIdentity
   if (draftStorageKey && serverVersion && isFormInitialized && draftTracking?.key !== draftStorageKey) {
+    const draftFormSnapshot = stableStringify(draftForm)
     const stored = readProgramDraft(draftStorageKey)
     const storedRoutineDrafts = stored ? pruneRoutineDrafts(stored.form, stored.routineDrafts) : {}
     const storedHasChanges = Boolean(
@@ -704,7 +727,7 @@ export function ProgramEditor({
       key: draftStorageKey,
       pending: stored && storedHasChanges && !canRestore ? stored : null,
       restoredAt: canRestore && stored ? stored.savedAt : null,
-      restoredContent: canRestore && stored ? stableStringify({ form: stored.form, routineDrafts: storedRoutineDrafts }) : null,
+      restoredContent: canRestore && stored ? getDraftContent(stableStringify(stored.form), storedRoutineDrafts) : null,
       serverVersion,
     })
     if (canRestore && stored) {
@@ -713,30 +736,62 @@ export function ProgramEditor({
     }
   }
 
+  const flushDraftWrite = useCallback(() => {
+    const scheduled = scheduledDraftWriteRef.current
+    scheduledDraftWriteRef.current = null
+    scheduled?.write()
+  }, [])
+
+  // Serializing a long program takes a while, so a burst of edits is written
+  // once, shortly after it ends.
   useEffect(() => {
+    // Edits still waiting for another program are written, not replaced.
+    if (scheduledDraftWriteRef.current && scheduledDraftWriteRef.current.key !== draftTracking?.key) flushDraftWrite()
     // While a conflicting draft waits for the coach, it is not overwritten.
     if (!draftTracking || draftTracking.pending) return
 
     const { key } = draftTracking
-    const drafts = pruneRoutineDrafts(draftForm, routineDrafts)
-    if (draftFormSnapshot === draftTracking.baseline && Object.keys(drafts).length === 0) {
-      clearProgramDraft(key)
-      lastWrittenDraftRef.current = null
-      return
+    const write = () => {
+      const drafts = pruneRoutineDrafts(draftForm, routineDrafts)
+      const formSnapshot = stableStringify(draftForm)
+      if (formSnapshot === draftTracking.baseline && Object.keys(drafts).length === 0) {
+        clearProgramDraft(key)
+        lastWrittenDraftRef.current = null
+        return
+      }
+
+      const content = getDraftContent(formSnapshot, drafts)
+      const previousContent =
+        lastWrittenDraftRef.current?.key === key ? lastWrittenDraftRef.current.content : draftTracking.restoredContent
+      // Unchanged content keeps its `savedAt`, which is when the coach last edited.
+      if (content === previousContent) return
+
+      writeProgramDraft(key, { form: draftForm, routineDrafts: drafts, savedAt: new Date().toISOString(), serverVersion: draftTracking.serverVersion })
+      lastWrittenDraftRef.current = { content, key }
     }
+    scheduledDraftWriteRef.current = { key, write }
+    const timer = setTimeout(flushDraftWrite, DRAFT_WRITE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [draftForm, draftTracking, flushDraftWrite, routineDrafts])
 
-    const content = stableStringify({ form: draftForm, routineDrafts: drafts })
-    const previousContent =
-      lastWrittenDraftRef.current?.key === key ? lastWrittenDraftRef.current.content : draftTracking.restoredContent
-    // Unchanged content keeps its `savedAt`, which is when the coach last edited.
-    if (content === previousContent) return
-
-    writeProgramDraft(key, { form: draftForm, routineDrafts: drafts, savedAt: new Date().toISOString(), serverVersion: draftTracking.serverVersion })
-    lastWrittenDraftRef.current = { content, key }
-  }, [draftForm, draftFormSnapshot, draftTracking, routineDrafts])
+  // Closing the editor, reloading or switching apps (iOS may then end the page
+  // without another event) must not lose the edits still waiting.
+  useEffect(() => {
+    const flushWhenHidden = () => {
+      if (document.visibilityState === "hidden") flushDraftWrite()
+    }
+    window.addEventListener("pagehide", flushDraftWrite)
+    document.addEventListener("visibilitychange", flushWhenHidden)
+    return () => {
+      window.removeEventListener("pagehide", flushDraftWrite)
+      document.removeEventListener("visibilitychange", flushWhenHidden)
+      flushDraftWrite()
+    }
+  }, [flushDraftWrite])
 
   const discardProgramDraft = () => {
     if (!draftTracking) return
+    scheduledDraftWriteRef.current = null
     applyDraftForm(draftTracking.baselineForm)
     setRoutineDrafts({})
     clearProgramDraft(draftTracking.key)
@@ -789,7 +844,8 @@ export function ProgramEditor({
   const completion = totalProgramSlots > 0 ? Math.min(100, Math.round((filledSessions / totalProgramSlots) * 100)) : 0
   const isArchived = archivedAt !== null
   const hasProgramName = programName.trim().length > 0
-  const canSave = hasProgramName && filledSessions > 0 && !isSaving && !isArchived
+  const multiple = !isAdjustMode && (assignedTrainees.length > 1 || (programQuery.data?.assignedTo?.length ?? 0) > 1)
+  const canSave = !multiple && hasProgramName && filledSessions > 0 && !isSaving && !isArchived
   const saveHint = !hasProgramName && filledSessions === 0
     ? messages.coach.programSaveNeedsNameAndSession
     : !hasProgramName
@@ -810,30 +866,27 @@ export function ProgramEditor({
         return routine
           ? {
               exerciseCount: routine.exercises.length,
-              exerciseNames: routine.exercises.map((exercise) => exercise.fallbackExerciseName ?? exercise.fallbackVariationName ?? "Exercise"),
+              exerciseNames: routine.exercises.map((exercise) => exercise.fallbackExerciseName ?? exercise.fallbackVariationName ?? copy.fallbackExercise),
               kind: "session",
               name: routine.name,
               tag: routine.tag,
             }
           : { kind: "empty" }
       }),
-    [activeWeekSlots],
+    [activeWeekSlots, copy.fallbackExercise],
   )
   const dayLabels = useMemo(() => getDayLabels(locale), [locale])
 
   // Compute the trainee's progress through the program (which week they're "currently" in).
   // Uses the adjust-mode trainee when set; otherwise the first assigned trainee.
   // Returns null if no assignment / before start / after program end.
-  const currentWeekProgress = useMemo<CurrentWeekProgress>(() => {
-    const targetTrainee = adjustForTraineeId
-      ? assignedTrainees.find((t) => t.id === adjustForTraineeId)
-      : assignedTrainees[0]
-
-    return resolveCurrentWeekProgress(
-      resolveProgramAnchor(startDate || undefined, targetTrainee?.assignedAt),
-      totalWeeks,
-    )
-  }, [assignedTrainees, adjustForTraineeId, startDate, totalWeeks])
+  const progressTrainee = adjustForTraineeId
+    ? assignedTrainees.find((t) => t.id === adjustForTraineeId)
+    : assignedTrainees[0]
+  const currentWeekProgress = resolveCurrentWeekProgress(
+    resolveProgramAnchor(startDate || undefined, progressTrainee?.assignedAt),
+    totalWeeks,
+  )
 
   const currentWeekIndex = currentWeekProgress?.kind === "active" ? currentWeekProgress.weekIndex : null
   const pasteBlock = resolveWeekPasteBlock({
@@ -845,18 +898,6 @@ export function ProgramEditor({
     targetWeekIndex: activeWeek,
   })
   const canPasteCopiedWeek = pasteBlock === null
-
-  const filteredTrainees = useMemo(() => {
-    const normalized = clientQuery.trim().toLowerCase()
-
-    if (!normalized) {
-      return traineeOptions
-    }
-
-    return traineeOptions.filter((trainee) =>
-      [trainee.name, trainee.email, trainee.phone ?? ""].join(" ").toLowerCase().includes(normalized),
-    )
-  }, [clientQuery, traineeOptions])
 
   const commitDuration = (rawValue: string) => {
     const parsed = Number(rawValue)
@@ -965,6 +1006,28 @@ export function ProgramEditor({
     setPickerSlot({ dayIndex, weekIndex: activeWeek })
   }
 
+  // A cell typed into the exercises sheet: the same write the session dialog makes, for one field.
+  const updateSlotExercise = (dayIndex: number, exerciseId: string, patch: Partial<RoutineExercise>) => {
+    const routine = schedule[activeWeek]?.[dayIndex]?.routine
+    if (!routine) return
+    const updated: Routine = {
+      ...routine,
+      exercises: routine.exercises.map((exercise) => {
+        if (exercise.id !== exerciseId) return exercise
+        const next = { ...exercise, ...patch }
+        return patch.sets != null
+          ? { ...next, setIntensityTags: normalizeSetIntensityAssignments(next.setIntensityTags, next.sets) }
+          : next
+      }),
+    }
+    setSchedule((current) =>
+      current.map((week, weekIndex) =>
+        weekIndex === activeWeek ? week.map((slot, index) => (index === dayIndex ? { routine: updated } : slot)) : week,
+      ),
+    )
+    setRoutineLibrary((current) => current.map((item) => (item.id === updated.id ? updated : item)))
+  }
+
   const editSlot = (dayIndex: number) =>
     setBuilderMode({ kind: "edit-slot", slot: { dayIndex, weekIndex: activeWeek } })
 
@@ -1005,19 +1068,10 @@ export function ProgramEditor({
     setNotice(messages.coach.pasteWeekNotice(copiedWeekIndex + 1, activeWeek + 1))
   }
 
-  const toggleTraineeAssignment = (traineeId: string, checked: boolean) => {
-    if (isAdjustMode && adjustForTraineeId) {
-      setSelectedTraineeIds(checked ? [adjustForTraineeId] : [])
-      return
-    }
-
-    // A program belongs to a single trainee: picking one replaces the other.
-    setSelectedTraineeIds(checked ? [traineeId] : [])
-  }
-  const selectedTraineeName = traineeOptions.find((trainee) => trainee.id === selectedTraineeIds[0])?.name
-
-  const buildProgramPayload = (): CreateCoachProgramInput => {
-    const workouts = schedule.flatMap((week, weekIndex) =>
+  const selectedTraineeName = [...traineeOptions, ...assignedTrainees].find((t) => t.id === selectedTraineeIds[0])?.name
+  const goal = PROGRAM_GOAL_OPTIONS.find((option) => option.value === programGoal)?.[locale] ?? programGoal
+  const buildProgramPayload = (weeks: Schedule): CreateCoachProgramInput => {
+    const workouts = weeks.flatMap((week, weekIndex) =>
       week.flatMap((slot, dayIndex) => {
         const routine = slot?.routine
 
@@ -1116,7 +1170,7 @@ export function ProgramEditor({
     }
   }
 
-  const handleSaveProgram = async () => {
+  const handleSaveProgram = async (selectedWeeks?: number[]) => {
     if (!canSave) {
       return
     }
@@ -1126,10 +1180,21 @@ export function ProgramEditor({
       return
     }
 
+    const scope = selectedWeeks ? saveScope : programId && schedule.length > 1
+      ? planWeekSave(originalSchedule, schedule, activeWeek,
+          currentWeekProgress?.kind === "completed" ? schedule.length : currentWeekIndex)
+      : null
+    if (scope && !selectedWeeks && (scope.targets.length || scope.emptied.length)) {
+      setSaveScope(scope)
+      return
+    }
+    setSaveScope(null)
     let payload: CreateCoachProgramInput
 
     try {
-      payload = buildProgramPayload()
+      payload = buildProgramPayload(scope
+        ? applyWeekScope(originalSchedule, schedule, scope.source, selectedWeeks ?? [])
+        : schedule)
     } catch (buildError) {
       setError(buildError instanceof Error ? buildError.message : messages.coach.programNormalizeError)
       return
@@ -1148,6 +1213,8 @@ export function ProgramEditor({
             : await createProgram.mutateAsync([payload])
 
       if (draftTracking) {
+        // Closing the editor would otherwise write the saved edits back as a draft.
+        scheduledDraftWriteRef.current = null
         clearProgramDraft(draftTracking.key)
         // Re-reads the (now empty) draft and takes the saved form as the new baseline.
         setDraftTracking(null)
@@ -1178,14 +1245,27 @@ export function ProgramEditor({
 
   const isModal = Boolean(onClose)
 
-  if (programQuery.error) return <div role="alert">{programQuery.error.message}</div>
-
-  if (isLoadingPage) {
-    return <div className="flex min-h-[50vh] items-center justify-center text-muted-foreground">{messages.coach.loadingProgram}</div>
+  if (needsDetail) {
+    const failure = programQuery.error
+    return (
+      <div className={cn("grid place-items-center p-4", isModal ? "fixed inset-0 z-[80] bg-overlay-soft" : "min-h-[50vh]")}>
+        <div className="w-full max-w-md space-y-4 rounded-2xl border border-border bg-card p-5">
+          {failure ? (
+            <p role="alert" className="text-sm text-destructive-text">{messages.coach.loadProgramError}</p>
+          ) : (
+            <p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin" />{messages.coach.loadingProgram}</p>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            {onClose && <Button variant="outline" onClick={onClose}>{messages.common.cancel}</Button>}
+            {failure && <Button onClick={() => void programQuery.refetch()}>{messages.coach.programLibraryCopy.retry}</Button>}
+          </div>
+        </div>
+      </div>
+    )
   }
 
   const weekPicker = (
-    <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-0.5 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto px-0.5 pb-0.5 pt-2 [scrollbar-width:none] sm:gap-2 [&::-webkit-scrollbar]:hidden">
       {Array.from({ length: totalWeeks }).map((_, index) => {
         const week = schedule[index] ?? []
         const weekTotal = week.filter((slot) => slot !== null).length
@@ -1198,10 +1278,12 @@ export function ProgramEditor({
           <button
             key={index}
             type="button"
+            ref={isActive ? activeWeekButton : undefined}
+            aria-pressed={isActive}
             onClick={() => setActiveWeek(index)}
             title={isCurrentWeek ? messages.coach.currentlyOnWeek(index + 1, totalWeeks) : undefined}
             className={cn(
-              "relative flex h-10 min-w-[60px] items-center justify-center rounded-xl border px-4 font-mono text-sm font-semibold transition-all duration-150 ease-[cubic-bezier(.2,.7,.2,1)]",
+              "relative flex h-10 min-w-11 items-center justify-center rounded-xl border px-1 font-mono text-sm font-semibold transition-colors sm:min-w-[60px] sm:px-4",
               isActive
                 ? "border-primary bg-primary text-primary-foreground shadow-sm"
                 : "border-input bg-background/70 text-foreground hover:bg-muted",
@@ -1224,9 +1306,10 @@ export function ProgramEditor({
   return (
     <div
       className={cn(
+        // A full-screen backdrop filter is expensive to composite while the sheet scrolls.
         isModal
-          ? "fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto overscroll-contain bg-background/55 p-2 backdrop-blur-md sm:p-6"
-          : "mx-auto w-full max-w-[880px] pb-8",
+          ? "fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto overscroll-contain bg-background/85 p-2 sm:p-6"
+          : "mx-auto w-full max-w-[1480px] pb-8",
       )}
       aria-busy={isSaving}
     >
@@ -1243,20 +1326,14 @@ export function ProgramEditor({
       <div
         data-tour={programId ? "coach-workout-builder" : undefined}
         className={cn(
-          "glass-surface flex w-full max-w-[min(1480px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl border border-border/80 bg-card shadow-[var(--glass-shadow)]",
-          isModal && "h-[calc(100svh-1rem)] max-h-[980px] sm:h-auto sm:max-h-[calc(100svh-3rem)]",
+          "flex w-full flex-col overflow-hidden rounded-3xl border border-border/80 bg-(--glass-solid) shadow-[var(--glass-shadow)]",
+          step === 1 || step === 2 ? "max-w-7xl" : "max-w-4xl",
+          isModal && "max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-3rem)]",
         )}
       >
         <div className="shrink-0 bg-background/25 px-4 pb-3 pt-4 sm:px-6 md:px-8 md:pb-2.5 md:pt-3.5">
           <div className="mb-4 flex items-start justify-between gap-4 md:mb-3 md:items-center">
             <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary-soft text-primary">
-                  <Dumbbell className="h-3.5 w-3.5" />
-                </span>
-                <span className="h-5 w-px bg-border" aria-hidden="true" />
-                {isAdjustMode ? messages.coach.adjustProgram : programId ? messages.coach.editProgram : messages.coach.newProgram}
-              </p>
               <div className="md:flex md:items-baseline md:gap-3">
               <h1 className="mt-2 truncate text-2xl font-semibold leading-tight tracking-[-0.02em] text-foreground sm:text-3xl md:mt-1 md:text-2xl">
                 {programId ? programName.trim() || messages.coach.untitledProgram : messages.coach.createProgram}
@@ -1271,9 +1348,6 @@ export function ProgramEditor({
                 </p>
               ) : null}
               </div>
-              <p className="mt-1.5 text-sm text-muted-foreground md:hidden">
-                {messages.coach.programEditorDescription}
-              </p>
             </div>
             <div className="hidden shrink-0 flex-wrap items-center gap-2 md:flex">
               {!programId && onImportProgram ? (
@@ -1299,17 +1373,6 @@ export function ProgramEditor({
                   programStartDate={startDate || undefined}
                 />
               )}
-              <Button
-                type="button"
-                variant="outline"
-                className="rounded-xl border-primary/15 bg-primary-soft/50 text-foreground hover:bg-primary-soft"
-                disabled={isArchived}
-                onClick={() => setIsAssignDialogOpen(true)}
-              >
-                <UserPlus className="h-4 w-4" />
-                {selectedTraineeName ?? messages.coach.assignClients}
-                <ChevronRight className="h-4 w-4" />
-              </Button>
             </div>
             {onClose ? (
               <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label={messages.coach.closeEditor}>
@@ -1323,212 +1386,23 @@ export function ProgramEditor({
               </Button>
             )}
           </div>
-
-          {/* One surface for the details: on mobile its header is the collapse
-              toggle (with a one-line summary), so the title is not repeated
-              inside; from md up the fields are always shown. */}
-          <div className="rounded-2xl border border-border bg-card/80 p-2.5 shadow-sm sm:p-4 md:px-4 md:py-3">
-            <button
-              type="button"
-              className="flex w-full items-center justify-between gap-2 rounded-xl text-left md:hidden"
-              aria-expanded={isDetailsExpanded}
-              aria-controls="program-details-fields"
-              onClick={() => setIsDetailsExpanded((current) => !current)}
-            >
-              <span className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
-                  <CalendarDays className="h-4 w-4" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-foreground">{messages.coach.programDetails}</span>
-                  <span className="block truncate text-micro text-muted-foreground">
-                  {messages.coach.weeks(totalWeeks)} · {difficulty} · {PROGRAM_GOAL_OPTIONS.find((option) => option.value === programGoal)?.[locale] ?? programGoal}
-                  </span>
-                </span>
-              </span>
-              <ChevronDown
-                className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", isDetailsExpanded && "rotate-180")}
-              />
-            </button>
-
-            <div className="mt-2 flex min-w-0 items-center gap-1.5 md:hidden">
-              {!programId && onImportProgram ? (
-                <ImportProgramMenu compact onSelect={onImportProgram} />
-              ) : null}
-              {!programId && onGenerateWithAI ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  aria-label={messages.coach.generateWithAI}
-                  className="h-9 min-w-0 flex-1 shrink gap-1 rounded-lg bg-transparent px-2 text-xs sm:h-10 sm:flex-none sm:gap-2 sm:px-3 sm:text-sm"
-                  onClick={() => onGenerateWithAI(selectedTraineeIds[0] ?? null)}
-                  title={messages.coach.generateWithAI}
-                >
-                  <Sparkles className="h-4 w-4 shrink-0" />
-                  <span className="min-w-0 truncate sm:hidden">{messages.coach.generateWithAICompact}</span>
-                  <span className="hidden min-w-0 truncate sm:inline">{messages.coach.generateWithAI}</span>
-                </Button>
-              ) : null}
-              {programId && assignedTrainees.length > 0 ? (
-                <ExportProgramLogsDialog
-                  assignedTrainees={assignedTrainees}
-                  compactTrigger
-                  programDuration={Number(duration) || 8}
-                  programId={programId}
-                  programName={programName || messages.coach.program}
-                  programStartDate={startDate || undefined}
-                />
-              ) : null}
-              <Button
-                type="button"
-                variant="outline"
-                aria-label={selectedTraineeName ? `${messages.coach.assignClients}: ${selectedTraineeName}` : messages.coach.assignClients}
-                className="h-9 min-w-0 flex-1 shrink gap-1 rounded-lg bg-transparent px-2 text-xs sm:h-10 sm:flex-none sm:gap-2 sm:px-3 sm:text-sm"
-                disabled={isArchived}
-                onClick={() => setIsAssignDialogOpen(true)}
-                title={selectedTraineeName ?? messages.coach.assignClients}
-              >
-                <UserPlus className="h-4 w-4 shrink-0" />
-                {selectedTraineeName ? (
-                  <span className="max-w-24 min-w-0 truncate sm:max-w-none">{selectedTraineeName}</span>
-                ) : (
-                  <>
-                    <span className="min-w-0 truncate sm:hidden">{messages.coach.assignClientsCompact}</span>
-                    <span className="hidden min-w-0 truncate sm:inline">{messages.coach.assignClients}</span>
-                  </>
-                )}
-                <ChevronRight className="hidden h-4 w-4 sm:block" />
-              </Button>
-            </div>
-
-            <div
-              id="program-details-fields"
-              className={cn(
-                "mt-2 border-t border-border pt-2 md:mt-0 md:border-t-0 md:pt-0",
-                !isDetailsExpanded && "hidden md:block",
-                isArchived && "pointer-events-none opacity-60",
-              )}
-            >
-              <div className="grid grid-cols-2 items-start gap-x-2 gap-y-1.5 md:grid-cols-3 md:gap-x-4 md:gap-y-2.5 xl:grid-cols-[1.25fr_0.72fr_0.9fr_1fr_1fr_1.4fr]">
-                <label className="col-span-2 space-y-0.5 md:col-span-1 md:space-y-1" data-tour={programId ? undefined : "coach-workout-builder"}>
-                  <span className="text-micro font-medium text-muted-foreground md:text-xs">{messages.coach.programName} <span className="text-destructive-text">*</span></span>
-                  <span className="relative block">
-                    <FileText className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    value={programName}
-                    onChange={(event) => setProgramName(event.target.value)}
-                    placeholder={messages.coach.programNamePlaceholder}
-                      className="h-9 bg-background/65 pl-10 md:h-10"
-                  />
-                  </span>
-                </label>
-                <label className="space-y-0.5 md:space-y-1">
-                  <span className="text-micro font-medium text-muted-foreground md:text-xs">{messages.coach.programDuration} <span className="text-destructive-text">*</span></span>
-                  <div className="relative">
-                    <Input
-                      type="number"
-                      inputMode="numeric"
-                      min={MIN_WEEKS}
-                      max={MAX_WEEKS}
-                      value={durationDraft}
-                      onChange={(event) => setDurationDraft(event.target.value)}
-                      onBlur={(event) => commitDuration(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") {
-                          event.preventDefault()
-                          commitDuration(event.currentTarget.value)
-                          event.currentTarget.blur()
-                        }
-                      }}
-                      aria-label={messages.coach.weeks(totalWeeks)}
-                      className="h-9 bg-background/65 pr-14 tnum md:h-10 md:pr-16"
-                    />
-                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-micro text-muted-foreground md:text-xs">
-                      {messages.coach.weeksUnit}
-                    </span>
-                  </div>
-                </label>
-                <label className="space-y-0.5 md:space-y-1">
-                  <span className="text-micro font-medium text-muted-foreground md:text-xs">{messages.coach.programDifficulty} <span className="text-destructive-text">*</span></span>
-                  <Select value={difficulty} onValueChange={(value) => setDifficulty(value as CoachProgram["difficulty"])}>
-                    <SelectTrigger className="h-9 w-full bg-background/65 capitalize md:h-10">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className="z-[100] border-border bg-card">
-                      {DIFFICULTY_OPTIONS.map((option) => (
-                        <SelectItem key={option} value={option} className="capitalize">
-                          {option}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </label>
-                <label className="space-y-0.5 md:space-y-1">
-                  <span className="text-micro font-medium text-muted-foreground md:text-xs">
-                    {messages.coach.programGoalLabel} <span className="text-destructive-text">*</span>
-                  </span>
-                  <Select value={programGoal} onValueChange={setProgramGoal}>
-                    <SelectTrigger className="h-9 w-full bg-background/65 md:h-10">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className="z-[100] border-border bg-card">
-                      {PROGRAM_GOAL_OPTIONS.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option[locale]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </label>
-                <label className="space-y-0.5 md:space-y-1">
-                  <span className="flex items-center gap-1 text-micro font-medium text-muted-foreground md:text-xs">
-                    {messages.coach.programStartDate}
-                    <span className="hidden md:inline-flex" title={messages.coach.programStartDateHint}>
-                      <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    </span>
-                  </span>
-                  <Input
-                    type="date"
-                    value={startDate}
-                    onChange={(event) => setStartDate(event.target.value)}
-                    aria-describedby="program-start-date-hint"
-                    className="h-9 bg-background/65 tnum md:h-10"
-                  />
-                  <span id="program-start-date-hint" className="sr-only">
-                    {messages.coach.programStartDateHint}
-                  </span>
-                </label>
-                <label className="col-span-2 space-y-0.5 md:col-span-1 md:space-y-1">
-                  <span className="text-micro font-medium text-muted-foreground md:text-xs">{messages.coach.programFocus}</span>
-                  <span className="relative block">
-                    <Target className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  {/* pr clears the counter below: `200/200` is the widest it ever
-                      gets (font-mono + tnum, so the width is fixed) at 49px, plus
-                      its right-3 offset — 61px. pr-16 left 3px of that, which a
-                      font fallback would swallow. */}
-                  <Input
-                    value={description}
-                    onChange={(event) => setDescription(event.target.value)}
-                    placeholder={messages.coach.descriptionPlaceholder}
-                      className="h-9 bg-background/65 pl-10 pr-[4.5rem] text-sm md:h-10"
-                    disabled={isArchived}
-                    maxLength={200}
-                  />
-                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs text-muted-foreground tnum">
-                      {description.length}/200
-                    </span>
-                  </span>
-                </label>
-              </div>
-            </div>
-          </div>
-
+          <nav aria-label={messages.coach.programDetails} className="grid grid-cols-4 gap-1 rounded-2xl bg-muted p-1">
+            {copy.steps.map((label, index) => (
+              <button key={index} type="button" aria-current={step === index ? "step" : undefined}
+                onClick={() => navigate(index)}
+                className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl py-1 text-micro font-medium text-muted-foreground hover:bg-card/60 aria-[current=step]:bg-primary aria-[current=step]:text-primary-foreground sm:flex-row sm:gap-2 sm:text-sm">
+                <span aria-hidden="true" className="grid size-5 place-items-center rounded-full border border-current text-xs">{index + 1}</span>
+                {label}
+              </button>
+            ))}
+          </nav>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto bg-background/10 px-4 pb-3 sm:px-6 md:px-8 xl:flex xl:flex-col">
+        <div ref={bodyRef} tabIndex={-1} aria-label={copy.steps[step]} role="region" className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-4 outline-none sm:px-6 md:px-8">
+          {multiple && <p role="alert" className="mb-3 rounded-xl bg-warning-soft p-3 text-sm text-warning-text">{copy.multiple}</p>}
           {isArchived ? (
             <div className="mb-4 rounded-lg border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
-              Program này đã archive (chỉ đọc). Restore để chỉnh sửa.
+              {copy.archived}
             </div>
           ) : null}
           {googleSheetConflict ? (
@@ -1584,31 +1458,178 @@ export function ProgramEditor({
             </div>
           ) : null}
 
-          <section className="rounded-2xl border border-border bg-card/80 p-3.5 shadow-sm sm:p-4 xl:flex xl:min-h-0 xl:flex-1 xl:flex-col xl:py-3" data-tour="coach-workout-exercises">
+          {step === 0 && (
+            <fieldset disabled={isArchived} className="min-w-0 rounded-2xl border border-border p-3 sm:p-5">
+              <legend className="px-2 font-semibold">{messages.coach.programDetails}</legend>
+            <div className="mt-2 flex min-w-0 items-center gap-1.5 md:hidden">
+              {!programId && onImportProgram ? (
+                <ImportProgramMenu compact onSelect={onImportProgram} />
+              ) : null}
+              {!programId && onGenerateWithAI ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-label={messages.coach.generateWithAI}
+                  className="h-9 min-w-0 flex-1 shrink gap-1 rounded-lg bg-transparent px-2 text-xs sm:h-10 sm:flex-none sm:gap-2 sm:px-3 sm:text-sm"
+                  onClick={() => onGenerateWithAI(selectedTraineeIds[0] ?? null)}
+                  title={messages.coach.generateWithAI}
+                >
+                  <Sparkles className="h-4 w-4 shrink-0" />
+                  <span className="min-w-0 truncate sm:hidden">{messages.coach.generateWithAICompact}</span>
+                  <span className="hidden min-w-0 truncate sm:inline">{messages.coach.generateWithAI}</span>
+                </Button>
+              ) : null}
+              {programId && assignedTrainees.length > 0 ? (
+                <ExportProgramLogsDialog
+                  assignedTrainees={assignedTrainees}
+                  compactTrigger
+                  programDuration={Number(duration) || 8}
+                  programId={programId}
+                  programName={programName || messages.coach.program}
+                  programStartDate={startDate || undefined}
+                />
+              ) : null}
+            </div>
+              <div className="mt-3 grid grid-cols-2 items-start gap-x-2 gap-y-3 md:grid-cols-4 md:gap-x-4 md:gap-y-3">
+                <label className="col-span-2 space-y-0.5 md:col-span-2 md:space-y-1" data-tour={programId ? undefined : "coach-workout-builder"}>
+                  <span className="text-xs font-medium text-muted-foreground">{messages.coach.programName} <span className="text-destructive-text">*</span></span>
+                  <span className="relative block">
+                    <FileText className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={programName}
+                    onChange={(event) => setProgramName(event.target.value)}
+                    placeholder={messages.coach.programNamePlaceholder}
+                      className="h-9 bg-background/65 pl-10 md:h-10"
+                  />
+                  </span>
+                </label>
+                <label className="space-y-0.5 md:space-y-1">
+                  <span className="text-xs font-medium text-muted-foreground">{messages.coach.programDuration} <span className="text-destructive-text">*</span></span>
+                  <div className="relative">
+                    <Input
+                      type="number"
+                      inputMode="numeric"
+                      min={MIN_WEEKS}
+                      max={MAX_WEEKS}
+                      value={durationDraft}
+                      onChange={(event) => setDurationDraft(event.target.value)}
+                      onBlur={(event) => commitDuration(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault()
+                          commitDuration(event.currentTarget.value)
+                          event.currentTarget.blur()
+                        }
+                      }}
+                      aria-label={messages.coach.weeks(totalWeeks)}
+                      className="h-9 bg-background/65 pr-14 tnum md:h-10 md:pr-16"
+                    />
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-micro text-muted-foreground md:text-xs">
+                      {messages.coach.weeksUnit}
+                    </span>
+                  </div>
+                </label>
+                <label className="space-y-0.5 md:space-y-1">
+                  <span className="text-xs font-medium text-muted-foreground">{messages.coach.programDifficulty} <span className="text-destructive-text">*</span></span>
+                  <Select value={difficulty} onValueChange={(value) => setDifficulty(value as CoachProgram["difficulty"])}>
+                    <SelectTrigger className="h-9 w-full bg-background/65 md:h-10">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="z-[100] border-border bg-card">
+                      {DIFFICULTY_OPTIONS.map((option) => (
+                        <SelectItem key={option} value={option}>
+                          {levels[option]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </label>
+                <label className="space-y-0.5 md:space-y-1">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {messages.coach.programGoalLabel} <span className="text-destructive-text">*</span>
+                  </span>
+                  <Select value={programGoal} onValueChange={setProgramGoal}>
+                    <SelectTrigger className="h-9 w-full bg-background/65 md:h-10">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="z-[100] border-border bg-card">
+                      {PROGRAM_GOAL_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option[locale]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </label>
+                <label className="space-y-0.5 md:space-y-1">
+                  <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                    {messages.coach.programStartDate}
+                    <span className="hidden md:inline-flex" title={messages.coach.programStartDateHint}>
+                      <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    </span>
+                  </span>
+                  <Input
+                    type="date"
+                    value={startDate}
+                    onChange={(event) => setStartDate(event.target.value)}
+                    aria-describedby="program-start-date-hint"
+                    className="h-9 bg-background/65 tnum md:h-10"
+                  />
+                  <span id="program-start-date-hint" className="sr-only">
+                    {messages.coach.programStartDateHint}
+                  </span>
+                </label>
+                <label className="col-span-2 space-y-0.5 md:col-span-2 md:space-y-1">
+                  <span className="text-xs font-medium text-muted-foreground">{messages.coach.programFocus}</span>
+                  <span className="relative block">
+                    <Target className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  {/* pr clears the counter below: `200/200` is the widest it ever
+                      gets (font-mono + tnum, so the width is fixed) at 49px, plus
+                      its right-3 offset — 61px. pr-16 left 3px of that, which a
+                      font fallback would swallow. */}
+                  <Input
+                    value={description}
+                    onChange={(event) => setDescription(event.target.value)}
+                    placeholder={messages.coach.descriptionPlaceholder}
+                      className="h-9 bg-background/65 pl-10 pr-[4.5rem] text-sm md:h-10"
+                    disabled={isArchived}
+                    maxLength={200}
+                  />
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs text-muted-foreground tnum">
+                      {description.length}/200
+                    </span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+          )}
+          {(step === 1 || step === 2) && (
+          <section className={step === 2 ? "min-w-0" : "rounded-2xl border border-border bg-card/80 p-3.5 shadow-sm sm:p-4 xl:flex xl:min-h-0 xl:flex-1 xl:flex-col xl:py-3"} data-tour="coach-workout-exercises">
             {/* One row from lg up (title, week picker, actions) so the day grid
                 below gets the height instead of the chrome around it. */}
-            <div className="mb-4 flex flex-col gap-3 lg:mb-3 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
-              <div className="flex min-w-0 shrink-0 items-start gap-3 lg:items-center">
+            <div className={step === 2 ? "mb-3 flex min-w-0 items-center gap-4" : "mb-4 flex flex-col gap-3 lg:mb-3 xl:flex-row xl:flex-wrap xl:items-center xl:justify-between lg:gap-4"}>
+              <div className={cn("flex min-w-0 items-start gap-3 lg:max-w-xs lg:items-center", step === 2 && "hidden lg:flex")}>
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary lg:h-8 lg:w-8">
                   <CalendarDays className="h-4 w-4" />
                 </span>
                 <span className="min-w-0">
                   <span
                     className="block text-base font-semibold text-foreground"
-                    title={`${messages.coach.dragToRearrangeHint} ${messages.coach.copyWeekHint}`}
+                    title={`${messages.coach.dragToRearrangeHint} ${step === 1 ? copy.chooseDays : copy.exercises}`}
                   >
-                    {messages.coach.weeklyStructure}
+                    {step === 1 ? messages.coach.weeklyStructure : copy.steps[2]}
                   </span>
-                  <span className="mt-0.5 block text-sm text-muted-foreground lg:hidden">
-                    {messages.coach.copyWeekHint}
+                  <span className="mt-0.5 block text-sm text-muted-foreground">
+                    {step === 1 ? copy.chooseDays : copy.exercises}
                   </span>
                 </span>
               </div>
-              <div className="flex min-w-0 items-center gap-3 lg:flex-1">
+              <div className={cn("flex min-w-0 items-center gap-3 xl:min-w-60 xl:flex-1", step === 2 && "flex-1")}>
                 <p className="shrink-0 text-sm font-semibold text-muted-foreground">{messages.coach.week}</p>
                 {weekPicker}
               </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {step === 1 && (
+              <div className="flex flex-wrap items-center gap-2">
                 <Button type="button" variant="outline" className="rounded-xl bg-background/70" disabled={isArchived} onClick={copyActiveWeek}>
                   <Copy className="h-4 w-4" />
                   {messages.coach.copyWeek(activeWeek + 1)}
@@ -1624,21 +1645,19 @@ export function ProgramEditor({
                   <ClipboardPaste className="h-4 w-4" />
                   {copiedWeekIndex === null ? messages.coach.pasteWeek : messages.coach.pasteWeekHere(copiedWeekIndex + 1)}
                 </Button>
-                <Button type="button" variant="outline" className="rounded-xl bg-background/70" disabled>
-                  <Trash2 className="h-4 w-4" />
-                  {messages.coach.clearAllWeek}
-                </Button>
               </div>
+              )}
             </div>
             {/* A tooltip never shows on a phone: say on the page why paste is off. */}
-            {pasteBlock === "started" ? (
+            {step === 1 && pasteBlock === "started" ? (
               <p id="paste-week-locked" className="-mt-2 mb-4 text-sm text-muted-foreground lg:-mt-1 lg:mb-3">
                 {messages.coach.pasteWeekLocked}
               </p>
             ) : null}
 
+            {step === 1 ? (
             <SessionSlotGrid
-              className={cn("xl:min-h-0 xl:flex-1", isArchived && "pointer-events-none opacity-70")}
+              className={cn("xl:min-h-0 xl:flex-1", isArchived && "opacity-70")}
               dayLabels={dayLabels}
               disabled={isArchived}
               onEdit={editSlot}
@@ -1647,11 +1666,55 @@ export function ProgramEditor({
               onToggleRest={toggleRestForDay}
               views={sessionViews}
             />
+            ) : (
+              <ProgramWeekSheet
+                copy={copy}
+                dayLabels={dayLabels}
+                disabled={isArchived}
+                onAdd={openSlot}
+                onEdit={editSlot}
+                onExerciseChange={updateSlotExercise}
+                slots={activeWeekSlots}
+              />
+            )}
           </section>
+          )}
+          {step === 3 && (
+            <div className="grid gap-4 md:grid-cols-2">
+              <section className="min-w-0 rounded-2xl border border-border p-4">
+                <h2 className="break-words text-lg font-bold">{programName || messages.coach.untitledProgram}</h2>
+                <p className="mt-1 text-sm text-muted-foreground">{goal} · {levels[difficulty]} · {messages.coach.weeks(totalWeeks)}</p>
+                {startDate && <p className="mt-2 text-sm">{messages.coach.programStartDate} · {startDate}</p>}
+                {description && <p className="mt-2 break-words text-sm">{description}</p>}
+                {filledSessions < totalProgramSlots && <p className="mt-3 text-xs text-warning-text">{copy.unfilled}</p>}
+                {schedule.map((week, index) => (
+                  <button key={index} type="button" className="mt-3 flex w-full flex-wrap justify-between gap-2 rounded-xl bg-muted p-3 text-sm hover:bg-primary-soft"
+                    onClick={() => { setActiveWeek(index); navigate(2) }}>
+                    <span>{messages.coach.programWeek(index + 1)}</span>
+                    <span className="flex items-center gap-2">{copy.sessionCount(week.filter(slot => slot?.routine?.exercises.length).length)}<ChevronRight className="size-4" /></span>
+                  </button>
+                ))}
+              </section>
+              <section className="min-w-0 self-start rounded-2xl border border-border p-4">
+                <h2 className="flex items-center gap-2 font-semibold"><UserPlus className="size-4 text-primary" />{messages.coach.assignClients}</h2>
+                <p className="my-2 break-words text-sm text-muted-foreground">{multiple ? assignedTrainees.map(t => t.name).join(", ") : selectedTraineeName ?? messages.coach.oneTraineePerProgram}</p>
+                {!multiple && !isAdjustMode && !isArchived && (
+                  <>
+                    {assignedTrainees[0] && assignedTrainees[0].id !== selectedTraineeIds[0] && (
+                      <p role="status" className="mb-2 text-sm text-warning-text">{copy.replace(assignedTrainees[0].name)}</p>
+                    )}
+                    <TraineeSelectList selectedId={selectedTraineeIds[0] ?? null} listClassName="max-h-64"
+                      onSelect={id => setSelectedTraineeIds(id ? [id] : [])} trainees={traineeOptions} />
+                  </>
+                )}
+              </section>
+            </div>
+          )}
         </div>
 
-        <div className="grid shrink-0 grid-cols-1 gap-3 glass-veil border-t border-border/70 px-4 pb-[calc(0.9rem+env(safe-area-inset-bottom))] pt-4 sm:grid-cols-[1fr_auto] sm:items-center sm:px-6 md:px-8">
-          {!isArchived && saveHint ? (
+        <div className="grid shrink-0 grid-cols-1 gap-3 border-t border-border/70 bg-background/85 px-4 pb-[calc(0.9rem+env(safe-area-inset-bottom))] pt-4 sm:grid-cols-[1fr_auto] sm:items-center sm:px-6 md:px-8">
+          {step !== 3 ? <p role="status" className={cn("text-sm text-muted-foreground", step === 2 && "max-sm:sr-only")}>{step + 1} / 4 · {copy.steps[step]}</p> : (
+          !isArchived && saveHint ? (
             <p className="text-sm text-muted-foreground" role="status">{saveHint}</p>
           ) : (
             <div className="flex min-w-0 items-center gap-3">
@@ -1664,9 +1727,12 @@ export function ProgramEditor({
                 />
               </div>
             </div>
+          )
           )}
           <div className="grid grid-cols-2 gap-2.5 sm:flex sm:justify-end" data-tour="coach-workout-save">
-          {onClose ? (
+          {step > 0 ? (
+            <Button type="button" variant="outline" onClick={() => navigate(step - 1)}><ChevronLeft />{copy.back}</Button>
+          ) : onClose ? (
             <Button type="button" variant="outline" className="w-full rounded-xl bg-background/70 sm:w-auto" onClick={onClose}>
               {messages.common.cancel}
             </Button>
@@ -1675,7 +1741,9 @@ export function ProgramEditor({
               <Link href={adjustForTraineeId ? `/coach/trainees/${adjustForTraineeId}` : "/coach/programs"}>{messages.common.cancel}</Link>
             </Button>
           )}
-          {isArchived ? (
+          {step < 3 ? (
+            <Button type="button" onClick={() => navigate(step + 1)}>{copy.next}<ChevronRight /></Button>
+          ) : isArchived ? (
             <Button
               type="button"
               className="w-full rounded-xl sm:w-auto"
@@ -1696,6 +1764,14 @@ export function ProgramEditor({
         </div>
       </div>
 
+      {saveScope && (
+        <ProgramSaveScopeDialog
+          {...saveScope}
+          total={schedule.length}
+          onCancel={() => setSaveScope(null)}
+          onConfirm={weeks => void handleSaveProgram(weeks)}
+        />
+      )}
       <RoutinePickerDialog
         open={Boolean(pickerSlot) && !builderMode}
         library={routineLibrary}
@@ -1716,78 +1792,6 @@ export function ProgramEditor({
         allowCreateExercise
       />
 
-      <Dialog open={isAssignDialogOpen} onOpenChange={setIsAssignDialogOpen}>
-        <DialogContent className="z-[90] max-h-[80svh] overflow-hidden rounded-xl border-border p-0 sm:max-w-[520px]">
-          <DialogHeader className="border-b border-border px-6 pb-4 pt-6 text-left">
-            <DialogTitle className="text-xl font-semibold">{messages.coach.assignClients}</DialogTitle>
-            <div className="relative pt-2">
-              <Search className="pointer-events-none absolute left-3 top-[1.35rem] h-4 w-4 text-muted-foreground" />
-              <Input
-                value={clientQuery}
-                onChange={(event) => setClientQuery(event.target.value)}
-                placeholder={messages.coach.searchClients}
-                className="bg-background pl-9"
-              />
-            </div>
-          </DialogHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-3">
-            {filteredTrainees.length === 0 ? (
-              <div className="py-8 text-center text-sm text-muted-foreground">{messages.coach.noClientsFound}</div>
-            ) : (
-              <div role="radiogroup" aria-label={messages.coach.assignClients} className="space-y-2">
-                {filteredTrainees.map((trainee) => {
-                  const checked = selectedTraineeIds.includes(trainee.id)
-
-                  return (
-                    <button
-                      key={trainee.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={checked}
-                      onClick={() => toggleTraineeAssignment(trainee.id, !checked)}
-                      className={cn(
-                        "flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors hover:bg-muted",
-                        checked ? "border-primary/40 bg-primary-soft/40" : "border-border",
-                      )}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "flex size-5 shrink-0 items-center justify-center rounded-full border",
-                          checked ? "border-primary" : "border-input",
-                        )}
-                      >
-                        {checked ? <span className="size-2.5 rounded-full bg-primary" /> : null}
-                      </span>
-                      <Avatar className="h-9 w-9">
-                        <AvatarImage src={trainee.avatar ?? undefined} alt={trainee.name} />
-                        <AvatarFallback className="bg-foreground text-micro text-background">
-                          {getInitials(trainee.name)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">{trainee.name}</span>
-                        <span className="block truncate text-xs text-muted-foreground">{trainee.email}</span>
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-          <DialogFooter className="border-t border-border px-6 py-4">
-            <span className="mr-auto self-center text-xs text-muted-foreground">
-              {messages.coach.oneTraineePerProgram}
-            </span>
-            <Button type="button" variant="ghost" onClick={() => setIsAssignDialogOpen(false)}>
-              {messages.common.cancel}
-            </Button>
-            <Button type="button" onClick={() => setIsAssignDialogOpen(false)}>
-              {selectedTraineeIds.length > 0 ? messages.coach.assign : messages.coach.clearAssignments}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ProgramEditor } from "./program-editor"
@@ -7,6 +7,8 @@ import { messages } from "@/lib/i18n/messages"
 import type { CoachProgram, ExerciseVariationOption } from "@/lib/fitness/types"
 
 const { save, push, replace } = vi.hoisted(() => ({ save: vi.fn(), push: vi.fn(), replace: vi.fn() }))
+
+const detail = { isFetching: false, error: null as Error | null, refetch: vi.fn() }
 
 const program = {
   assignedTo: [],
@@ -56,7 +58,7 @@ vi.mock("@/components/providers/locale-provider", () => ({
 vi.mock("@/lib/queries/coach-data", () => ({
   useCoachData: (queryKey: unknown[]) =>
     queryKey.includes("program-1")
-      ? { data: program, error: null, isPending: false }
+      ? { data: program, isPending: false, ...detail }
       : { data: queryKey[1] === "program" ? undefined : [], error: null, isPending: false },
   useCoachMutation: () => ({ mutateAsync: save }),
 }))
@@ -95,7 +97,12 @@ function renderEditor() {
   return render(<ProgramEditor programId="program-1" initialExerciseOptions={exerciseOptions} onClose={vi.fn()} onSaved={vi.fn()} />)
 }
 
+function goToStep(name: string) {
+  fireEvent.click(screen.getByRole("button", { name }))
+}
+
 function programNameInput() {
+  goToStep("Details")
   return screen.getByPlaceholderText(coach.programNamePlaceholder)
 }
 
@@ -110,6 +117,8 @@ async function closeDialogWithoutSaving() {
 }
 
 beforeEach(() => {
+  detail.error = null
+  detail.isFetching = false
   save.mockReset()
   save.mockResolvedValue(program)
   push.mockClear()
@@ -137,6 +146,7 @@ it.each(["page", "modal"])("opens the saved program when creating from the %s", 
   const onSaved = vi.fn()
   render(<ProgramEditor initialExerciseOptions={exerciseOptions} {...(entry === "modal" ? { onClose, onSaved } : {})} />)
 
+  goToStep("Review")
   fireEvent.click(screen.getByRole("button", { name: coach.saveProgram }))
 
   await waitFor(() => expect(entry === "modal" ? push : replace).toHaveBeenCalledWith("/coach/programs/program-1"))
@@ -182,6 +192,7 @@ describe("program editor per-set targets", () => {
   it("saves the back-off set's own target back as it was loaded", async () => {
     renderEditor()
     fireEvent.change(programNameInput(), { target: { value: "Bulking v2" } })
+    goToStep("Review")
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: messages.en.common.saveChanges }))
     })
@@ -243,12 +254,70 @@ describe("program editor copy and paste week", () => {
   })
 })
 
+describe("saving a schedule across weeks", () => {
+  const original = { duration: program.duration, workouts: program.workouts }
+  beforeEach(() => {
+    program.duration = 5
+    program.workouts = [0, 1, 2, 3, 4].map(weekIndex => ({
+      ...original.workouts[0], id: String(weekIndex), name: "Push " + (weekIndex + 1), weekIndex,
+    }))
+  })
+  afterEach(() => { Object.assign(program, original) })
+
+  it("does not propose replacing weeks after saving an unchanged session", async () => {
+    renderEditor()
+    goToStep("3")
+    await openMonday()
+    goToStep(messages.en.workoutPage.saveChanges)
+    await waitFor(() => expect(screen.queryByPlaceholderText(messages.en.workoutPage.routineNamePlaceholder)).toBeNull())
+    goToStep("Review")
+    await act(async () => goToStep(messages.en.common.saveChanges))
+    expect(save).toHaveBeenCalledOnce()
+  })
+
+  async function editWeekThree() {
+    renderEditor()
+    goToStep("3")
+    fireEvent.change(await openMonday(), { target: { value: "Push heavy" } })
+    goToStep(messages.en.workoutPage.saveChanges)
+    await waitFor(() => expect(screen.queryByPlaceholderText(messages.en.workoutPage.routineNamePlaceholder)).toBeNull())
+    goToStep("Review")
+    goToStep(messages.en.common.saveChanges)
+    expect(save).not.toHaveBeenCalled()
+    expect(screen.getByRole("radio", { name: "Week 3 and all following weeks" })).toBeChecked()
+  }
+
+  it.each([
+    ["forward", ["Push 1", "Push 2", "Push heavy", "Push heavy", "Push heavy"]],
+    ["single", ["Push 1", "Push 2", "Push heavy", "Push 4", "Push 5"]],
+    ["custom", ["Push 1", "Push 2", "Push heavy", "Push 4", "Push heavy"]],
+  ] as const)("sends the confirmed %s schedule", async (scope, expected) => {
+    await editWeekThree()
+    if (scope === "single") fireEvent.click(screen.getByRole("radio", { name: "Week 3 only" }))
+    if (scope === "custom") {
+      fireEvent.click(screen.getByRole("radio", { name: "Choose additional weeks" }))
+      expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
+      fireEvent.click(screen.getByRole("checkbox", { name: "Week 5" }))
+    }
+    await act(async () => goToStep("Save"))
+    expect(save).toHaveBeenCalledOnce()
+    expect(save.mock.calls[0][0][1].workouts.map((w: { name: string }) => w.name)).toEqual(expected)
+  })
+
+  it("cancels without applying the default to the draft", async () => {
+    await editWeekThree()
+    goToStep(messages.en.common.cancel)
+    expect(save).not.toHaveBeenCalled()
+    await waitFor(() => expect(readProgramDraft(storageKey)?.form.schedule[3][0]?.routine?.name).toBe("Push 4"))
+  })
+})
+
 describe("program editor unsaved draft", () => {
   it("keeps program edits after the editor is closed without saving", async () => {
     const first = renderEditor()
     fireEvent.change(programNameInput(), { target: { value: "Bulking v2" } })
-    expect(readProgramDraft(storageKey)?.form.programName).toBe("Bulking v2")
     first.unmount()
+    expect(readProgramDraft(storageKey)?.form.programName).toBe("Bulking v2")
 
     renderEditor()
     expect(programNameInput()).toHaveValue("Bulking v2")
@@ -259,10 +328,35 @@ describe("program editor unsaved draft", () => {
     expect(readProgramDraft(storageKey)).toBeNull()
   })
 
+  it("writes a burst of edits once, or at once when the page is hidden", () => {
+    vi.useFakeTimers()
+    const setItem = vi.spyOn(Storage.prototype, "setItem")
+    const writes = () => setItem.mock.calls.filter(([key]) => key === storageKey).length
+    try {
+      renderEditor()
+      for (const value of ["B", "Bu", "Bulk"]) fireEvent.change(programNameInput(), { target: { value } })
+      expect(writes()).toBe(0)
+      vi.advanceTimersByTime(1000)
+      expect(writes()).toBe(1)
+      expect(readProgramDraft(storageKey)?.form.programName).toBe("Bulk")
+
+      fireEvent.change(programNameInput(), { target: { value: "Bulk v2" } })
+      fireEvent(window, new Event("pagehide"))
+      expect(writes()).toBe(2)
+      expect(readProgramDraft(storageKey)?.form.programName).toBe("Bulk v2")
+      vi.advanceTimersByTime(1000)
+      expect(writes()).toBe(2)
+    } finally {
+      setItem.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
   it("writes nothing while the form still matches the saved program", () => {
-    renderEditor()
+    const editor = renderEditor()
     fireEvent.change(programNameInput(), { target: { value: "Bulking v2" } })
     fireEvent.change(programNameInput(), { target: { value: "Bulking" } })
+    editor.unmount()
     expect(window.localStorage.getItem(storageKey)).toBeNull()
   })
 
@@ -286,18 +380,22 @@ describe("program editor unsaved draft", () => {
   })
 
   it("moves a saved day into the program draft and clears everything once the program is saved", async () => {
-    renderEditor()
+    const editor = renderEditor()
     fireEvent.change(await openMonday(), { target: { value: "Push heavy" } })
     fireEvent.click(screen.getByRole("button", { name: messages.en.workoutPage.saveChanges }))
 
     await waitFor(() => expect(readProgramDraft(storageKey)?.routineDrafts).toEqual({}))
     expect(readProgramDraft(storageKey)?.form.schedule[0]?.[0]?.routine?.name).toBe("Push heavy")
 
+    goToStep("Review")
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: messages.en.common.saveChanges }))
     })
     expect(save).toHaveBeenCalledOnce()
     expect(save.mock.calls[0][0][1].workouts[0].name).toBe("Push heavy")
+    expect(window.localStorage.getItem(storageKey)).toBeNull()
+    // Closing right after the save must not write the draft back.
+    editor.unmount()
     expect(window.localStorage.getItem(storageKey)).toBeNull()
   })
 
@@ -324,4 +422,58 @@ describe("program editor unsaved draft", () => {
     expect(programNameInput()).toHaveValue("Old draft name")
     expect(screen.getByText(/Restored your unsaved changes/)).toBeInTheDocument()
   })
+})
+
+it("reviews exercises and returns to the selected week", () => {
+  renderEditor()
+  goToStep("Exercises")
+  // Laid out like the Excel report: one row per exercise under its headers.
+  const expectBenchRow = () => {
+    expect(screen.getByRole("columnheader", { name: "Muscle Group" })).toBeInTheDocument()
+    const row = screen.getByRole("cell", { name: "Bench" }).closest("tr")!
+    expect(within(row).getByRole("cell", { name: "chest" })).toBeInTheDocument()
+    return within(row).getByRole("textbox", { name: "Reps · Bench" })
+  }
+  const reps = expectBenchRow()
+  expect(reps).toHaveValue("10")
+  // Typed straight into the cell, it stays in the program.
+  fireEvent.change(reps, { target: { value: "8-12" } })
+  fireEvent.blur(reps)
+  goToStep("Review")
+  fireEvent.click(screen.getByRole("button", { name: /Week 1.*1 workout/ }))
+  expect(expectBenchRow()).toHaveValue("8-12")
+})
+
+it("does not replace several existing clients on save", () => {
+  const original = program.assignedTo
+  try {
+    program.assignedTo = ["a", "b"]
+    renderEditor()
+    goToStep("Review")
+    expect(screen.getByRole("button", { name: messages.en.common.saveChanges })).toBeDisabled()
+    expect(screen.getByRole("alert")).toHaveTextContent(/multiple clients/)
+  } finally {
+    program.assignedTo = original
+  }
+})
+
+it("keeps the editor dismissible after a failed detail refresh", () => {
+  detail.error = new Error("offline")
+  const close = vi.fn()
+  render(<ProgramEditor programId="program-1" onClose={close} />)
+  expect(screen.getByRole("alert")).toHaveTextContent(coach.loadProgramError)
+  fireEvent.click(screen.getByRole("button", { name: coach.programLibraryCopy.retry }))
+  expect(detail.refetch).toHaveBeenCalledOnce()
+  fireEvent.click(screen.getByRole("button", { name: messages.en.common.cancel }))
+  expect(close).toHaveBeenCalledOnce()
+})
+
+it("waits for invalidated program details before seeding and shows the localized level", () => {
+  detail.isFetching = true
+  const editor = renderEditor()
+  expect(screen.getByRole("status")).toHaveTextContent(coach.loadingProgram)
+  detail.isFetching = false
+  editor.rerender(<ProgramEditor programId="program-1" onClose={vi.fn()} />)
+  goToStep("Details")
+  expect(screen.getAllByRole("combobox")[0]).toHaveTextContent("Beginner")
 })

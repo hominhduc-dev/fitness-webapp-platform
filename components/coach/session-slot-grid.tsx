@@ -97,6 +97,7 @@ const SessionSlotCard = memo(function SessionSlotCard({
       onKeyDown={
         onClick
           ? (event) => {
+              if (event.target !== event.currentTarget) return
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault()
                 onClick()
@@ -107,11 +108,11 @@ const SessionSlotCard = memo(function SessionSlotCard({
       className={cn(
         // Transitions are listed rather than `all`: animating every property
         // would fight the transform dnd-kit drives while a card is in hand.
-        "group relative flex h-full min-h-[180px] flex-col overflow-hidden rounded-2xl border bg-card p-4 text-left shadow-sm transition-[border-color,background-color,box-shadow,opacity,transform] duration-200 ease-[cubic-bezier(.2,.7,.2,1)] lg:min-h-[190px]",
+        "group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border bg-card p-3 text-left shadow-sm transition-[border-color,background-color,box-shadow,opacity,transform] duration-200 ease-[cubic-bezier(.2,.7,.2,1)] lg:min-h-32 lg:px-2",
         isRest
           ? "border-dashed border-border/80 bg-background/35 hover:border-foreground/25 hover:bg-background/50"
           : "border-border/80 bg-background/65 hover:border-foreground/20 hover:bg-background/85 hover:shadow-md",
-        isSession && "border-l-4 border-l-primary",
+        isSession && "min-h-[180px] border-l-4 border-l-primary",
         !isRest && !isOverlay && !isDragging && "hover:-translate-y-0.5",
         isOver && "border-primary/70 bg-primary-soft/40 ring-2 ring-primary/40",
         isDragging && "opacity-40",
@@ -126,14 +127,14 @@ const SessionSlotCard = memo(function SessionSlotCard({
         />
       ) : null}
 
-      <span className="flex items-start justify-between gap-2">
-        <span className="flex min-w-0 items-center gap-1.5">
+      <span className="flex items-center justify-between gap-1">
+        <span className="flex min-w-0 items-center gap-1">
           {dragHandle}
-          <span className="rounded-full bg-muted/70 px-2 py-1 font-mono text-micro font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+          <span className="whitespace-nowrap rounded-full bg-muted/70 px-1.5 py-1 font-mono text-micro font-semibold uppercase text-muted-foreground">
             {dayLabel}
           </span>
         </span>
-        <span className="flex shrink-0 items-center gap-1">
+        <span className="flex shrink-0 items-center">
           {view.kind === "session" && onEdit ? (
             <button
               type="button"
@@ -167,7 +168,7 @@ const SessionSlotCard = memo(function SessionSlotCard({
               role="button"
               tabIndex={0}
               title={messages.coach.markAsRestDay}
-              className="flex h-7 w-7 items-center justify-center rounded-full border border-transparent text-muted-foreground transition-all hover:border-border hover:bg-background hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100"
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-transparent text-muted-foreground transition-all hover:border-border hover:bg-background hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
               onClick={(event) => {
                 event.stopPropagation()
                 onToggleRest()
@@ -187,43 +188,45 @@ const SessionSlotCard = memo(function SessionSlotCard({
       </span>
 
       {view.kind === "session" ? (
-        <span className="mt-5 flex min-w-0 flex-1 flex-col">
-          <span className="inline-flex items-center gap-1.5 text-sm font-semibold uppercase tracking-[0.04em] text-foreground">
+        <span className="mt-3 flex min-w-0 flex-1 flex-col">
+          <span className="inline-flex items-center gap-1.5 text-sm font-semibold [overflow-wrap:anywhere] text-foreground">
             <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: TAG_DOT_COLOR[view.tag] }} />
-            {getTagLabel(view.tag, messages)} ({view.name})
+            <span className="line-clamp-2" title={view.name}>{getTagLabel(view.tag, messages)} ({view.name})</span>
           </span>
           <span className="mt-3 block font-mono text-sm text-muted-foreground tnum">
             {messages.coach.exerciseCount(view.exerciseCount)}
           </span>
           <span className="mt-3 block space-y-1 text-xs text-muted-foreground">
             {(view.exerciseNames ?? []).slice(0, 3).map((exerciseName, index) => (
-              <span key={`${exerciseName}-${index}`} className="block truncate">
+              <span key={`${exerciseName}-${index}`} className="block truncate" title={exerciseName}>
                 {index + 1}. {exerciseName}
               </span>
             ))}
           </span>
-          <span className="mt-auto pt-3">
-            <span className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background/70 text-sm font-medium text-foreground transition-colors group-hover:bg-background">
+          {onClick && <span className="mt-auto pt-3">
+            <span className="inline-flex h-9 w-full items-center justify-center gap-1 rounded-xl border border-border bg-background/70 text-sm font-medium text-foreground transition-colors group-hover:bg-background lg:text-xs">
               <Plus className="h-4 w-4" />
-              Add exercise
+              {messages.coach.slotChangeSession}
             </span>
-          </span>
+          </span>}
         </span>
       ) : isRest ? (
         <span className="flex flex-1 flex-col items-center justify-center text-center text-muted-foreground">
-          <Bed className="mb-3 h-7 w-7 text-muted-foreground" />
-          <span className="text-sm font-semibold text-foreground">{messages.coach.rest} day</span>
-          <span className="mt-1 max-w-[9rem] text-xs leading-relaxed">Recovery and come back stronger.</span>
-          <span className="mt-auto w-full pt-3">
-            <span className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background/70 text-sm font-medium text-foreground transition-colors group-hover:bg-background">
-              <Plus className="h-4 w-4" />
-              Add note
-            </span>
+          <span className="flex flex-1 flex-col items-center justify-center gap-1">
+            <Bed className="size-5 text-muted-foreground" />
+            <span className="text-sm font-semibold text-foreground">{messages.coach.slotRestDay}</span>
           </span>
+          {onClick && <span className="w-full pt-2">
+            <span className="inline-flex h-9 w-full items-center justify-center gap-1 rounded-xl border border-border bg-background/70 text-sm font-medium text-foreground transition-colors group-hover:bg-background lg:text-xs">
+              <Plus className="h-4 w-4" />
+              {messages.coach.slotAddSession}
+            </span>
+          </span>}
         </span>
       ) : (
-        <span className="flex flex-1 items-center justify-center text-muted-foreground">
-          <Plus className="h-4 w-4" />
+        <span className="mt-2 flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl bg-primary-soft px-1 text-center text-sm font-medium text-primary">
+          {onClick && <Plus className="size-4 shrink-0" />}
+          {messages.coach.pickRoutine}
         </span>
       )}
     </div>
@@ -275,7 +278,7 @@ function SessionSlotCell({
   ) : null
 
   return (
-    <div ref={setDropRef} className="h-full">
+    <div ref={setDropRef} className="h-full min-w-0">
       <div ref={setDragRef} className="h-full">
         <SessionSlotCard
           dayLabel={dayLabel}
@@ -283,8 +286,8 @@ function SessionSlotCell({
           isDragging={isDragging}
           isOver={isOver && !isDragging}
           onClick={disabled ? undefined : handleClick}
-          onEdit={isSession ? handleEdit : undefined}
-          onToggleRest={handleToggleRest}
+          onEdit={!disabled && isSession ? handleEdit : undefined}
+          onToggleRest={disabled ? undefined : handleToggleRest}
           view={view}
         />
       </div>
@@ -395,7 +398,15 @@ export function SessionSlotGrid({
       onDragStart={handleDragStart}
       sensors={sensors}
     >
-      <div className={cn("grid gap-3 sm:grid-cols-2 xl:grid-cols-7", className)}>
+      <div
+        role="region"
+        aria-label={messages.coach.weeklyStructure}
+        tabIndex={0}
+        className={cn(
+          "semantic-scrollbar grid w-full min-w-0 grid-flow-col auto-cols-[minmax(13rem,1fr)] gap-2 overflow-x-auto overscroll-x-contain px-0.5 pt-1 pb-2 focus-visible:ring-2 focus-visible:ring-ring lg:auto-cols-[minmax(9.625rem,1fr)]",
+          className,
+        )}
+      >
         {views.map((view, dayIndex) => (
           <SessionSlotCell
             key={dayIndex}

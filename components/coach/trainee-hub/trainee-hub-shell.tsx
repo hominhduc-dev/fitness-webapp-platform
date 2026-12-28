@@ -25,12 +25,13 @@ export function TraineeHubShell({ children, roster }: { children: ReactNode; ros
 
   return (
     <div className={cn(
-      "mx-auto w-full max-w-[1500px] px-3 pb-6 pt-page md:px-6 lg:grid lg:items-start lg:gap-5",
+      "mx-auto w-full max-w-[1500px] px-3 pb-6 pt-page md:px-6",
+      hasDetail && "lg:grid lg:items-start lg:gap-4",
       isCollapsed ? "lg:grid-cols-[72px_minmax(0,1fr)]" : "lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]",
     )}>
-      <aside className={cn("min-w-0 lg:sticky lg:top-4 lg:overflow-hidden lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:shadow-sm", hasDetail && "hidden lg:block")}>
+      <div className={cn("min-w-0", hasDetail && "hidden lg:block lg:sticky lg:top-4 lg:overflow-hidden lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:shadow-sm")}>
         {hasDetail ? (
-          <div className={cn("hidden p-2 lg:flex", isCollapsed ? "justify-center" : "justify-end")}>
+          <div className={cn("hidden bg-primary-soft/45 px-3 pt-2 lg:flex", isCollapsed ? "justify-center" : "justify-end")}>
             <Button type="button" variant="ghost" size="icon" className="group/roster-toggle relative rounded-xl" aria-label={toggleLabel} title={toggleLabel} aria-expanded={!isCollapsed} aria-controls="trainee-hub-roster" onClick={toggleCollapsed}>
               {isCollapsed ? <>
                 <Users aria-hidden="true" className="group-hover/roster-toggle:opacity-0 group-focus-visible/roster-toggle:opacity-0" />
@@ -40,8 +41,8 @@ export function TraineeHubShell({ children, roster }: { children: ReactNode; ros
           </div>
         ) : null}
         <div id="trainee-hub-roster">{roster}</div>
-      </aside>
-      <section className={cn("@container min-w-0", !hasDetail && "hidden lg:block")}>{children}</section>
+      </div>
+      <section className={cn("@container min-w-0", !hasDetail && "hidden")}>{children}</section>
     </div>
   )
 }

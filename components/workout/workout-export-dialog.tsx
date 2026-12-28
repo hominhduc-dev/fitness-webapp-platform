@@ -1,12 +1,13 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
-import { Download, ExternalLink, Eye, Loader2 } from "lucide-react"
+import { useRef, useState, type ReactNode } from "react"
+import { ArrowLeft, Download, ExternalLink, Eye, Loader2, RefreshCw } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -14,6 +15,8 @@ import {
 import { Label } from "@/components/ui/label"
 import { useLocale } from "@/components/providers/locale-provider"
 import { WorkoutLogsPreview } from "@/components/workout/workout-logs-preview"
+import { WorkbookPreview } from "@/components/workout/workbook-preview"
+import type { WorkbookPreviewData } from "@/components/workout/workbook-preview-data"
 import type { PlannedSession } from "@/components/workout-export-excel"
 import { formatDisplayDate } from "@/lib/fitness/date-range"
 import type { ProgramReport, SheetsExportFile, SheetsExportResult } from "@/lib/fitness/api"
@@ -55,13 +58,17 @@ export type ExportProgramOption = {
 }
 
 export type WorkoutExportDialogConfig = {
+  previewFormat?: "logs" | "workbook"
   defaultMode?: ExportMode
-  description?: string
+  /** Shown under the title and read out as the dialog's description. */
+  description: string
   dialogContentClassName?: string
   dialogOverlayClassName?: string
   exportToSheets: (context: ExportContext) => Promise<Pick<SheetsExportResult, "files" | "logCount" | "rowCount" | "skippedExerciseCount" | "skippedLogCount" | "summaryFailed">>
   loadBodyMetrics?: (context: ExportContext) => Promise<BodyMetricEntry[]>
   loadLogs: (context: ExportContext) => Promise<WorkoutLog[]>
+  /** Runs before a preview is reloaded, e.g. to drop cached reads. */
+  onReload?: () => Promise<unknown>
   /** Behind the Excel "Program Summary" sheet; only read in Program mode. */
   loadProgramReport?: (context: ExportContext) => Promise<ProgramReport>
   /** Programs offered in the Program-mode picker. Omit when the program is fixed. */
@@ -132,16 +139,23 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
   const [isExportingToSheets, setIsExportingToSheets] = useState(false)
   const [isLoadingPreview, setIsLoadingPreview] = useState(false)
   const [previewLogs, setPreviewLogs] = useState<WorkoutLog[] | null>(null)
+  const [workbook, setWorkbook] = useState<WorkbookPreviewData | null>(null)
+  const previewRequest = useRef(0)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [exportedFiles, setExportedFiles] = useState<SheetsExportFile[]>([])
 
   const selectedSubject = config.subjects?.find((subject) => subject.id === subjectId)
 
-  // Drop any stale preview when the selected range changes.
-  useEffect(() => {
+  const clearResults = () => {
+    previewRequest.current++
+    setIsLoadingPreview(false)
+    setWorkbook(null)
     setPreviewLogs(null)
-  }, [mode, weekStart, subjectId, programId])
+    setError(null)
+    setNotice(null)
+    setExportedFiles([])
+  }
 
   const selection: ExportSelection = { mode, programId: programId || undefined, subjectId: subjectId || undefined, weekStart }
 
@@ -154,11 +168,26 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
 
   const resolved = resolveRange()
   const hasRangeError = "error" in resolved
-  const needsSubject = Boolean(config.subjects) && !subjectId
-  const actionsDisabled = needsSubject || hasRangeError
+  const needsSubject = Boolean(config.subjects) && !selectedSubject
+  const busy = isExporting || isExportingToSheets || isLoadingPreview
+  const actionsDisabled = needsSubject || hasRangeError || busy
+
+  // Both paths build the same file, including planned sessions and optional report tabs.
+  const buildFile = async (logs: WorkoutLog[], range: ResolvedExportRange) => {
+    const context = { ...selection, range }
+    const [excel, plannedSessions, bodyMetrics, programReport] = await Promise.all([
+      import("@/components/workout-export-excel"),
+      config.resolvePlannedSessions?.(selection),
+      config.loadBodyMetrics?.(context),
+      mode === "program" ? config.loadProgramReport?.(context) : undefined,
+    ])
+    return excel.buildWorkoutLogsFile(logs, {
+      ...range, plannedSessions, bodyMetrics, programReport, subjectName: selectedSubject?.name,
+    })
+  }
 
   const handlePreview = async () => {
-    if (isLoadingPreview || actionsDisabled) return
+    if (actionsDisabled) return
     setError(null)
     setNotice(null)
 
@@ -168,24 +197,40 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
       return
     }
 
+    const request = ++previewRequest.current
     setIsLoadingPreview(true)
     try {
+      if (workbook || previewLogs) await config.onReload?.()
       const logs = await config.loadLogs({ ...selection, range })
+      if (request !== previewRequest.current) return
       if (logs.length === 0) {
+        setWorkbook(null)
         setPreviewLogs(null)
         setError(messages.workoutPage.exportEmptyRange)
         return
       }
-      setPreviewLogs(logs)
+      if (config.previewFormat === "workbook") {
+        const [{ createWorkbookPreview }, file] = await Promise.all([
+          import("@/components/workout/workbook-preview-data"),
+          buildFile(logs, range),
+        ])
+        if (request !== previewRequest.current) return
+        const next = await createWorkbookPreview(file)
+        if (request === previewRequest.current) setWorkbook(next)
+      } else {
+        setPreviewLogs(logs)
+      }
     } catch (err) {
+      if (request !== previewRequest.current) return
+      setWorkbook(null)
       setError(err instanceof Error ? err.message : messages.workoutPage.exportPreviewFailed)
     } finally {
-      setIsLoadingPreview(false)
+      if (request === previewRequest.current) setIsLoadingPreview(false)
     }
   }
 
   const handleExport = async () => {
-    if (isExporting || actionsDisabled) return
+    if (actionsDisabled) return
     setError(null)
     setNotice(null)
 
@@ -197,32 +242,18 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
 
     setIsExporting(true)
     try {
-      // Reuse already-fetched preview logs when available (cleared on range change).
-      const logs = previewLogs ?? (await config.loadLogs({ ...selection, range }))
-      if (logs.length === 0) {
-        setError(messages.workoutPage.exportEmptyRange)
-        return
+      let file: Pick<WorkbookPreviewData, "buffer" | "fileName"> | null = workbook
+      if (!file) {
+        const logs = previewLogs ?? (await config.loadLogs({ ...selection, range }))
+        if (logs.length === 0) {
+          setError(messages.workoutPage.exportEmptyRange)
+          return
+        }
+        file = await buildFile(logs, range)
       }
-
-      const plannedSessions = config.resolvePlannedSessions
-        ? await config.resolvePlannedSessions(selection)
-        : undefined
-      const bodyMetrics = config.loadBodyMetrics
-        ? await config.loadBodyMetrics({ ...selection, range })
-        : undefined
-      const programReport = mode === "program" ? await config.loadProgramReport?.({ ...selection, range }) : undefined
-
-      const { downloadWorkoutLogs } = await import("@/components/workout-export-excel")
-      await downloadWorkoutLogs(logs, {
-        bodyMetrics,
-        from: range.from,
-        label: range.label,
-        plannedSessions,
-        programReport,
-        programStartDate: range.programStartDate,
-        subjectName: selectedSubject?.name,
-        to: range.to,
-      })
+      const { downloadWorkoutLogsFile } = await import("@/components/workout-export-excel")
+      downloadWorkoutLogsFile(file)
+      clearResults()
       setOpen(false)
     } catch (err) {
       setError(err instanceof Error ? err.message : messages.workoutPage.exportFailed)
@@ -232,7 +263,7 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
   }
 
   const handleExportGoogleSheets = async () => {
-    if (isExportingToSheets || actionsDisabled || config.sheetsDisabled) return
+    if (actionsDisabled || config.sheetsDisabled) return
     setError(null)
     setNotice(null)
     setExportedFiles([])
@@ -266,13 +297,10 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
     <Dialog
       open={open}
       onOpenChange={(next) => {
+        // The result of a running export belongs to this opening of the dialog.
+        if (!next && (isExporting || isExportingToSheets)) return
         setOpen(next)
-        if (!next) {
-          setPreviewLogs(null)
-          setError(null)
-          setNotice(null)
-          setExportedFiles([])
-        }
+        if (!next) clearResults()
       }}
     >
       {isControlled ? null : (
@@ -285,17 +313,38 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
       )}
 
       <DialogContent
-        overlayClassName={config.dialogOverlayClassName}
-        className={cn(previewLogs ? "w-full max-w-md" : "w-full max-w-sm", config.dialogContentClassName)}
+        showCloseButton={!isExporting && !isExportingToSheets}
+        overlayClassName={cn(config.previewFormat === "workbook" && "backdrop-filter-none", config.dialogOverlayClassName)}
+        className={cn("grid-cols-1 gap-4 p-4 sm:p-6", previewLogs ? "sm:max-w-xl" : "sm:max-w-md",
+          workbook && "flex h-[90dvh] max-w-[calc(100%-1rem)] flex-col gap-3 p-3 sm:max-w-7xl sm:p-5 [@media(max-height:500px)]:gap-1 [@media(max-height:500px)]:py-2",
+          config.dialogContentClassName)}
       >
-        <DialogHeader>
-          <DialogTitle>{config.title}</DialogTitle>
+        <DialogHeader className={cn("min-w-0 pr-6 text-left", workbook && "shrink-0 [@media(max-height:500px)]:gap-0")}>
+          <DialogTitle className={cn("[overflow-wrap:anywhere]", workbook && "line-clamp-2 [@media(max-height:500px)]:line-clamp-1")}>{config.title}</DialogTitle>
+          <DialogDescription className="[overflow-wrap:anywhere]">
+            {workbook && !hasRangeError
+              ? [selectedSubject?.name, messages.workoutPage.exportFromTo(formatDisplayDate(resolved.from), formatDisplayDate(addDays(resolved.to, -1)))].filter(Boolean).join(" · ")
+              : config.description}
+          </DialogDescription>
         </DialogHeader>
 
-        <div className="mt-2 flex flex-col gap-5">
-          {config.description ? (
-            <p className="text-sm text-muted-foreground">{config.description}</p>
-          ) : null}
+        <div className={cn("flex min-w-0 flex-col gap-4", workbook && "min-h-0 flex-1 gap-3 [@media(max-height:500px)]:gap-1")}>
+          {workbook ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <Button variant="ghost" size="sm" disabled={busy} onClick={clearResults}>
+                  <ArrowLeft />{messages.workoutPage.exportChangeFilters}
+                </Button>
+                <Button variant="outline" size="sm" disabled={actionsDisabled} onClick={() => void handlePreview()}
+                  title={messages.workoutPage.exportReloadPreview} aria-label={messages.workoutPage.exportReloadPreview}>
+                  {isLoadingPreview ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+                  <span className="hidden sm:inline">{messages.workoutPage.exportReloadPreview}</span>
+                </Button>
+              </div>
+              <WorkbookPreview preview={workbook} className="min-h-56 [@media(max-height:500px)]:min-h-32" />
+            </>
+          ) : (
+          <>
 
           {/* Subject (trainee) picker */}
           {config.subjects ? (
@@ -304,10 +353,14 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
                 {config.subjectSelectLabel}
               </Label>
               <select
+                disabled={busy}
                 id="export-subject"
                 value={subjectId}
-                onChange={(event) => setSubjectId(event.target.value)}
-                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                onChange={(event) => {
+                  clearResults()
+                  setSubjectId(event.target.value)
+                }}
+                className="h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
               >
                 <option value="">{config.subjectPlaceholder}</option>
                 {config.subjects.map((subject) => (
@@ -327,9 +380,14 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
                 <button
                   key={value}
                   type="button"
-                  onClick={() => setMode(value)}
+                  disabled={busy}
+                  aria-pressed={mode === value}
+                  onClick={() => {
+                    if (mode !== value) clearResults()
+                    setMode(value)
+                  }}
                   className={cn(
-                    "flex-1 rounded-md border px-3 py-2 text-sm font-medium transition-colors",
+                    "min-h-11 flex-1 rounded-xl border px-2 py-2 text-sm font-medium transition-colors",
                     mode === value
                       ? "border-primary bg-primary-soft text-primary"
                       : "border-border bg-background text-muted-foreground hover:bg-muted",
@@ -348,17 +406,19 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
                 {messages.workoutPage.exportWeekStarts}
               </Label>
               <input
+                disabled={busy}
                 id="export-week-start"
                 type="date"
                 value={weekStart}
                 onChange={(event) => {
                   const value = event.target.value
+                  clearResults()
                   if (value) setWeekStart(getWeekStart(new Date(`${value}T00:00:00`)))
                 }}
-                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                className="h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
               />
               <p className="text-xs text-muted-foreground">
-                {messages.workoutPage.exportFromTo(formatDisplayDate(weekStart), formatDisplayDate(addDays(weekStart, 7)))}
+                {messages.workoutPage.exportFromTo(formatDisplayDate(weekStart), formatDisplayDate(addDays(weekStart, 6)))}
               </p>
             </div>
           ) : null}
@@ -367,16 +427,20 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
           {mode === "program" && config.showProgramPicker ? (
             <div className="flex flex-col gap-2">
               <Label htmlFor="export-program" className="text-xs text-muted-foreground">
-                Program
+                {messages.coach.program}
               </Label>
               {showNoPrograms ? (
                 <p className="text-sm text-muted-foreground">{messages.workoutPage.noAssignedPrograms}</p>
               ) : (
                 <select
+                  disabled={busy}
                   id="export-program"
                   value={programId}
-                  onChange={(event) => setProgramId(event.target.value)}
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  onChange={(event) => {
+                    clearResults()
+                    setProgramId(event.target.value)
+                  }}
+                  className="h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                 >
                   <option value="">{messages.workoutPage.exportSelectProgram}</option>
                   {config.programs?.map((program) => (
@@ -392,12 +456,17 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
           {/* Resolved range hint */}
           {!hasRangeError && mode === "program" ? (
             <p className="text-xs text-muted-foreground">
-              {messages.workoutPage.exportFromTo(formatDisplayDate(resolved.from), formatDisplayDate(resolved.to))}
+              {messages.workoutPage.exportFromTo(formatDisplayDate(resolved.from), formatDisplayDate(addDays(resolved.to, -1)))}
             </p>
           ) : null}
+          {hasRangeError && (subjectId || programId) ? (
+            <p role="status" className="text-sm text-muted-foreground">{resolved.error}</p>
+          ) : null}
 
-          {error && <p className="text-sm text-destructive-text">{error}</p>}
-          {notice && <p className="text-sm text-primary">{notice}</p>}
+          </>
+          )}
+          {error && <p role="alert" className="text-sm text-destructive-text">{error}</p>}
+          {notice && <p role="status" className="text-sm text-primary">{notice}</p>}
           {exportedFiles.length > 0 ? (
             <ul className="flex flex-col gap-1">
               {exportedFiles.map((file) => (
@@ -426,12 +495,12 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
 
           {config.sheetsAccessory}
 
-          <div className="flex flex-col gap-2">
-            <Button
+          <div className={cn("flex flex-col gap-2", workbook && "grid grid-cols-2 sm:flex sm:flex-row sm:justify-end [&>button]:px-2 [&>button]:text-xs sm:[&>button]:w-auto sm:[&>button]:px-4 sm:[&>button]:text-sm")}>
+            {!workbook && <Button
               variant="outline"
               onClick={() => void handlePreview()}
-              disabled={isLoadingPreview || isExporting || actionsDisabled}
-              className="w-full gap-2"
+              disabled={actionsDisabled}
+              className="h-auto min-h-11 w-full gap-2 whitespace-normal"
             >
               {isLoadingPreview ? <Loader2 className="h-4 w-4 animate-spin" /> : <Eye className="h-4 w-4" />}
               {isLoadingPreview
@@ -439,12 +508,12 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
                 : previewLogs
                   ? messages.workoutPage.exportReloadPreview
                   : messages.workoutPage.exportPreview}
-            </Button>
+            </Button>}
 
             <Button
               onClick={() => void handleExport()}
-              disabled={isExporting || isExportingToSheets || actionsDisabled}
-              className="w-full gap-2"
+              disabled={actionsDisabled}
+              className="h-auto min-h-11 w-full gap-2 whitespace-normal"
             >
               {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
               {isExporting ? messages.workoutPage.generatingFile : messages.workoutPage.exportDownloadExcel}
@@ -452,8 +521,8 @@ export function WorkoutExportDialog(config: WorkoutExportDialogConfig) {
             <Button
               variant="outline"
               onClick={() => void handleExportGoogleSheets()}
-              disabled={isExporting || isExportingToSheets || actionsDisabled || config.sheetsDisabled}
-              className="w-full gap-2"
+              disabled={actionsDisabled || config.sheetsDisabled}
+              className="h-auto min-h-11 w-full gap-2 whitespace-normal"
             >
               {isExportingToSheets ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
               {isExportingToSheets ? messages.workoutPage.exportSheetsExporting : messages.workoutPage.exportSheets}

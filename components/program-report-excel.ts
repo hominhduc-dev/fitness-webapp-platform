@@ -18,7 +18,12 @@ const LIFT_STATUS: Record<ProgramReport["lifts"][number]["status"], string> = {
   stalled: "Plateau",
 }
 
-const NUMBER = "#,##0.##"
+// "0.##" alone would show whole numbers with a dangling separator ("11."), and
+// the preview's SheetJS cannot format it. Pick the decimals each value needs.
+function numberFormat(value: number) {
+  const decimals = (String(Math.round(Math.abs(value) * 100) / 100).split(".")[1] ?? "").length
+  return decimals ? `#,##0.${"0".repeat(decimals)}` : "#,##0"
+}
 const PERCENT = "+0.0%;-0.0%;0.0%"
 
 type Cell = string | number | null
@@ -41,7 +46,7 @@ export function addProgramSummarySheet(workbook: Workbook, report: ProgramReport
       const row = sheet.addRow(values)
       row.eachCell((cell, column) => {
         cell.font = { size: 10 }
-        if (typeof cell.value === "number") cell.numFmt = column === percentColumn ? PERCENT : NUMBER
+        if (typeof cell.value === "number") cell.numFmt = column === percentColumn ? PERCENT : numberFormat(cell.value)
       })
     }
   }

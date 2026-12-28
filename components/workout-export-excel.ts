@@ -413,7 +413,10 @@ function isWithinWindow(dateISO: string, fromISO: string, toISO: string) {
 // ── Public API ────────────────────────────────────────────────────────────────
 
 export async function downloadWorkoutLogs(logs: WorkoutLog[], options: WorkoutExportOptions) {
-  const file = await buildWorkoutLogsFile(logs, options)
+  downloadWorkoutLogsFile(await buildWorkoutLogsFile(logs, options))
+}
+
+export function downloadWorkoutLogsFile(file: ExportFile) {
   const blob = new Blob([file.buffer], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   })
@@ -518,13 +521,16 @@ function buildSessionsSheet(workbook: Workbook, logs: WorkoutLog[], options: Wor
   ]
 
   const subjectLine = options.subjectName ? `Client: ${options.subjectName}` : options.label
-  const periodLine = options.label !== subjectLine ? options.label : `Period: ${options.from} → ${options.to}`
+  // `to` is exclusive; people read the last day that is included.
+  const lastDay = new Date(Date.parse(`${options.to}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10)
+  const period = `Period: ${options.from} → ${lastDay}`
+  const periodLine = options.label !== subjectLine ? options.label : period
 
   sheet.spliceRows(1, 0,
     ["YeahBuddy — Workout Export"],
     [subjectLine],
     [periodLine],
-    [`Period: ${options.from} → ${options.to}`, "", "", `Sessions: ${logs.length}`],
+    [period, "", "", `Sessions: ${logs.length}`],
     [],
   )
 

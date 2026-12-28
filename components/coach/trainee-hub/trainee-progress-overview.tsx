@@ -2,16 +2,19 @@
 
 import { Activity, BellRing, CheckCircle2, ChevronRight, Dumbbell, Gauge, ListChecks, TrendingUp } from "lucide-react"
 import Link from "next/link"
-import { useMemo, useSyncExternalStore, type ReactNode } from "react"
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 
 import { ConsistencyCard } from "@/components/progress/overview/consistency-card"
 import { MuscleZoneCard } from "@/components/progress/overview/muscle-zone-card"
 import { Sparkline } from "@/components/progress/overview/sparkline"
 import { useLocale } from "@/components/providers/locale-provider"
+import { Button } from "@/components/ui/button"
+import { FilterChip } from "@/components/ui/filter-chip"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { CoachTraineeProgressOverview } from "@/lib/fitness/api"
 import { buildConsistencyGrid, buildStrengthCards } from "@/lib/fitness/progress-overview"
+import { traineeActivityMessages } from "@/lib/i18n/messages/trainee-activity"
 import { useCoachTraineeProgress } from "@/lib/queries/coach"
 import { cn } from "@/lib/utils"
 
@@ -44,7 +47,7 @@ function Block({ children, className, hint, icon, title }: { children: ReactNode
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary [&_svg]:size-4" aria-hidden="true">
           {icon}
         </span>
-        <h2 className="min-w-0 truncate text-base font-semibold text-foreground">{title}</h2>
+        <h2 className="min-w-0 [overflow-wrap:anywhere] text-base font-semibold text-foreground">{title}</h2>
       </div>
       {hint ? <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p> : null}
       <div className="mt-3 min-w-0">{children}</div>
@@ -94,13 +97,13 @@ export function TraineeAlertsBanner({
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card px-4 py-2.5 shadow-sm">
         <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground sm:text-sm">
           <CheckCircle2 className="size-4 shrink-0 text-success-text" aria-hidden="true" />
-          <span className="truncate">{hubCopy.alertsAllClear}</span>
+          <span>{hubCopy.alertsAllClear}</span>
         </div>
         {onViewProgress ? (
           <button
             type="button"
             onClick={onViewProgress}
-            className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline sm:text-sm"
+            className="inline-flex min-h-9 items-center gap-1 text-xs font-medium text-primary hover:underline pointer-coarse:min-h-11 sm:text-sm"
           >
             {hubCopy.viewProgress}
             <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -117,16 +120,16 @@ export function TraineeAlertsBanner({
           <li key={alert.id}>
             <Link
               href={alertHref(traineeId, alert)}
-              className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0 hover:text-foreground"
+              className="grid grid-cols-[1fr_auto] items-center gap-2 py-3 @xl:grid-cols-[auto_1fr_auto] @xl:gap-3"
             >
-              <span className="shrink-0 rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning-text">
+              <span className="justify-self-start rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning-text">
                 {messages.coachAlert.kind[alert.kind]}
               </span>
-              <span className="min-w-0 flex-1 text-sm text-foreground">
+              <span className="col-span-full min-w-0 text-sm text-foreground [overflow-wrap:anywhere] @xl:col-auto">
                 {describeAlert(alert, messages)}
                 {!alert.read ? <span className="ml-1.5 text-[11px] font-semibold text-primary">{copy.unread}</span> : null}
               </span>
-              <span className="flex shrink-0 items-center text-xs text-muted-foreground">
+              <span className="col-start-2 row-start-1 flex items-center text-xs text-primary @xl:col-start-3">
                 {copy.open}
                 <ChevronRight className="size-3.5" aria-hidden="true" />
               </span>
@@ -174,7 +177,7 @@ function StrengthBlock({ data, locale, messages, traineeId }: { data: Data; loca
               <li key={card.key} className="flex min-w-0 items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                 <div className="min-w-0 flex-1">
                   <p className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <span className="min-w-0 truncate text-sm font-medium text-foreground">{card.exerciseName}</span>
+                    <span className="min-w-0 text-sm font-medium text-foreground [overflow-wrap:anywhere]">{card.exerciseName}</span>
                     {alert ? <Link href={alertHref(traineeId, alert)}>{chip}</Link> : chip}
                   </p>
                   <p className="mt-0.5 text-base font-semibold text-foreground">
@@ -275,9 +278,9 @@ function ReadinessBlock({ data, locale, messages }: { data: Data; locale: string
         <p className="text-sm text-muted-foreground">{copy.empty}</p>
       ) : (
         <>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            {average != null ? <span className="font-semibold text-foreground">{copy.average(Math.round(average))}</span> : null}
-            {sleep != null ? <span className="text-muted-foreground">{copy.sleep(Math.round((sleep / 60) * 10) / 10)}</span> : null}
+          <div className="flex flex-wrap gap-2 text-sm">
+            {average != null ? <span className="rounded-xl bg-primary-soft px-3 py-2 font-semibold text-primary">{copy.average(Math.round(average))}</span> : null}
+            {sleep != null ? <span className="rounded-xl bg-surface-subtle px-3 py-2 font-medium text-foreground">{copy.sleep(Math.round((sleep / 60) * 10) / 10)}</span> : null}
           </div>
           <div className="mt-3 h-36 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -398,15 +401,19 @@ function ConsistencyBlock({ data, messages }: { data: Data; messages: Messages }
   const today = useClientToday()
   const grid = useMemo(() => (today ? buildConsistencyGrid(data.consistencyDays, new Date(today), 12) : null), [data.consistencyDays, today])
   return (
-    <Block icon={<Activity />} title={messages.coachProgress.consistency.title} className="@4xl:col-span-2">
+    <Block icon={<Activity />} title={messages.coachProgress.consistency.title} className="col-span-full">
       {grid ? <ConsistencyCard activeDays={grid.activeDays} columns={grid.columns} weekStreak={grid.weekStreak} /> : <Skeleton className="h-28 rounded-xl" />}
     </Block>
   )
 }
 
+const PROGRESS_GROUPS = ["all", "training", "recovery", "habits"] as const
+
 export function TraineeProgressOverview({ traineeId }: { traineeId: string }) {
   const { locale, messages } = useLocale()
   const query = useCoachTraineeProgress(traineeId)
+  const [group, setGroup] = useState<(typeof PROGRESS_GROUPS)[number]>("all")
+  const copy = traineeActivityMessages[locale]
 
   if (query.isPending) {
     return (
@@ -415,18 +422,44 @@ export function TraineeProgressOverview({ traineeId }: { traineeId: string }) {
       </div>
     )
   }
-  if (query.isError || !query.data) {
-    return <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">{messages.coachProgress.loadError}</p>
+  if (!query.data) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
+        {messages.coachProgress.loadError}
+        <Button type="button" size="sm" variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>
+          {copy.retry}
+        </Button>
+      </div>
+    )
   }
 
   const data = query.data
   return (
-    <div className="grid gap-4 @4xl:grid-cols-2">
-      <StrengthBlock data={data} locale={locale} messages={messages} traineeId={traineeId} />
-      <VolumeBlock data={data} messages={messages} />
-      <ReadinessBlock data={data} locale={locale} messages={messages} />
-      <ComplianceBlock data={data} messages={messages} />
-      <ConsistencyBlock data={data} messages={messages} />
+    <div className="min-w-0 space-y-4">
+      <div role="group" aria-label={copy.progressFilter} className="flex flex-wrap gap-2">
+        {PROGRESS_GROUPS.map((key) => (
+          <FilterChip key={key} active={group === key} aria-pressed={group === key} onClick={() => setGroup(key)}>
+            {copy[key]}
+          </FilterChip>
+        ))}
+      </div>
+      <div className={cn("grid min-w-0 gap-4", (group === "all" || group === "training") && "@4xl:grid-cols-2")}>
+        {group === "all" || group === "training" ? (
+          <>
+            <StrengthBlock data={data} locale={locale} messages={messages} traineeId={traineeId} />
+            <VolumeBlock data={data} messages={messages} />
+          </>
+        ) : null}
+        {group === "all" || group === "recovery" ? (
+          <ReadinessBlock data={data} locale={locale} messages={messages} />
+        ) : null}
+        {group === "all" || group === "habits" ? (
+          <>
+            <ComplianceBlock data={data} messages={messages} />
+            <ConsistencyBlock data={data} messages={messages} />
+          </>
+        ) : null}
+      </div>
     </div>
   )
 }

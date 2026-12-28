@@ -1,8 +1,7 @@
-import { TraineeHubEmpty } from "@/components/coach/trainee-hub/trainee-hub-empty"
-
 export const dynamic = "force-dynamic"
 
-/** Only seen on large screens, beside the roster; a phone shows the roster alone. */
+// The layout keeps one roster mounted as it changes from directory to sidebar,
+// preserving the coach's search, sort and filters across client visits.
 export default function TraineesPage() {
-  return <TraineeHubEmpty />
+  return null
 }
