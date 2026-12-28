@@ -18,7 +18,7 @@ it("renders only the active sheet with its original merges, formatted values and
   const preview = await createWorkbookPreview({ buffer, fileName: "program.xlsx" })
   const next = vi.spyOn(preview.sheets[1], "readGrid")
 
-  render(<WorkbookPreview preview={preview} />)
+  const { rerender } = render(<WorkbookPreview preview={preview} />)
   expect(next).not.toHaveBeenCalled()
   const merged = screen.getByText("<img src=x>")
   expect(merged).toHaveAttribute("colspan", "2")
@@ -29,4 +29,8 @@ it("renders only the active sheet with its original merges, formatted values and
   fireEvent.mouseDown(screen.getByRole("tab", { name: "Sets" }), { button: 0 })
   expect(screen.getByText("Bench press")).toBeInTheDocument()
   expect(screen.queryByText("25%")).toBeNull()
+
+  rerender(<WorkbookPreview preview={{ ...preview, sheets: [preview.sheets[0]] }} />)
+  expect(screen.getByRole("tab", { name: "Week 1" })).toHaveAttribute("aria-selected", "true")
+  expect(screen.getByText("25%")).toBeInTheDocument()
 })

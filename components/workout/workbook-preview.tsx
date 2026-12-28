@@ -44,8 +44,10 @@ const SheetGrid = memo(function SheetGrid({ sheet }: { sheet: WorkbookPreviewDat
 })
 
 export function WorkbookPreview({ preview, className }: { preview: WorkbookPreviewData; className?: string }) {
+  // Reloading the same file can remove the active week when its last log is deleted.
+  const tabKey = JSON.stringify([preview.fileName, ...preview.sheets.map(sheet => sheet.name)])
   return (
-    <Tabs key={preview.fileName} defaultValue={preview.sheets[0]?.name} className={cn("min-h-0 w-full min-w-0 flex-1", className)}>
+    <Tabs key={tabKey} defaultValue={preview.sheets[0]?.name} className={cn("min-h-0 w-full min-w-0 flex-1", className)}>
       <TabsList aria-label={preview.fileName} className="semantic-scrollbar h-auto w-full shrink-0 justify-start gap-1 overflow-x-auto pointer-coarse:h-auto">
         {preview.sheets.map(({ name }) => (
           <TabsTrigger key={name} value={name} className="min-h-10 flex-none px-3 pointer-coarse:min-h-11">{name}</TabsTrigger>
