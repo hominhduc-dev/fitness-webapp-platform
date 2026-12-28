@@ -39,8 +39,7 @@ type CoachAIProgramDialogProps = {
  * it. Opened from the new-program editor.
  */
 function CoachAIProgramDialog({ initialTraineeId, onClose, onEditDraft, open, trainees }: CoachAIProgramDialogProps) {
-  const { locale, messages } = useLocale()
-  const isVi = locale === "vi"
+  const { messages } = useLocale()
   const [traineeId, setTraineeId] = useState<string | null>(null)
   const [draft, setDraft] = useState<(AIProgramGenerationResult & { goal: string }) | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -92,13 +91,7 @@ function CoachAIProgramDialog({ initialTraineeId, onClose, onEditDraft, open, tr
       ])
       setDraft({ ...result, goal: values.goal })
     } catch (generateError) {
-      setError(
-        generateError instanceof Error
-          ? generateError.message
-          : isVi
-            ? "Không thể tạo program AI cho trainee."
-            : "Unable to generate an AI program for this trainee.",
-      )
+      setError(generateError instanceof Error ? generateError.message : messages.coach.aiProgramError)
     }
   }
 
@@ -109,8 +102,8 @@ function CoachAIProgramDialog({ initialTraineeId, onClose, onEditDraft, open, tr
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen && !busy) onClose() }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
+      <DialogContent showCloseButton={!busy} className="max-h-[92dvh] grid-cols-1 gap-4 overflow-y-auto p-4 sm:max-w-2xl sm:p-6">
+        <DialogHeader className="pr-7 text-left">
           <DialogTitle>{messages.coach.aiProgramTitle}</DialogTitle>
           <DialogDescription>{messages.coach.aiProgramDescription}</DialogDescription>
         </DialogHeader>
@@ -121,7 +114,7 @@ function CoachAIProgramDialog({ initialTraineeId, onClose, onEditDraft, open, tr
           </p>
         ) : (
           <div className="min-w-0 space-y-4">
-            <div className="space-y-1.5">
+            <div className="space-y-2 rounded-xl border border-border bg-card p-3">
               <Label htmlFor="ai-program-trainee">{messages.coach.assignClients}</Label>
               <Select
                 value={traineeId ?? ""}
@@ -132,7 +125,7 @@ function CoachAIProgramDialog({ initialTraineeId, onClose, onEditDraft, open, tr
                   setError(null)
                 }}
               >
-                <SelectTrigger id="ai-program-trainee" className="w-full sm:w-72">
+                <SelectTrigger id="ai-program-trainee" className="min-h-11 w-full">
                   <SelectValue placeholder={messages.coach.aiProgramSelectClient} />
                 </SelectTrigger>
                 <SelectContent className="z-[100]">
@@ -146,7 +139,7 @@ function CoachAIProgramDialog({ initialTraineeId, onClose, onEditDraft, open, tr
             </div>
 
             {error ? (
-              <div className="rounded-md bg-destructive-soft px-3 py-2 text-sm text-destructive-text">{error}</div>
+              <div role="alert" className="rounded-md bg-destructive-soft px-3 py-2 text-sm text-destructive-text">{error}</div>
             ) : null}
 
             {draft ? (

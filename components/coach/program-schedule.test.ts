@@ -1,11 +1,51 @@
 import { describe, expect, it } from "vitest"
 
 import type { Routine, Schedule, ScheduleSlot } from "@/components/coach/program-draft-storage"
-import { layoutLoadedSchedule, makeEmptySchedule, resizeScheduleWeeks, resolveWeekPasteBlock } from "@/components/coach/program-schedule"
+import { applyWeekScope, layoutLoadedSchedule, makeEmptySchedule, planWeekSave, resizeScheduleWeeks, resolveWeekPasteBlock } from "@/components/coach/program-schedule"
 
 const routine = (id: string): Routine => ({ exercises: [], id, name: id, tag: "push" })
 const session = (id: string) => ({ routine: routine(id) })
 const open = { routine: null }
+
+describe("week save scope", () => {
+  const week = (name: string): Schedule[number] => [{
+    routine: { ...routine(name), exercises: [{ id: "a", sets: 3, reps: "8", variationId: "v", weight: "" }] },
+  }, null, null, null, null, null, null]
+  const blank = makeEmptySchedule(1)[0]
+  const original = [week("first"), blank, week("old"), blank, blank, blank]
+  const edited = original.map((w, i) => i === 2 ? week("new") : w)
+  const names = (schedule: Schedule) => schedule.map(w => w[0]?.routine?.name)
+
+  it("keeps weeks trained and separate edits out of the available targets", () => {
+    const schedule = edited.map((w, i) => i === 4 ? week("manual") : w)
+    expect(planWeekSave(original, schedule, 2, 2)).toEqual({ source: 2, changed: [2, 4], emptied: [], targets: [3, 5] })
+  })
+
+  it("uses the changed week even after browsing another week", () => {
+    expect(planWeekSave(original, edited, 5, 2)?.source).toBe(2)
+    expect(planWeekSave(original, original, 2, 2)).toBeNull()
+  })
+
+  it("restores the old effective schedule only at the first blank after a selected range", () => {
+    expect(names(applyWeekScope(original, edited, 2, [])))
+      .toEqual(["first", undefined, "new", "old", undefined, undefined])
+    expect(names(applyWeekScope(original, edited, 2, [4])))
+      .toEqual(["first", undefined, "new", "old", "new", "old"])
+    expect(edited[3]).toBe(blank)
+  })
+
+  it("protects earlier blanks that used to inherit the first authored week", () => {
+    const result = applyWeekScope([blank, blank, week("old")], [blank, blank, week("new")], 2, [])
+    expect(names(result)).toEqual(["old", undefined, "new"])
+  })
+
+  it("never uses an empty week as the template", () => {
+    const cleared = original.map((w, i) => i === 2 ? blank : w)
+    expect(planWeekSave(original, cleared, 2, 2)).toMatchObject({ emptied: [2], targets: [] })
+    expect(names(applyWeekScope(original, cleared, 2, [])))
+      .toEqual(["first", undefined, undefined, "old", undefined, undefined])
+  })
+})
 
 /** "S" session, "o" open training day, "-" rest day. */
 function shape(schedule: Schedule) {

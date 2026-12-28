@@ -1,0 +1,28 @@
+export const programDialogMessages = {
+  en: {
+    title: "Assign program",
+    search: "Search by name, email or phone",
+    legacy: "This program has multiple clients. Remove one at a time to keep the other assignments intact.",
+    remove: "Unassign",
+    confirm: "Confirm",
+    back: "Back",
+    replace: (old: string, next: string) => `Remove this program from ${old} before assigning it to ${next}?`,
+    clear: (name: string) => `Remove this program from ${name}?`,
+    partial: "The previous assignment was removed. The new assignment could not be confirmed. Retry to assign.",
+    weeks: "Training weeks",
+    empty: "No exercises yet.",
+  },
+  vi: {
+    title: "Gán giáo án",
+    search: "Tìm theo tên, email hoặc số điện thoại",
+    legacy: "Giáo án này có nhiều học viên. Gỡ từng người để giữ nguyên lịch của các học viên còn lại.",
+    remove: "Gỡ gán",
+    confirm: "Xác nhận",
+    back: "Quay lại",
+    replace: (old: string, next: string) => `Gỡ giáo án của ${old} trước khi gán cho ${next}?`,
+    clear: (name: string) => `Gỡ giáo án này khỏi lịch tập của ${name}?`,
+    partial: "Đã gỡ học viên trước đó. Chưa xác nhận được việc gán mới. Hãy thử gán lại.",
+    weeks: "Các tuần tập",
+    empty: "Chưa có bài tập.",
+  },
+}

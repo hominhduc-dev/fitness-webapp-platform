@@ -2,7 +2,11 @@
 
 import { useLocale } from "@/components/providers/locale-provider"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { DisclosureCard } from "@/components/ui/disclosure-card"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { WorkoutPlanPreview } from "@/components/workout/workout-log-review"
 import type { CoachProgram } from "@/lib/fitness/types"
+import { programDialogMessages } from "@/lib/i18n/messages/program-dialogs"
 
 interface ProgramViewerDialogProps {
   program: CoachProgram | null
@@ -10,65 +14,65 @@ interface ProgramViewerDialogProps {
 }
 
 export function ProgramViewerDialog({ program, onClose }: ProgramViewerDialogProps) {
-  const { locale, messages } = useLocale()
-  const workoutsByWeek = new Map<number, CoachProgram["workouts"]>()
+  const { locale, messages: { coach } } = useLocale()
+  const copy = programDialogMessages[locale]
+  if (!program) return null
 
-  for (const workout of program?.workouts ?? []) {
+  const weeks = new Map<number, CoachProgram["workouts"]>()
+  for (const workout of program.workouts) {
     const week = (workout.weekIndex ?? 0) + 1
-    const workouts = workoutsByWeek.get(week) ?? []
-    workouts.push(workout)
-    workoutsByWeek.set(week, workouts)
+    if (!weeks.has(week)) weeks.set(week, [])
+    weeks.get(week)?.push(workout)
   }
+  const numbers = [...weeks.keys()].sort((a, b) => a - b)
+  const weekday = new Intl.DateTimeFormat(locale === "vi" ? "vi-VN" : "en-US", { weekday: "short" })
 
   return (
-    <Dialog open={Boolean(program)} onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
-        {program ? (
-          <>
-            <DialogHeader>
-              <DialogTitle>{program.name}</DialogTitle>
-              <DialogDescription>
-                {messages.coach.weeks(program.duration)} · {messages.coach.daysPerWeek(program.workoutsPerWeek)}
-                {program.description ? ` · ${program.description}` : ""}
-              </DialogDescription>
-            </DialogHeader>
-            {workoutsByWeek.size === 0 ? (
-              <p className="text-sm text-muted-foreground">{messages.coach.noProgramWorkouts}</p>
-            ) : (
-              <div className="space-y-5">
-                {[...workoutsByWeek.entries()].sort(([a], [b]) => a - b).map(([week, workouts]) => (
-                  <section key={week} className="space-y-2" aria-label={messages.coach.programWeek(week)}>
-                    <h3 className="label-micro text-muted-foreground">{messages.coach.programWeek(week)}</h3>
-                    {workouts.slice().sort((a, b) => (a.scheduledDay ?? 7) - (b.scheduledDay ?? 7)).map((workout) => (
-                      <div key={workout.id} className="rounded-lg border border-border bg-card p-3">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <h4 className="font-medium">{workout.name}</h4>
-                          {workout.scheduledDay !== undefined ? (
-                            <span className="shrink-0 text-xs text-muted-foreground">
-                              {new Intl.DateTimeFormat(locale === "vi" ? "vi-VN" : "en-US", { weekday: "short" }).format(new Date(2024, 0, 7 + workout.scheduledDay))}
-                            </span>
-                          ) : null}
-                        </div>
-                        {workout.exercises.length > 0 ? (
-                          <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground">
-                            {workout.exercises.map((exercise) => (
-                              <li key={exercise.id} className="flex justify-between gap-3">
-                                <span>{exercise.variation.displayName || exercise.variation.name}</span>
-                                <span className="shrink-0 font-mono text-xs tnum">
-                                  {exercise.sets.length} × {exercise.sets[0]?.targetRepsMin ? `${exercise.sets[0].targetRepsMin}–` : ""}{exercise.sets[0]?.targetReps ?? "—"}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : null}
-                      </div>
-                    ))}
-                  </section>
+    <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
+      <DialogContent className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+        <DialogHeader className="border-b border-border py-4 pl-4 pr-12 text-left">
+          <DialogTitle className="line-clamp-2 [overflow-wrap:anywhere]">{program.name}</DialogTitle>
+          <DialogDescription>{coach.weeks(program.duration)} · {coach.daysPerWeek(program.workoutsPerWeek)}</DialogDescription>
+        </DialogHeader>
+        {numbers.length === 0 ? (
+          <div className="overflow-y-auto p-5 text-sm text-muted-foreground">
+            <p className="mb-3 [overflow-wrap:anywhere]">{program.description}</p>
+            {coach.noProgramWorkouts}
+          </div>
+        ) : (
+          <Tabs key={program.id} defaultValue={String(numbers[0])} className="min-h-0 gap-0">
+            <TabsList aria-label={copy.weeks} className="h-auto w-full shrink-0 justify-start overflow-x-auto rounded-none p-2">
+              {numbers.map((week) => (
+                <TabsTrigger key={week} value={String(week)} className="min-h-11 flex-none px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                  {coach.programWeek(week)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {numbers.map((week) => (
+              <TabsContent key={week} value={String(week)} className="space-y-3 overflow-y-auto p-3 [overflow-wrap:anywhere] sm:p-4">
+                {program.description && <p className="text-sm text-muted-foreground">{program.description}</p>}
+                {weeks.get(week)?.slice().sort((a,b) => (a.scheduledDay ?? 7) - (b.scheduledDay ?? 7)).map((workout, index) => (
+                  <DisclosureCard
+                    key={workout.id}
+                    defaultOpen={index === 0}
+                    title={workout.name}
+                    description={coach.exerciseCount(workout.exercises.length)}
+                    icon={workout.scheduledDay != null && (
+                      <span className="rounded-xl bg-primary-soft p-2 text-sm font-semibold text-primary">
+                        {weekday.format(new Date(2024, 0, 7 + workout.scheduledDay))}
+                      </span>
+                    )}
+                  >
+                    {workout.notes && <p className="text-sm text-muted-foreground">{workout.notes}</p>}
+                    {workout.exercises.length ? (
+                      <div className="-mx-4 sm:-mx-6"><WorkoutPlanPreview workout={workout} /></div>
+                    ) : <p className="text-sm text-muted-foreground">{copy.empty}</p>}
+                  </DisclosureCard>
                 ))}
-              </div>
-            )}
-          </>
-        ) : null}
+              </TabsContent>
+            ))}
+          </Tabs>
+        )}
       </DialogContent>
     </Dialog>
   )

@@ -16,11 +16,9 @@ import { cn } from "@/lib/utils"
 export type ProgramImportSource = "excel" | "image" | "google"
 
 export function ImportProgramMenu({ onSelect, compact = false }: { onSelect: (source: ProgramImportSource) => void; compact?: boolean }) {
-  const { locale, messages } = useLocale()
+  const { messages } = useLocale()
   const [open, setOpen] = useState(false)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const google = useCoachData(queryKeys.coach.googleConnection(), fetchGoogleConnection, undefined, open, 30_000)
-  const sources: ProgramImportSource[] = ["excel", "image", ...(google.data?.configured ? ["google" as const] : [])]
   const cancelClose = () => {
     if (closeTimer.current) clearTimeout(closeTimer.current)
   }
@@ -71,17 +69,25 @@ export function ImportProgramMenu({ onSelect, compact = false }: { onSelect: (so
           if (event.pointerType === "mouse") scheduleClose()
         }}
       >
-        {sources.map((source) => (
-          <DropdownMenuItem key={source} className="min-h-11 cursor-pointer gap-3 rounded-lg" onSelect={() => {
-            cancelClose()
-            setOpen(false)
-            onSelect(source)
-          }}>
-            {source === "excel" ? <FileSpreadsheet /> : source === "image" ? <ImagePlus /> : <GoogleIcon />}
-            {programImportMessages[locale].sources[source].label}
-          </DropdownMenuItem>
-        ))}
+        <ProgramImportItems onSelect={(source) => {
+          cancelClose()
+          setOpen(false)
+          onSelect(source)
+        }} />
       </DropdownMenuContent>
     </DropdownMenu>
   )
+}
+
+/** Mount inside an open menu so Google availability is checked only on demand. */
+export function ProgramImportItems({ onSelect }: { onSelect: (source: ProgramImportSource) => void }) {
+  const { locale } = useLocale()
+  const google = useCoachData(queryKeys.coach.googleConnection(), fetchGoogleConnection, undefined, true, 30_000)
+  const sources: ProgramImportSource[] = ["excel", "image", ...(google.data?.configured ? ["google" as const] : [])]
+  return sources.map((source) => (
+    <DropdownMenuItem key={source} className="min-h-11 cursor-pointer gap-3 rounded-lg" onSelect={() => onSelect(source)}>
+      {source === "excel" ? <FileSpreadsheet /> : source === "image" ? <ImagePlus /> : <GoogleIcon />}
+      {programImportMessages[locale].sources[source].label}
+    </DropdownMenuItem>
+  ))
 }

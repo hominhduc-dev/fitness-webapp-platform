@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Archive, ArchiveRestore, Copy, Download, ExternalLink, Eye, MoreHorizontal, Pencil, Trash2, UserPlus } from "lucide-react"
+import { Archive, ArchiveRestore, CalendarDays, Copy, Dumbbell, Download, ExternalLink, Eye, MoreHorizontal, Pencil, Trash2, UserPlus } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -14,6 +14,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { programLibraryMessages } from "@/lib/i18n/messages/program-library"
+import { programTemplatesMessages } from "@/lib/i18n/messages/program-templates"
+import { normalizeTrainingGoal, TRAINING_GOAL_OPTIONS } from "@/lib/training-goals"
 import { cn } from "@/lib/utils"
 import type { CoachProgram } from "@/lib/fitness/types"
 
@@ -29,6 +32,7 @@ function getInitials(name: string) {
 interface ProgramCardProps {
   program: CoachProgram
   busy?: boolean
+  canAssign?: boolean
   onEdit: () => void
   onView: () => void
   onAssign: () => void
@@ -42,21 +46,8 @@ interface ProgramCardProps {
   onIntent?: () => void
 }
 
-function formatEditedAt(value: Date, messages: ReturnType<typeof useLocale>["messages"]) {
-  const diffMs = Date.now() - value.getTime()
-  const diffDays = Math.max(0, Math.floor(diffMs / 86_400_000))
-
-  if (diffDays === 0) return messages.coach.today
-  if (diffDays === 1) return messages.coach.yesterday
-  if (diffDays < 14) return messages.coach.daysAgo(diffDays)
-
-  const diffWeeks = Math.floor(diffDays / 7)
-  return messages.coach.weeksAgo(diffWeeks)
-}
-
 /**
- * Lift-styled program card: hairline border, no shadow, 10px radius.
- * Kebab (top-right) opens Edit / Assign / Duplicate / Archive / Delete.
+ * Additional actions live in the top-right menu.
  * Archived programs are dimmed, edit/assign/duplicate are hidden; the menu
  * exposes Restore + Delete (Delete only when no assignments — proxy for draft).
  *
@@ -67,6 +58,7 @@ function formatEditedAt(value: Date, messages: ReturnType<typeof useLocale>["mes
 export function ProgramCard({
   program,
   busy,
+  canAssign = true,
   onEdit,
   onView,
   onAssign,
@@ -78,6 +70,9 @@ export function ProgramCard({
   onIntent,
 }: ProgramCardProps) {
   const { locale, messages } = useLocale()
+  const copy = programLibraryMessages[locale]
+  const goal = TRAINING_GOAL_OPTIONS.find((option) => option.value === normalizeTrainingGoal(program.goal))?.[locale] ?? program.goal
+  const level = programTemplatesMessages[locale].programTemplates.levels[program.difficulty]
   const [menuOpen, setMenuOpen] = useState(false)
   const assigned = program.assignedTrainees ?? []
   const isArchived = Boolean(program.archivedAt)
@@ -91,37 +86,37 @@ export function ProgramCard({
   return (
     <div
       className={cn(
-        "flex min-h-[276px] flex-col gap-3.5 rounded-lg border border-border bg-card p-5 transition-colors hover:border-input",
+        "flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-card p-4 transition-colors hover:border-primary/30 sm:p-5",
         busy && "pointer-events-none opacity-60",
         isArchived && "opacity-70",
       )}
+      aria-busy={busy}
+      inert={busy}
       onPointerEnter={onIntent}
       onFocus={onIntent}
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-2.5">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h3 className="truncate text-lg font-semibold leading-snug tracking-[-0.01em]">{program.name}</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 title={program.name} className="line-clamp-2 break-words text-lg font-bold leading-snug tracking-tight [overflow-wrap:anywhere]">{program.name}</h3>
             {isPersonalizedCopy ? (
               <Badge variant="micro" className="shrink-0 border-primary/20 bg-primary-soft text-primary">
-                {locale === "en" ? "Personalized copy" : "Bản cá nhân hoá"}
+                {messages.coach.programLibraryCopy.personalized}
               </Badge>
             ) : null}
             {isArchived ? (
               <Badge variant="micro" className="shrink-0 bg-muted text-muted-foreground">
-                Archived
+                {copy.archived}
               </Badge>
             ) : null}
           </div>
-          <p className="label-micro mt-1 text-muted-foreground">
-            {messages.coach.weeks(program.duration)} · {messages.coach.daysPerWeek(program.workoutsPerWeek)}
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">{[goal, level].filter(Boolean).join(" · ")}</p>
         </div>
 
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" className="-mr-1 -mt-1 text-muted-foreground hover:bg-muted" aria-label={messages.coach.programActions}>
+            <Button variant="ghost" size="icon" className="-mr-1 -mt-1 text-muted-foreground hover:bg-muted" aria-label={`${copy.actions} · ${program.name}`}>
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
@@ -129,18 +124,10 @@ export function ProgramCard({
             {isArchived ? (
               <DropdownMenuItem onSelect={onRestore}>
                 <ArchiveRestore className="h-4 w-4" />
-                Restore
+                {messages.coach.restoreProgram}
               </DropdownMenuItem>
             ) : (
               <>
-                <DropdownMenuItem onSelect={onEdit}>
-                  <Pencil className="h-4 w-4" />
-                  {messages.coach.editProgram}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={onAssign}>
-                  <UserPlus className="h-4 w-4" />
-                  {messages.coach.assign}
-                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={onDuplicate}>
                   <Copy className="h-4 w-4" />
                   {messages.coach.duplicate}
@@ -148,13 +135,13 @@ export function ProgramCard({
                 {onExportLogs && assigned.length > 0 ? (
                   <DropdownMenuItem onSelect={onExportLogs}>
                     <Download className="h-4 w-4" />
-                    {messages.workoutPage.exportLogs}
+                    {copy.export}
                   </DropdownMenuItem>
                 ) : null}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={onArchive}>
                   <Archive className="h-4 w-4" />
-                  Archive
+                  {copy.archive}
                 </DropdownMenuItem>
               </>
             )}
@@ -164,56 +151,74 @@ export function ProgramCard({
               onSelect={canHardDelete ? onDelete : undefined}
             >
               <Trash2 className="h-4 w-4" />
-              Delete permanently
+              {messages.coach.programLibraryCopy.deletePermanently}
             </DropdownMenuItem>
+            {!canHardDelete && <p className="px-2 py-1.5 text-xs text-muted-foreground">{copy.blocked}</p>}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
 
       {/* Description */}
-      <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+      <p className="line-clamp-2 [overflow-wrap:anywhere] text-sm leading-relaxed text-muted-foreground">
         {program.description || messages.coach.noDescription}
       </p>
 
-      {/* Assigned strip */}
-      <div className="flex min-h-12 items-center gap-2.5 rounded-md bg-muted px-3 py-2.5">
+      <div className="mt-auto grid grid-cols-2 divide-x divide-border rounded-xl bg-primary-soft py-3 text-primary">
+        <span className="flex flex-wrap items-center justify-center gap-1.5 px-1 text-sm font-semibold tnum">
+          <CalendarDays className="size-4" aria-hidden="true" />
+          {messages.coach.weeks(program.duration)}
+        </span>
+        <span className="flex flex-wrap items-center justify-center gap-1.5 px-1 text-sm font-semibold tnum">
+          <Dumbbell className="size-4" aria-hidden="true" />
+          {messages.coach.daysPerWeek(program.workoutsPerWeek)}
+        </span>
+      </div>
+
+      <div className="flex min-h-7 flex-wrap items-center gap-2.5">
         {assigned.length > 0 ? (
           <>
             <div className="flex -space-x-2">
               {assigned.slice(0, 4).map((trainee) => (
                 <Avatar key={trainee.id} className="h-6 w-6 border-2 border-muted">
-                  <AvatarImage src={trainee.avatar || "/placeholder.svg"} />
-                  <AvatarFallback className="bg-foreground text-micro font-semibold text-background">
+                  <AvatarImage alt="" src={trainee.avatar || undefined} />
+                  <AvatarFallback className="bg-primary-soft text-micro font-semibold text-primary">
                     {getInitials(trainee.name)}
                   </AvatarFallback>
                 </Avatar>
               ))}
             </div>
-            <span className="font-mono text-micro tnum text-muted-foreground">
-              {messages.coach.activeClientsCount(assigned.length)}
+            <span className="min-w-0 truncate text-xs font-medium tnum text-muted-foreground">
+              {assigned.length === 1 ? assigned[0].name : messages.coach.activeClientsCount(assigned.length)}
             </span>
           </>
         ) : (
-          <span className="label-micro">{messages.coach.notAssignedYet}</span>
+          <span className="label-micro">{copy.unassigned}</span>
         )}
       </div>
 
+      <time className="text-xs text-muted-foreground tnum" dateTime={program.createdAt.toISOString()}>
+        {copy.created(program.createdAt.toLocaleDateString(locale === "vi" ? "vi-VN" : "en-US"))}
+      </time>
       {/* Actions */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {isArchived ? (
           <Button variant="outline" className="flex-1 gap-1.5" onClick={onRestore}>
             <ArchiveRestore className="h-3.5 w-3.5" />
-            Restore
+            {messages.coach.restoreProgram}
           </Button>
         ) : (
           <>
-            <Button className="flex-1 gap-1.5" onClick={onAssign}>
-              <UserPlus className="h-3.5 w-3.5" />
-              {messages.coach.assign}
+            <Button className="flex-1 gap-1.5 px-2" onClick={onEdit}>
+              <Pencil aria-hidden="true" />
+              {copy.edit}
             </Button>
-            <Button variant="outline" className="gap-1.5" onClick={onView}>
-              <Eye className="h-3.5 w-3.5" />
+            <Button variant="outline" className="flex-1 gap-1.5 px-2" onClick={onView}>
+              <Eye aria-hidden="true" />
               {messages.coach.viewProgram}
+            </Button>
+            <Button variant="outline" disabled={!canAssign} className="flex-1 gap-1.5 px-2" onClick={onAssign}>
+              <UserPlus aria-hidden="true" />
+              {messages.coach.assign}
             </Button>
           </>
         )}
@@ -227,8 +232,6 @@ export function ProgramCard({
           </a>
         </Button>
       ) : null}
-
-      <p className="label-micro">{messages.coach.edited(formatEditedAt(program.createdAt, messages))}</p>
     </div>
   )
 }

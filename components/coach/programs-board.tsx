@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
+import { cn } from "@/lib/utils"
 
 import { ProgramEditorLazy } from "@/components/coach/program-editor-lazy"
 import { COACH_DATA_STALE_TIME_MS, useCoachData, useCoachMutation } from "@/lib/queries/coach-data"
@@ -9,16 +10,26 @@ import { queryKeys } from "@/lib/queries/keys"
 import { useQueryClient } from "@tanstack/react-query"
 import { userQueryKey } from "@/lib/queries/scoped"
 import { requireAccessToken } from "@/lib/queries/token"
+import { useLocale } from "@/components/providers/locale-provider"
 import { useAuth } from "@/components/providers/auth-provider"
 import { AssignClientsDialog } from "@/components/coach/assign-clients-dialog"
 import { CoachAIProgramDialog, type AIProgramDraft } from "@/components/coach/coach-ai-program-assistant"
 import { ExportProgramLogsDialog } from "@/components/coach/export-program-logs-dialog"
-import type { ProgramImportSource } from "./import-program-menu"
+import { ProgramImportItems, type ProgramImportSource } from "./import-program-menu"
 import { ImportProgramDialog } from "@/components/coach/import-program-dialog"
+import { groupProgramsByClient } from "@/components/coach/program-client-groups"
 import { ProgramCard } from "@/components/coach/program-card"
 import { ProgramViewerDialog } from "@/components/coach/program-viewer-dialog"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { Select, SelectTrigger, SelectContent, SelectItem } from "@/components/ui/select"
+import { normalizeTrainingGoal, TRAINING_GOAL_OPTIONS } from "@/lib/training-goals"
+import { normalizeExerciseSearchText as fold } from "@/lib/exercise-search"
+import { programLibraryMessages } from "@/lib/i18n/messages/program-library"
 import { Switch } from "@/components/ui/switch"
 import {
   archiveCoachProgram,
@@ -36,9 +47,25 @@ import type {
   CreateCoachProgramInput,
   ExerciseVariationOption,
 } from "@/lib/fitness/types"
-import { ChevronDown, ChevronRight, Loader2, Plus } from "lucide-react"
+import { ArrowDownWideNarrow, ChevronDown, ChevronRight, Library, ListRestart, Search, Pencil, Sparkles, Plus, Target, UserCheck, Users, type LucideIcon } from "lucide-react"
 import { readSetIntensityAssignments } from "@/lib/workout/intensity-tag"
 import { readSetTargets } from "@/lib/workout/per-set-target"
+
+function FilterTrigger({ icon: Icon, label, active }: { icon: LucideIcon; label: string; active: boolean }) {
+  return (
+    <SelectTrigger
+      aria-label={label}
+      title={label}
+      className={cn(
+        "relative w-10 shrink-0 justify-center rounded-xl px-0 data-[size=default]:h-10 pointer-coarse:w-11 [&>svg:last-child]:hidden",
+        active ? "border-primary/30 bg-primary-soft text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+      )}
+    >
+      <Icon aria-hidden="true" className="size-4.5 text-current" />
+      {active && <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary" aria-hidden="true" />}
+    </SelectTrigger>
+  )
+}
 
 function isoDate(value?: Date) {
   if (!value) return undefined
@@ -61,6 +88,7 @@ function toCreateInput(program: CoachProgram, name: string): CreateCoachProgramI
       name: workout.name,
       duration: workout.duration,
       scheduledDay: workout.scheduledDay,
+      weekIndex: workout.weekIndex,
       scheduledDate: isoDate(workout.scheduledDate),
       exercises: workout.exercises.map((exercise) => ({
         variationId: exercise.variation.id,
@@ -68,6 +96,8 @@ function toCreateInput(program: CoachProgram, name: string): CreateCoachProgramI
         reps: exercise.sets[0]?.targetReps ?? 8,
         repsMin: exercise.sets[0]?.targetRepsMin,
         weight: exercise.sets[0]?.weight,
+        rir: exercise.sets[0]?.rir,
+        restTime: exercise.restTime,
         // A copy keeps each set as it was: methods and the sets that differ from set 1.
         setIntensityTags: readSetIntensityAssignments(exercise.sets),
         setTargets: readSetTargets(exercise.sets),
@@ -84,6 +114,14 @@ interface ProgramsBoardProps {
 
 export function ProgramsBoard({ exerciseOptions: initialExerciseOptions, initialPrograms, trainees: initialTrainees }: ProgramsBoardProps) {
   const { profile, session } = useAuth()
+  const { messages, locale } = useLocale()
+  const ui = programLibraryMessages[locale]
+  const [search, setSearch] = useState("")
+  const [goal, setGoal] = useState("all")
+  const [status, setStatus] = useState("all")
+  const [sort, setSort] = useState("newest")
+  const [confirm, setConfirm] = useState<{ program: CoachProgram; action: "archive" | "delete" } | null>(null)
+  const copy = messages.coach.programLibraryCopy
   const client = useQueryClient()
   const [assignTarget, setAssignTarget] = useState<CoachProgram | null>(null)
   const [viewTarget, setViewTarget] = useState<CoachProgram | null>(null)
@@ -113,7 +151,6 @@ export function ProgramsBoard({ exerciseOptions: initialExerciseOptions, initial
     (token) => fetchCoachPrograms(token, { includeArchived: showArchived, includePersonalized }),
     showArchived || includePersonalized ? undefined : initialPrograms,
   )
-  const programs = programsQuery.data ?? []
   const setPrograms = programsQuery.setData
   const traineesQuery = useCoachData(queryKeys.coach.trainees(), fetchCoachTrainees, initialTrainees)
   const trainees = traineesQuery.data ?? []
@@ -126,16 +163,38 @@ export function ProgramsBoard({ exerciseOptions: initialExerciseOptions, initial
   const restoreProgram = useCoachMutation(restoreCoachProgram)
   const deleteProgram = useCoachMutation(deleteCoachProgram)
 
-  const visiblePrograms = showArchived ? programs : programs.filter((p) => !p.archivedAt)
-  const clientProgramGroups = trainees
-    .map((trainee) => ({
-      trainee,
-      programs: visiblePrograms.filter((program) =>
-        program.assignedTrainees.some((assigned) => assigned.id === trainee.id) ||
-        trainee.assignedProgramIds?.includes(program.id),
-      ),
-    }))
-    .filter((group) => group.programs.length > 0)
+  const clientsReady = traineesQuery.isSuccess
+  const pending = programsQuery.isPending || (includePersonalized && traineesQuery.isPending)
+  const query = fold(search)
+  const filtered = Boolean(query || goal !== "all" || status !== "all")
+  const resetFilters = () => {
+    setSearch("")
+    setGoal("all")
+    setStatus("all")
+    setSort("newest")
+  }
+  const programData = programsQuery.data
+  const visiblePrograms = useMemo(() => {
+    const matches = (value: string) => !query || fold(value).includes(query)
+    return (programData ?? []).filter((program) => {
+      if (program.archivedAt && !showArchived) return false
+      if (goal !== "all" && normalizeTrainingGoal(program.goal) !== goal) return false
+      if (status !== "all" && (status === "assigned") !== Boolean(program.assignedTrainees.length)) return false
+      return includePersonalized || matches(program.name) || program.assignedTrainees.some((t) => matches(t.name))
+    }).sort((a, b) => {
+      if (sort === "alphabetical") return a.name.localeCompare(b.name, locale)
+      const delta = b.createdAt.getTime() - a.createdAt.getTime()
+      return sort === "oldest" ? -delta : delta
+    })
+  }, [programData, query, goal, status, sort, showArchived, includePersonalized, locale])
+  const traineeData = traineesQuery.data
+  // Only the "By client" view shows these groups.
+  const clientProgramGroups = useMemo(
+    () => includePersonalized
+      ? groupProgramsByClient(visiblePrograms, traineeData ?? [], (value) => !query || fold(value).includes(query))
+      : [],
+    [includePersonalized, visiblePrograms, traineeData, query],
+  )
 
   // The editor's own query, so a detail fetched ahead of time is the one it reads.
   const programDetailQuery = (programId: string) => ({
@@ -159,7 +218,7 @@ export function ProgramsBoard({ exerciseOptions: initialExerciseOptions, initial
     try {
       // Re-fetch to make sure the full workout/exercise tree is loaded.
       const full = await client.fetchQuery(programDetailQuery(program.id))
-      const created = await createProgram.mutateAsync([toCreateInput(full, `${program.name} (copy)`)])
+      const created = await createProgram.mutateAsync([toCreateInput(full, ui.duplicate(program.name))])
       setPrograms((prev) => {
         const index = prev.findIndex((item) => item.id === program.id)
         const next = prev.slice()
@@ -167,20 +226,13 @@ export function ProgramsBoard({ exerciseOptions: initialExerciseOptions, initial
         return next
       })
     } catch (duplicateError) {
-      setError(duplicateError instanceof Error ? duplicateError.message : "Unable to duplicate program.")
+      setError(duplicateError instanceof Error ? duplicateError.message : ui.failed)
     } finally {
       setBusyId(null)
     }
   }
 
   const handleArchive = async (program: CoachProgram) => {
-    if (
-      !window.confirm(
-        `Archive "${program.name}"? Lịch tập sống của trainee sẽ bị gỡ. Log lịch sử + export vẫn truy được.`,
-      )
-    ) {
-      return
-    }
     setBusyId(program.id)
     setError(null)
     try {
@@ -191,7 +243,7 @@ export function ProgramsBoard({ exerciseOptions: initialExerciseOptions, initial
         return prev.map((item) => (item.id === program.id ? updated : item))
       })
     } catch (archiveError) {
-      setError(archiveError instanceof Error ? archiveError.message : "Unable to archive program.")
+      setError(archiveError instanceof Error ? archiveError.message : ui.failed)
     } finally {
       setBusyId(null)
     }
@@ -204,14 +256,13 @@ export function ProgramsBoard({ exerciseOptions: initialExerciseOptions, initial
       const updated = await restoreProgram.mutateAsync([program.id])
       setPrograms((prev) => prev.map((item) => (item.id === program.id ? updated : item)))
     } catch (restoreError) {
-      setError(restoreError instanceof Error ? restoreError.message : "Unable to restore program.")
+      setError(restoreError instanceof Error ? restoreError.message : ui.failed)
     } finally {
       setBusyId(null)
     }
   }
 
   const handleDelete = async (program: CoachProgram) => {
-    if (!window.confirm(`Permanently delete "${program.name}"? Không thể hoàn tác.`)) return
     setBusyId(program.id)
     setError(null)
     try {
@@ -219,11 +270,11 @@ export function ProgramsBoard({ exerciseOptions: initialExerciseOptions, initial
       setPrograms((prev) => prev.filter((item) => item.id !== program.id))
     } catch (deleteError) {
       // 409 → backend refuses because program has assignments or logs.
-      const fallback = "Unable to delete program."
+      const fallback = ui.failed
       const message = deleteError instanceof Error ? deleteError.message : fallback
       setError(
         /assignment|log|archive/i.test(message)
-          ? "Program đã có log lịch sử — hãy dùng Archive."
+          ? ui.blocked
           : message,
       )
     } finally {
@@ -233,7 +284,7 @@ export function ProgramsBoard({ exerciseOptions: initialExerciseOptions, initial
 
   const handleAssigned = (programId: string, assignedTrainees: AssignedTrainee[]) => {
     setPrograms((prev) =>
-      prev.map((item) => (item.id === programId ? { ...item, assignedTrainees } : item)),
+      prev.map((item) => (item.id === programId ? { ...item, assignedTrainees, assignedTo: assignedTrainees.map(t => t.id) } : item)),
     )
   }
 
@@ -273,19 +324,20 @@ export function ProgramsBoard({ exerciseOptions: initialExerciseOptions, initial
       key={program.id}
       program={program}
       busy={busyId === program.id}
+      canAssign={clientsReady}
       onEdit={() => setEditorTarget(program.id)}
       onView={() => setViewTarget(program)}
       onAssign={() => setAssignTarget(program)}
       onDuplicate={() => void handleDuplicate(program)}
-      onArchive={() => void handleArchive(program)}
+      onArchive={() => setConfirm({ program, action: "archive" })}
       onRestore={() => void handleRestore(program)}
-      onDelete={() => void handleDelete(program)}
+      onDelete={() => setConfirm({ program, action: "delete" })}
       onExportLogs={() => setExportTarget(program)}
       onIntent={() => prefetchEditor(program.id)}
     />
   )
 
-  const aiDialog = (
+  const aiDialog = aiDialogTraineeId !== undefined && (
     <CoachAIProgramDialog
       initialTraineeId={aiDialogTraineeId}
       onClose={() => setAiDialogTraineeId(undefined)}
@@ -294,7 +346,7 @@ export function ProgramsBoard({ exerciseOptions: initialExerciseOptions, initial
         setAiDraft(draft)
         setImportOpen(true)
       }}
-      open={aiDialogTraineeId !== undefined}
+      open
       trainees={trainees}
     />
   )
@@ -307,7 +359,7 @@ export function ProgramsBoard({ exerciseOptions: initialExerciseOptions, initial
         programId={editorTarget === "new" ? undefined : editorTarget}
         onClose={closeEditor}
         onGenerateWithAI={
-          editorTarget === "new"
+          clientsReady && editorTarget === "new"
             ? (traineeId) => {
                 closeEditor()
                 setAiDialogTraineeId(traineeId)
@@ -328,126 +380,125 @@ export function ProgramsBoard({ exerciseOptions: initialExerciseOptions, initial
     )
 
   const header = (
-    <div className="mb-7 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-end">
-      <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center" data-tour="coach-program-actions">
-        <div className="grid grid-cols-2 rounded-xl border-2 border-primary/40 bg-muted/40 p-1 shadow-sm" data-tour="coach-program-tabs">
-          <Button
-            type="button"
-            variant={viewMode === "library" ? "secondary" : "ghost"}
-            size="sm"
-            className={viewMode === "library" ? "h-9 bg-primary font-semibold text-primary-foreground hover:bg-primary/90" : "h-9 font-medium"}
-            onClick={() => setViewMode("library")}
-          >
-            Library
-          </Button>
-          <Button
-            type="button"
-            variant={viewMode === "clients" ? "secondary" : "ghost"}
-            size="sm"
-            className={viewMode === "clients" ? "h-9 bg-primary font-semibold text-primary-foreground hover:bg-primary/90" : "h-9 font-medium"}
-            onClick={() => setViewMode("clients")}
-          >
-            By client
-          </Button>
-        </div>
-        <label className="flex select-none items-center gap-2 text-sm text-muted-foreground sm:mr-2">
-          <Switch checked={showArchived} onCheckedChange={setShowArchived} />
-          Show archived
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-3" data-tour="coach-program-actions">
+      <div className="grid w-full grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:mr-auto sm:w-auto" data-tour="coach-program-tabs">
+        {(["library", "clients"] as const).map((mode) => {
+          const Icon = mode === "library" ? Library : Users
+          return (
+            <Button
+              key={mode}
+              type="button"
+              variant="ghost"
+              aria-pressed={viewMode === mode}
+              className="min-h-10 gap-1.5 whitespace-normal rounded-lg px-2 text-xs text-muted-foreground aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-sm sm:px-4 sm:text-sm"
+              onClick={() => { setViewMode(mode); setStatus("all") }}
+            >
+              <Icon aria-hidden="true" className="size-4" />
+              {mode === "library" ? copy.library : copy.byClient}
+            </Button>
+          )
+        })}
+      </div>
+      <label className="flex min-h-10 select-none items-center gap-2 text-sm text-muted-foreground sm:mr-2">
+        <Switch checked={showArchived} onCheckedChange={setShowArchived} />
+        {copy.showArchived}
+      </label>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button className="grow sm:grow-0"><Plus />{ui.create}<ChevronDown /></Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuItem onSelect={() => setEditorTarget("new")}><Pencil />{ui.manual}</DropdownMenuItem>
+          <DropdownMenuItem disabled={!clientsReady} onSelect={() => setAiDialogTraineeId(null)}><Sparkles />{ui.ai}</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <ProgramImportItems onSelect={(source) => { setImportSource(source); setImportOpen(true) }} />
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <div className="flex w-full min-w-0 items-center gap-1 sm:gap-2" role="group" aria-label={ui.filters}>
+        <label className="relative min-w-0 flex-1">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 hidden size-4 -translate-y-1/2 text-muted-foreground sm:block" />
+          <Input aria-label={ui.search} placeholder={ui.search} type="search" className="h-10 rounded-xl max-sm:px-2 max-sm:placeholder:text-transparent sm:pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+          {!search && <span aria-hidden className="pointer-events-none absolute inset-y-0 left-2 flex items-center text-sm text-muted-foreground sm:hidden">{ui.shortSearch}</span>}
         </label>
-        <Button
-          type="button"
-          className="w-full gap-2 sm:w-auto"
-          onClick={() => setEditorTarget("new")}
-        >
-          <Plus className="h-4 w-4" />
-          New program
-        </Button>
+        <Select value={goal} onValueChange={setGoal}>
+          <FilterTrigger icon={Target} active={goal !== "all"} label={`${ui.goal} · ${goal === "all" ? ui.all : TRAINING_GOAL_OPTIONS.find(option => option.value === goal)?.[locale] ?? goal}`} />
+          <SelectContent align="end">
+            <SelectItem value="all">{ui.goal} · {ui.all}</SelectItem>
+            {TRAINING_GOAL_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option[locale]}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        {!includePersonalized && (
+          <Select value={status} onValueChange={setStatus}>
+            <FilterTrigger icon={UserCheck} active={status !== "all"} label={`${ui.status} · ${status === "all" ? ui.all : status === "assigned" ? ui.assigned : ui.unassigned}`} />
+            <SelectContent align="end">
+              <SelectItem value="all">{ui.status} · {ui.all}</SelectItem>
+              <SelectItem value="assigned">{ui.assigned}</SelectItem>
+              <SelectItem value="unassigned">{ui.unassigned}</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
+        <Select value={sort} onValueChange={setSort}>
+          <FilterTrigger icon={ArrowDownWideNarrow} active={sort !== "newest"} label={`${ui.sort} · ${sort === "newest" ? ui.newest : sort === "oldest" ? ui.oldest : ui.alphabetical}`} />
+          <SelectContent align="end">
+            <SelectItem value="newest">{ui.newest}</SelectItem>
+            <SelectItem value="oldest">{ui.oldest}</SelectItem>
+            <SelectItem value="alphabetical">{ui.alphabetical}</SelectItem>
+          </SelectContent>
+        </Select>
+        {(filtered || sort !== "newest") && (
+          <Button variant="ghost" size="icon" title={ui.reset} aria-label={ui.reset} onClick={resetFilters}>
+            <ListRestart aria-hidden="true" />
+          </Button>
+        )}
       </div>
     </div>
   )
 
-  if (programsQuery.isPending) {
-    return (
-      <>
-        {header}
-        <div className="flex min-h-72 items-center justify-center gap-2 rounded-lg border border-border bg-card text-sm text-muted-foreground" role="status">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          Loading programs...
-        </div>
-      </>
-    )
-  }
-
-  if (programsQuery.isError) {
-    return (
-      <>
-        {header}
-        <div className="flex min-h-72 flex-col items-center justify-center gap-3 rounded-lg border border-destructive/30 bg-destructive-soft px-4 text-center">
-          <p className="text-sm text-destructive-text">Unable to load programs.</p>
-          <Button type="button" variant="outline" size="sm" onClick={() => void programsQuery.refetch()}>
-            Try again
-          </Button>
-        </div>
-      </>
-    )
-  }
-
-  if (visiblePrograms.length === 0) {
-    return (
-      <>
-        {header}
-        <div className="rounded-lg border border-dashed border-border py-12 text-center">
-          <h3 className="mb-2 text-lg font-semibold">No programs yet</h3>
-          <p className="mb-4 text-sm text-muted-foreground">
-            Create your first program to start assigning workouts to trainees.
-          </p>
-          <Button type="button" onClick={() => setEditorTarget("new")}>
-            Create program
-          </Button>
-        </div>
-        {editor}
-        {aiDialog}
-        <ImportProgramDialog
-          aiDraft={aiDraft}
-          initialSource={importSource}
-          exerciseOptions={exerciseOptions}
-          onClose={closeImport}
-          onImported={handleImported}
-          open={importOpen}
-          trainees={trainees}
-        />
-      </>
-    )
-  }
-
+  const noResults = includePersonalized ? !clientProgramGroups.length : !visiblePrograms.length
   return (
     <>
       {header}
-
-      {error ? (
-        <div className="mb-4 rounded-md bg-destructive-soft px-3 py-2 text-sm text-destructive-text">{error}</div>
-      ) : null}
-
-      {viewMode === "library" ? (
+      {error && <p role="alert" className="mb-4 rounded-xl bg-destructive-soft p-3 text-sm text-destructive-text">{error}</p>}
+      {traineesQuery.isPending && <p role="status" className="mb-3 text-sm text-muted-foreground">{ui.loadingClients}</p>}
+      {traineesQuery.isError && (
+        <div role="alert" className="mb-3 flex items-center justify-between gap-3 rounded-xl bg-destructive-soft p-3 text-sm text-destructive-text">
+          {ui.clientError}
+          <Button variant="outline" onClick={() => void traineesQuery.refetch()}>{copy.retry}</Button>
+        </div>
+      )}
+      {programsQuery.isError ? (
+        <div role="alert" className="flex items-center justify-center gap-3 rounded-xl bg-destructive-soft p-4 text-destructive-text">
+          {copy.error}
+          <Button variant="outline" onClick={() => void programsQuery.refetch()}>{copy.retry}</Button>
+        </div>
+      ) : pending ? (
+        <div role="status" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <span className="sr-only">{copy.loading}</span>
+          {[0, 1, 2].map((key) => <Skeleton key={key} className="h-72 rounded-2xl" />)}
+        </div>
+      ) : includePersonalized && traineesQuery.isError ? null : noResults ? (
+        <div className="rounded-2xl border border-dashed border-border bg-card px-4 py-12 text-center">
+          <h3 className="mb-2 text-lg font-semibold">{filtered ? ui.noMatches : includePersonalized ? copy.noAssignments : messages.coach.noProgramsYet}</h3>
+          {!filtered && <p className="mb-4 text-sm text-muted-foreground">{copy.empty}</p>}
+          {filtered ? <Button variant="outline" onClick={resetFilters}>{ui.reset}</Button> : (
+            <Button onClick={() => setEditorTarget("new")}>{ui.manual}</Button>
+          )}
+        </div>
+      ) : viewMode === "library" ? (
         <div
-          className="grid gap-3.5"
+          className="grid gap-4"
           data-tour="coach-program-library"
-          style={{ gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))" }}
+          style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 320px), 1fr))" }}
         >
           {visiblePrograms.map(renderProgramCard)}
         </div>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {clientProgramGroups.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground xl:col-span-2">
-              No clients have assigned programs yet.
-            </div>
-          ) : (
-            clientProgramGroups.map(({ trainee, programs: traineePrograms }) => {
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          {clientProgramGroups.map(({ trainee, programs: traineePrograms }) => {
               const isExpanded = expandedClientIds.has(trainee.id)
 
               return (
-                <section key={trainee.id} className="overflow-hidden rounded-lg border border-border bg-card">
+                <section key={trainee.id} className="overflow-hidden rounded-2xl border border-border bg-card">
                   <button
                     type="button"
                     className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
@@ -455,17 +506,17 @@ export function ProgramsBoard({ exerciseOptions: initialExerciseOptions, initial
                     onClick={() => toggleClientPrograms(trainee.id)}
                   >
                     <span className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary">
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary">
                         {trainee.name.slice(0, 1).toUpperCase()}
                       </span>
                       <span className="min-w-0">
-                        <span className="block truncate text-base font-semibold">{trainee.name}</span>
+                        <span className="block truncate text-base font-bold">{trainee.name}</span>
                         <span className="mt-0.5 block truncate text-sm text-muted-foreground">{trainee.email}</span>
                       </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-2">
                       <Badge variant="micro" className="bg-muted text-muted-foreground">
-                        {traineePrograms.length} programs
+                        {ui.programs(traineePrograms.length)}
                       </Badge>
                       {isExpanded ? (
                         <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
@@ -475,21 +526,39 @@ export function ProgramsBoard({ exerciseOptions: initialExerciseOptions, initial
                     </span>
                   </button>
 
-                  <div
-                    className={isExpanded ? "border-t border-border px-4 py-3" : "hidden"}
-                    aria-hidden={!isExpanded}
-                  >
-                    <div className="grid gap-3.5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))" }}>
+                  {isExpanded && <div className="border-t border-border px-4 py-3">
+                    <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))" }}>
                       {traineePrograms.map(renderProgramCard)}
                     </div>
-                  </div>
+                  </div>}
                 </section>
               )
-            })
-          )}
+            })}
 
         </div>
       )}
+
+      <Dialog open={Boolean(confirm)} onOpenChange={(open) => { if (!open) setConfirm(null) }}>
+        {confirm && (
+          <DialogContent className="sm:max-w-md">
+            <DialogTitle>{confirm.action === "delete" ? ui.deleteTitle : ui.archiveTitle}</DialogTitle>
+            <DialogDescription>
+              <strong className="mb-2 block text-foreground [overflow-wrap:anywhere]">{confirm.program.name}</strong>
+              {confirm.action === "delete" ? ui.deleteHint : ui.archiveHint}
+            </DialogDescription>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setConfirm(null)}>{messages.common.cancel}</Button>
+              <Button variant={confirm.action === "delete" ? "destructive" : "default"} onClick={() => {
+                if (confirm.action === "delete") void handleDelete(confirm.program)
+                else void handleArchive(confirm.program)
+                setConfirm(null)
+              }}>
+                {confirm.action === "delete" ? copy.deletePermanently : ui.archive}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
 
       <ProgramViewerDialog program={viewTarget} onClose={() => setViewTarget(null)} />
 

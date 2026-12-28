@@ -348,6 +348,7 @@ export function ImportProgramDialog({
   }
 
   const handleOpenChange = (nextOpen: boolean) => {
+    if (isSaving) return
     if (!nextOpen) {
       reset()
       onClose()
@@ -656,27 +657,31 @@ export function ImportProgramDialog({
         onInteractOutside={(event) => {
           if (step === "review") event.preventDefault()
         }}
-        className="left-0 top-0 flex h-[100svh] max-h-[100svh] min-h-0 max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-border p-0 shadow-2xl sm:left-1/2 sm:top-1/2 sm:h-[92svh] sm:max-h-[92svh] sm:max-w-[920px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl"
+        className="left-0 top-0 flex h-dvh max-h-dvh min-h-0 max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-border p-0 shadow-2xl sm:left-1/2 sm:top-1/2 sm:h-[92svh] sm:max-h-[92svh] sm:max-w-[920px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl"
       >
-        <DialogHeader className="shrink-0 gap-0 border-b border-border px-5 pb-4 pt-5 text-left sm:px-8 sm:pb-5 sm:pt-7">
+        <DialogHeader className="shrink-0 gap-0 border-b border-border px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] text-left sm:px-8 sm:pb-5 sm:pt-7">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <p className="label-micro">{t.eyebrow}</p>
-              <DialogTitle className="mt-1.5 text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">
+              <DialogTitle className="mt-1 text-xl font-semibold tracking-[-0.02em] sm:text-3xl">
                 {aiDraft ? messages.coach.aiProgramTitle : sourceText.title}
               </DialogTitle>
-              <DialogDescription className="mt-1.5 text-sm leading-6 sm:text-base">
+              <DialogDescription className="mt-1 text-sm leading-5 sm:text-base">
                 {aiDraft ? messages.coach.aiProgramReviewDescription : sourceText.description}
               </DialogDescription>
             </div>
-            <Button type="button" variant="ghost" size="icon" onClick={() => handleOpenChange(false)} aria-label={t.close}>
+            <Button type="button" variant="ghost" size="icon" disabled={isSaving} onClick={() => handleOpenChange(false)} aria-label={t.close}>
               <X className="size-5" />
             </Button>
           </div>
-          <Stepper className="mt-5" current={step} steps={steps} />
+          <Stepper
+            className="mt-3 max-sm:justify-between max-sm:gap-1 max-sm:[&>li]:gap-1 max-sm:[&>li[aria-hidden]]:w-3 max-sm:[&>li:not([aria-current])>span:last-child]:sr-only"
+            current={step}
+            steps={aiDraft ? steps.filter(({ value }) => value !== "upload") : steps}
+          />
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-8">
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-8">
           {/* ── Upload step ── */}
           {step === "upload" ? (
             <Tabs
@@ -690,10 +695,10 @@ export function ImportProgramDialog({
               className="gap-5"
             >
               {visibleSources.length > 1 ? (
-                <TabsList variant="segmented" aria-label={t.sourceTabs}>
+                <TabsList variant="segmented" className="w-full" aria-label={t.sourceTabs}>
                   {visibleSources.map((value) => (
-                    <TabsTrigger key={value} value={value}>
-                      <ImportSourceIcon source={value} />
+                    <TabsTrigger key={value} value={value} className="min-w-0 flex-1 px-1">
+                      <span className="hidden sm:inline-flex"><ImportSourceIcon source={value} /></span>
                       <span className="min-w-0 truncate">{t.sources[value].label}</span>
                     </TabsTrigger>
                   ))}
@@ -1069,9 +1074,9 @@ export function ImportProgramDialog({
           ) : null}
         </div>
 
-        <div className="flex min-h-[68px] shrink-0 items-center justify-between gap-3 border-t border-border px-5 py-4 sm:px-8">
-          <p className="min-w-0 truncate font-mono text-xs text-muted-foreground">{step === "review" ? fileName : ""}</p>
-          <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-8">
+          {step === "review" && fileName && <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground max-sm:basis-full">{fileName}</p>}
+          <div className="ml-auto flex flex-wrap justify-end gap-2">
             {step === "upload" ? (
               <Button type="button" variant="secondary" onClick={() => handleOpenChange(false)}>
                 {t.actions.cancel}

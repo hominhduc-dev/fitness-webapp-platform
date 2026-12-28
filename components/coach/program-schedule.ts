@@ -1,4 +1,5 @@
-import type { Schedule, ScheduleSlot } from "@/components/coach/program-draft-storage"
+import { stableStringify, type Schedule, type ScheduleSlot } from "@/components/coach/program-draft-storage"
+import { resolveEffectiveWeekIndex } from "@/lib/fitness/program-week"
 
 const DAYS_IN_WEEK = 7
 
@@ -57,6 +58,61 @@ export function layoutLoadedSchedule(schedule: Schedule): Schedule {
 
 function weekHasAuthoredSessions(week: ScheduleSlot[] | undefined) {
   return Boolean(week?.some((slot) => slot?.routine?.exercises.length))
+}
+
+// Open slots and rest days are both absent from the saved workout list.
+function weekSignature(week: Schedule[number] | undefined) {
+  if (!weekHasAuthoredSessions(week)) return ""
+  return stableStringify(week?.map(slot => {
+    const routine = slot?.routine
+    if (!routine?.exercises.length) return null
+    return {
+      name: routine.name.trim(),
+      exercises: routine.exercises.map(({ variationId, sets, reps, weight, rir, restTime, setIntensityTags, backOff }) => ({
+        variationId, sets, reps: reps.trim(), weight: weight.trim(), rir, restTime: restTime?.trim() || undefined,
+        setIntensityTags: setIntensityTags?.length ? setIntensityTags : undefined, backOff,
+      })),
+    }
+  }))
+}
+
+export function planWeekSave(original: Schedule, schedule: Schedule, active: number, current: number | null) {
+  const changed = schedule.flatMap((week, i) =>
+    weekSignature(week) !== weekSignature(original[i]) ? [i] : [],
+  )
+  if (!changed.length) return null
+  const emptied = changed.filter(i => !weekHasAuthoredSessions(schedule[i]))
+  const sources = changed.filter(i => !emptied.includes(i))
+  const source = sources.includes(active) ? active : sources.at(-1) ?? changed[0]
+
+  // A separately edited week must never be overwritten by a bulk copy.
+  const targets = !sources.length ? [] : schedule.flatMap((_, i) =>
+    !changed.includes(i) && (current === null || i > current || (i === current && !weekHasAuthoredSessions(schedule[i])))
+      ? [i] : [],
+  )
+  return { changed, emptied, source, targets }
+}
+
+/** Build a save-only projection. A cancelled or failed save leaves the draft untouched. */
+export function applyWeekScope(original: Schedule, schedule: Schedule, source: number, targets: number[]) {
+  const result = schedule.map((week, i) => targets.includes(i) ? schedule[source] : week)
+  const authored = original.flatMap((week, i) => weekHasAuthoredSessions(week) ? [i] : [])
+  const signatures = original.map(weekSignature)
+  // Empty weeks inherit the nearest preceding workout week (or the first).
+  // Restore the old effective plan at the first gap after each selected range.
+  let inherited = weekSignature(result.find(weekHasAuthoredSessions))
+  for (const [i, week] of result.entries()) {
+    if (weekHasAuthoredSessions(week)) {
+      inherited = weekSignature(week)
+    } else if (!signatures[i]) {
+      const previous = resolveEffectiveWeekIndex(authored, i)
+      if (previous !== null && signatures[previous] !== inherited) {
+        result[i] = original[previous]
+        inherited = signatures[previous]
+      }
+    }
+  }
+  return result
 }
 
 /** Why a copied week cannot be pasted onto the target week, or null when it can. */

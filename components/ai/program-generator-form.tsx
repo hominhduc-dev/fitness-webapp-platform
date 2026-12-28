@@ -117,6 +117,7 @@ function ProgramGeneratorForm({
         <ChoiceRow label={isVi ? "Kinh nghiệm" : "Experience"} hint={isVi ? level.descVi : level.descEn}>
           <SingleChoice
             ariaLabel={isVi ? "Kinh nghiệm" : "Experience"}
+            variant="chips"
             options={LEVELS.map((item) => ({ label: label(item), value: item.value }))}
             value={values.experienceLevel}
             onChange={(value) => set("experienceLevel", value)}
